@@ -78,9 +78,23 @@ PATTERNS=(
 )
 
 FAILED=0
+SYNTHETIC_ASSIGNMENT_RE="[=:][[:space:]]*[\"'](mock|demo|example)-"
 
 for index in "${!PATTERNS[@]}"; do
-  if grep -qiE -- "${PATTERNS[$index]}" "${DIFF_FILE}" 2>/dev/null; then
+  if [[ "${PATTERN_LABELS[$index]}" == "generic secret assignment" ]]; then
+    # Public demos intentionally use obvious mock/demo/example tokens.
+    HAS_MATCH=0
+    if grep -ioE -- "${PATTERNS[$index]}" "${DIFF_FILE}" 2>/dev/null |
+      grep -qviE -- "${SYNTHETIC_ASSIGNMENT_RE}"; then
+      HAS_MATCH=1
+    fi
+  elif grep -qiE -- "${PATTERNS[$index]}" "${DIFF_FILE}" 2>/dev/null; then
+    HAS_MATCH=1
+  else
+    HAS_MATCH=0
+  fi
+
+  if [[ ${HAS_MATCH} -eq 1 ]]; then
     echo "检测到潜在敏感信息：${PATTERN_LABELS[$index]}（具体内容已隐藏）"
     FAILED=1
   fi
