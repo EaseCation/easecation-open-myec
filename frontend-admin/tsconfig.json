@@ -1,31 +1,29 @@
 {
     "extends": "../tsconfig.base.json",
     "compilerOptions": {
-        "baseUrl": ".",
         "rootDir": "..",
         "paths": {
             "@shared/*": ["../shared/*"],
             "@common/*": ["../frontend-common/*"],
-            "utils/*": ["src/utils/*"],
-            "*": ["src/types/*"]
+            "utils/*": ["./src/utils/*"],
+            "*": ["./src/types/*"]
         },
         "target": "ESNext",
         "useDefineForClassFields": true,
         "lib": ["DOM", "DOM.Iterable", "ESNext"],
         "allowJs": false,
         "skipLibCheck": true,
-        "esModuleInterop": false,
         "allowSyntheticDefaultImports": true,
         "strict": true,
         "forceConsistentCasingInFileNames": true,
         "module": "ESNext",
-        "moduleResolution": "Node",
+        "moduleResolution": "Bundler",
         "resolveJsonModule": true,
         "isolatedModules": true,
         "noEmit": true,
         "jsx": "react-jsx"
     },
-    "include": ["src", "../frontend-common"],
+    "include": ["src", "src/**/*.json", "../frontend-common"],
     "references": [
         {
             "path": "./tsconfig.node.json"

@@ -1,8 +1,9 @@
-import { Button, Form, Input, message, Modal, Switch, DatePicker } from 'antd';
+import { App, Form, Input, Switch, DatePicker } from 'antd';
 import { useRef, forwardRef, useImperativeHandle } from 'react';
 import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
 import dayjs from 'dayjs';
+import { ResponsiveModal } from '@common/components/Overlay';
 
 interface CreateAnnouncementModalProps {
     visible: boolean;
@@ -17,7 +18,7 @@ interface CreateFormRef {
 const CreateFormBody = forwardRef<CreateFormRef, { onClose: () => void; onSuccess: () => void }>(
     ({ onClose, onSuccess }, ref) => {
         const [form] = Form.useForm();
-        const [messageApi, messageContextHolder] = message.useMessage();
+        const { message: messageApi } = App.useApp();
         useImperativeHandle(ref, () => ({ submit: () => form.submit() }), [form]);
 
         const handleSubmitCreate = async (values: any) => {
@@ -52,8 +53,7 @@ const CreateFormBody = forwardRef<CreateFormRef, { onClose: () => void; onSucces
 
         return (
             <>
-                {messageContextHolder}
-                <Form form={form} layout="vertical" onFinish={handleSubmitCreate}>
+                <Form form={form} layout="vertical" onFinish={handleSubmitCreate} preserve={false}>
                     <Form.Item
                         label={gLang('announcement.panel.title')}
                         name="title"
@@ -158,21 +158,17 @@ const CreateAnnouncementModal = ({ visible, onClose, onSuccess }: CreateAnnounce
     const formRef = useRef<CreateFormRef>(null);
 
     return (
-        <Modal
+        <ResponsiveModal
+            size="standard"
             title={gLang('announcement.modal.create_title')}
             open={visible}
             onCancel={onClose}
-            footer={[
-                <Button key="back" onClick={onClose}>
-                    {gLang('common.cancel')}
-                </Button>,
-                <Button key="submit" type="primary" onClick={() => formRef.current?.submit()}>
-                    {gLang('common.create')}
-                </Button>,
-            ]}
+            onOk={() => formRef.current?.submit()}
+            okText={gLang('common.create')}
+            cancelText={gLang('common.cancel')}
         >
             {visible && <CreateFormBody ref={formRef} onClose={onClose} onSuccess={onSuccess} />}
-        </Modal>
+        </ResponsiveModal>
     );
 };
 

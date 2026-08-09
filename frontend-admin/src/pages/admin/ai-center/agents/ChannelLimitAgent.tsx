@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+    App,
     Button,
     Col,
     Form,
@@ -9,26 +10,27 @@ import {
     Select,
     Space,
     Switch,
+    Table,
+    Tag,
     Typography,
-    message,
 } from 'antd';
-import Wrapper from '@common/components/Wrapper/Wrapper';
-import PageTitle from '@common/components/PageTitle/PageTitle';
+import { AdminPage } from '@common/components/PageLayout';
 import usePageTitle from '@common/hooks/usePageTitle';
-import axiosInstance from '@common/axiosConfig';
+import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
 import {
     AI_CENTER_CONFIG_KEYS,
+    AiCenterChannelRestrictionDto,
     AiCenterChannelLimitRule,
     AiCenterConfig,
 } from '@ecuc/shared/types/ai-center.types';
 import { TICKET_TYPE_NAME_MAP } from '@ecuc/shared/constants/ticket.constants';
 
-const { Paragraph, Text } = Typography;
+const { Text } = Typography;
 
 const ChannelLimitAgent: React.FC = () => {
     usePageTitle();
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
     const [form] = Form.useForm();
     const [saving, setSaving] = useState(false);
     const [config, setConfig] = useState<AiCenterConfig | null>(null);
@@ -73,10 +75,14 @@ const ChannelLimitAgent: React.FC = () => {
 
     const loadConfig = useCallback(async () => {
         try {
-            const resp = await axiosInstance.get(
-                `/ai-center/configs/${AI_CENTER_CONFIG_KEYS.ChannelLimit}`
-            );
-            const payload = resp.data?.config ?? resp.data?.data?.config;
+            const resp = await fetchData<{
+                config?: AiCenterConfig;
+                data?: { config?: AiCenterConfig };
+            }>({
+                url: `/ai-center/configs/${AI_CENTER_CONFIG_KEYS.ChannelLimit}`,
+                method: 'GET',
+            });
+            const payload = resp.config ?? resp.data?.config;
             if (!payload) {
                 return;
             }
@@ -104,9 +110,13 @@ const ChannelLimitAgent: React.FC = () => {
                 ...currentConfig,
                 rules: values.rules ?? [],
             };
-            await axiosInstance.put(`/ai-center/configs/${AI_CENTER_CONFIG_KEYS.ChannelLimit}`, {
-                enabled: values.enabled,
-                config: nextConfig,
+            await fetchData({
+                url: `/ai-center/configs/${AI_CENTER_CONFIG_KEYS.ChannelLimit}`,
+                method: 'PUT',
+                data: {
+                    enabled: values.enabled,
+                    config: nextConfig,
+                },
             });
             messageApi.success(gLang('aiCenter.channelLimit.saveSuccess'));
             await loadConfig();
@@ -118,11 +128,12 @@ const ChannelLimitAgent: React.FC = () => {
     };
 
     return (
-        <Wrapper>
-            {contextHolder}
-            <PageTitle title={gLang('aiCenter.channelLimit.title')} />
+        <AdminPage
+            variant="wide"
+            title={gLang('aiCenter.channelLimit.title')}
+            description={gLang('aiCenter.channelLimit.intro')}
+        >
             <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-                <Paragraph type="secondary">{gLang('aiCenter.channelLimit.intro')}</Paragraph>
                 <Form
                     form={form}
                     layout="vertical"
@@ -314,8 +325,73 @@ const ChannelLimitAgent: React.FC = () => {
                 <Button type="primary" loading={saving} onClick={handleSave}>
                     {gLang('aiCenter.channelLimit.saveButton')}
                 </Button>
+                <div>
+                    <Typography.Title level={4}>
+                        {gLang('aiCenter.channelLimit.systemRestrictions.title')}
+                    </Typography.Title>
+                    <Text type="secondary">
+                        {gLang('aiCenter.channelLimit.systemRestrictions.description')}
+                    </Text>
+                    <Table<AiCenterChannelRestrictionDto>
+                        style={{ marginTop: 'var(--ec-space-4)' }}
+                        rowKey="id"
+                        size="small"
+                        pagination={false}
+                        scroll={{ x: 1050 }}
+                        dataSource={config?.systemRestrictions ?? []}
+                        locale={{
+                            emptyText: gLang(
+                                'aiCenter.channelLimit.systemRestrictions.empty'
+                            ),
+                        }}
+                        columns={[
+                            {
+                                title: gLang(
+                                    'aiCenter.channelLimit.systemRestrictions.channel'
+                                ),
+                                dataIndex: 'ticketType',
+                                width: 120,
+                                render: value => <Tag>{value}</Tag>,
+                            },
+                            {
+                                title: gLang(
+                                    'aiCenter.channelLimit.systemRestrictions.openid'
+                                ),
+                                dataIndex: 'openid',
+                                width: 220,
+                            },
+                            {
+                                title: gLang(
+                                    'aiCenter.channelLimit.systemRestrictions.source'
+                                ),
+                                dataIndex: 'sourceRef',
+                                width: 160,
+                            },
+                            {
+                                title: gLang(
+                                    'aiCenter.channelLimit.systemRestrictions.reason'
+                                ),
+                                dataIndex: 'reason',
+                            },
+                            {
+                                title: gLang(
+                                    'aiCenter.channelLimit.systemRestrictions.expiresAt'
+                                ),
+                                dataIndex: 'expiresAt',
+                                width: 190,
+                            },
+                            {
+                                title: gLang(
+                                    'aiCenter.channelLimit.systemRestrictions.createdAt'
+                                ),
+                                dataIndex: 'createdAt',
+                                width: 190,
+                            },
+                        ]}
+                    />
+                </div>
             </Space>
-        </Wrapper>
+        </AdminPage>
     );
 };
 

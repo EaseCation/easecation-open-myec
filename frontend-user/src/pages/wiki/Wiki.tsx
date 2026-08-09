@@ -5,13 +5,13 @@ import { Space, Skeleton, Button, Tag, Empty } from 'antd';
 import { CheckCircleOutlined, ExclamationCircleOutlined, KeyOutlined } from '@ant-design/icons';
 import { useTheme } from '@common/contexts/ThemeContext';
 import { gLang } from '@common/language';
-import PageTitle from '@common/components/PageTitle/PageTitle';
-import Wrapper from '@common/components/Wrapper/Wrapper';
+import { PageHeader, PageShell } from '@common/components/PageLayout';
 import WikiBindingModal from '../ticket/WikiBindingModal';
 import { fetchData } from '@common/axiosConfig';
 import { PlayerBindListData } from '@ecuc/shared/types/player.types';
 import { useAuth } from '@common/contexts/AuthContext';
 import { CUSTOM_THEME_PALETTES } from '@common/themes/customPalettes';
+import { buildEnterMotionStyle } from '@common/utils/motion';
 
 interface WikiBindingInfo {
     user_id: number;
@@ -127,29 +127,36 @@ const Wiki: React.FC = () => {
         borderRadius: '8px',
         padding: '16px 20px',
         marginBottom: '16px',
-        transition: 'all 0.2s ease',
+        transition:
+            'background-color var(--motion-duration-fast) var(--motion-ease-standard), border-color var(--motion-duration-fast) var(--motion-ease-standard), box-shadow var(--motion-duration-fast) var(--motion-ease-standard), transform var(--motion-duration-fast) var(--motion-ease-standard)',
     });
 
     // 如果正在加载，显示骨架屏
     if (isLoading) {
         return (
-            <Wrapper>
-                <PageTitle title={gLang('wiki.title')} />
+            <PageShell variant="standard">
+                <PageHeader
+                    variant="section"
+                    title={gLang('wiki.title')}
+                    description={gLang('wiki.description')}
+                />
                 <Skeleton active paragraph={{ rows: 4 }} />
-            </Wrapper>
+            </PageShell>
         );
     }
 
     return (
-        <Wrapper>
+        <PageShell variant="standard">
             <div
-                style={{
-                    opacity: 0,
-                    transform: 'translateY(-10px)',
-                    animation: 'fadeInUp 0.3s ease-in-out forwards',
-                }}
+                style={buildEnterMotionStyle(0, {
+                    durationVar: 'var(--motion-duration-normal)',
+                })}
             >
-                <PageTitle title={gLang('wiki.title')} />
+                <PageHeader
+                    variant="section"
+                    title={gLang('wiki.title')}
+                    description={gLang('wiki.description')}
+                />
             </div>
 
             {ecidList.length === 0 ? (
@@ -158,18 +165,20 @@ const Wiki: React.FC = () => {
                 <Empty description={gLang('wiki.noBoundWiki')} style={{ marginTop: '40px' }} />
             ) : (
                 <div
-                    style={{
-                        opacity: 0,
-                        animation: `fadeInUp 0.3s ease-in-out 0.15s forwards`,
-                    }}
+                    style={buildEnterMotionStyle(0, {
+                        durationVar: 'var(--motion-duration-normal)',
+                        delayMs: 150,
+                    })}
                 >
                     {boundList.map((item, index) => (
                         <div
                             key={item.ecid}
                             style={{
                                 ...getCardStyle(!!item.binding),
-                                opacity: 0,
-                                animation: `fadeInUp 0.3s ease-in-out ${0.2 + index * 0.1}s forwards`,
+                                ...buildEnterMotionStyle(index, {
+                                    durationVar: 'var(--motion-duration-normal)',
+                                    delayMs: 200 + index * 100,
+                                }),
                             }}
                         >
                             <Space align="start" size={12} style={{ width: '100%' }}>
@@ -197,14 +206,14 @@ const Wiki: React.FC = () => {
                                     {item.binding ? (
                                         <CheckCircleOutlined
                                             style={{
-                                                fontSize: '20px',
+                                                fontSize: 'var(--ec-font-lg)',
                                                 color: '#52c41a',
                                             }}
                                         />
                                     ) : (
                                         <ExclamationCircleOutlined
                                             style={{
-                                                fontSize: '20px',
+                                                fontSize: 'var(--ec-font-lg)',
                                                 color: getThemeColor({
                                                     light: '#8c8c8c',
                                                     dark: '#8c8c8c',
@@ -223,7 +232,7 @@ const Wiki: React.FC = () => {
                                 <div style={{ flex: 1 }}>
                                     <div
                                         style={{
-                                            fontSize: '16px',
+                                            fontSize: 'var(--ec-font-md)',
                                             fontWeight: 600,
                                             color: getThemeColor({
                                                 light: '#1A1A1A',
@@ -242,7 +251,7 @@ const Wiki: React.FC = () => {
                                         {item.name && (
                                             <span
                                                 style={{
-                                                    fontSize: '14px',
+                                                    fontSize: 'var(--ec-font-sm)',
                                                     fontWeight: 400,
                                                     color: getThemeColor({
                                                         light: '#00000099',
@@ -265,7 +274,7 @@ const Wiki: React.FC = () => {
                                     {item.binding ? (
                                         <div
                                             style={{
-                                                fontSize: '14px',
+                                                fontSize: 'var(--ec-font-sm)',
                                                 color: getThemeColor({
                                                     light: '#00000099',
                                                     dark: '#FFFFFF99',
@@ -279,7 +288,7 @@ const Wiki: React.FC = () => {
                                             }}
                                         >
                                             <Space size={8} wrap>
-                                                <Tag color="green">{gLang('wiki.tagBound')}</Tag>
+                                                <Tag color="success">{gLang('wiki.tagBound')}</Tag>
                                                 <span>
                                                     {gLang('wiki.wikiUserLabel')}:{' '}
                                                     <strong>{item.binding.user_name}</strong>
@@ -301,7 +310,7 @@ const Wiki: React.FC = () => {
                                     ) : (
                                         <div
                                             style={{
-                                                fontSize: '14px',
+                                                fontSize: 'var(--ec-font-sm)',
                                                 color: getThemeColor({
                                                     light: '#00000099',
                                                     dark: '#FFFFFF99',
@@ -327,8 +336,10 @@ const Wiki: React.FC = () => {
             {!allEcidBound && (
                 <div
                     style={{
-                        opacity: 0,
-                        animation: `fadeInUp 0.3s ease-in-out ${0.2 + boundList.length * 0.1}s forwards`,
+                        ...buildEnterMotionStyle(boundList.length, {
+                            durationVar: 'var(--motion-duration-normal)',
+                            delayMs: 200 + boundList.length * 100,
+                        }),
                         marginTop: '24px',
                     }}
                 >
@@ -340,7 +351,7 @@ const Wiki: React.FC = () => {
                         onClick={() => setIsWikiModalOpen(true)}
                         style={{
                             height: '48px',
-                            fontSize: '16px',
+                            fontSize: 'var(--ec-font-md)',
                         }}
                     >
                         {gLang('wiki.getBindingCodeButton')}
@@ -353,7 +364,7 @@ const Wiki: React.FC = () => {
                 onClose={() => setIsWikiModalOpen(false)}
                 boundEcidList={boundList.map(b => b.ecid)}
             />
-        </Wrapper>
+        </PageShell>
     );
 };
 

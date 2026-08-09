@@ -5,8 +5,16 @@
     "main": "dist/index.js",
     "types": "dist/index.d.ts",
     "type": "commonjs",
+    "dependencies": {
+        "dayjs": "^1.11.21"
+    },
+    "devDependencies": {
+        "@types/node": "26.1.2",
+        "typescript": "7.0.2"
+    },
     "scripts": {
         "build": "tsc -b",
+        "typecheck": "yarn type-check",
         "type-check": "tsc --noEmit",
         "type-check:watch": "tsc --noEmit --watch"
     },
@@ -20,6 +28,7 @@
         "./package.json": "./package.json",
         "./types/*": "./dist/types/*.js",
         "./constants/*": "./dist/constants/*.js",
+        "./utils/admin-recruitment": "./dist/utils/admin-recruitment.js",
         "./utils/MediaisCurrent": "./dist/utils/MediaisCurrent.js"
     }
 }

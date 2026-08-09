@@ -148,6 +148,10 @@ export const SystemMessageDisplay: React.FC<SystemMessageDisplayProps> = ({
         );
     }
 
+    if (styleConfig.type === SystemMessageDisplayType.NORMAL) {
+        return contentParagraph;
+    }
+
     return null;
 };
 

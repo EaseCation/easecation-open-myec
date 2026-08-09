@@ -1,12 +1,14 @@
 // 管理端创建反馈模态框
 
 import React, { useEffect, useState } from 'react';
-import { Modal, Form, Input, Button, message, Space, Segmented } from 'antd';
+import { App, Form, Input, Segmented } from 'antd';
+import { ResponsiveModal } from '@common/components/Overlay';
 import MarkdownEditor from '@common/components/MarkdownEditor/MarkdownEditor';
 import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import FeedbackTagSelect from '@common/components/Feedback/FeedbackTagSelect';
+import FeedbackAttachmentEditor from './components/FeedbackAttachmentEditor';
 
 interface CreateFeedbackModalProps {
     open: boolean;
@@ -16,12 +18,16 @@ interface CreateFeedbackModalProps {
 const CreateFeedbackModal: React.FC<CreateFeedbackModalProps> = ({ open, onClose }) => {
     const [form] = Form.useForm();
     const [loading, setLoading] = useState(false);
+    const [attachments, setAttachments] = useState<string[]>([]);
+    const [isUploading, setIsUploading] = useState(false);
     const navigate = useNavigate();
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
 
     useEffect(() => {
         if (!open) {
             form.resetFields();
+            setAttachments([]);
+            setIsUploading(false);
         }
     }, [open, form]);
 
@@ -54,6 +60,7 @@ const CreateFeedbackModal: React.FC<CreateFeedbackModalProps> = ({ open, onClose
                     details: values.details,
                     isPublic: values.isPublic ?? true, // 默认为公开
                     subscriptions: subscriptionsList,
+                    files: attachments,
                     publicTagIds: values.publicTagIds ?? [],
                     internalTagIds: values.internalTagIds ?? [],
                 },
@@ -66,6 +73,7 @@ const CreateFeedbackModal: React.FC<CreateFeedbackModalProps> = ({ open, onClose
 
             messageApi.success(gLang('feedback.createSuccess'));
             form.resetFields();
+            setAttachments([]);
             onClose();
 
             // 跳转到管理端工单操作页面
@@ -81,24 +89,21 @@ const CreateFeedbackModal: React.FC<CreateFeedbackModalProps> = ({ open, onClose
 
     return (
         <>
-            {contextHolder}
-            <Modal
+            <ResponsiveModal
+                size="standard"
                 title={gLang('feedback.createFeedbackTitle')}
                 open={open}
                 onCancel={() => {
                     form.resetFields();
                     onClose();
                 }}
-                footer={null}
-                width={600}
-                destroyOnHidden
+                onOk={() => form.submit()}
+                okText={gLang('feedback.createFeedback')}
+                cancelText={gLang('cancel')}
+                confirmLoading={loading}
+                okButtonProps={{ disabled: isUploading }}
             >
-                <Form
-                    form={form}
-                    layout="vertical"
-                    onFinish={handleSubmit}
-                    style={{ padding: '16px 0' }}
-                >
+                <Form form={form} layout="vertical" onFinish={handleSubmit} preserve={false}>
                     <Form.Item
                         name="isPublic"
                         label={gLang('feedback.statusLabel')}
@@ -167,6 +172,17 @@ const CreateFeedbackModal: React.FC<CreateFeedbackModalProps> = ({ open, onClose
                     </Form.Item>
 
                     <Form.Item
+                        label={gLang('feedback.attachmentsLabel')}
+                        extra={gLang('feedback.attachmentManageHint')}
+                    >
+                        <FeedbackAttachmentEditor
+                            attachments={attachments}
+                            onChange={setAttachments}
+                            onUploadingChange={setIsUploading}
+                        />
+                    </Form.Item>
+
+                    <Form.Item
                         name="subscriptions"
                         label={gLang('feedback.subscriptions')}
                         help={gLang('feedback.subscriptionsHelp')}
@@ -176,17 +192,8 @@ const CreateFeedbackModal: React.FC<CreateFeedbackModalProps> = ({ open, onClose
                             placeholder={gLang('feedback.subscriptionsPlaceholder')}
                         />
                     </Form.Item>
-
-                    <Form.Item>
-                        <Space style={{ marginTop: 16 }}>
-                            <Button type="primary" htmlType="submit" loading={loading}>
-                                {gLang('feedback.createFeedback')}
-                            </Button>
-                            <Button onClick={onClose}>{gLang('cancel')}</Button>
-                        </Space>
-                    </Form.Item>
                 </Form>
-            </Modal>
+            </ResponsiveModal>
         </>
     );
 };

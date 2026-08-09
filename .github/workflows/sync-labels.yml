@@ -19,12 +19,12 @@ jobs:
 
     steps:
       - name: 检出代码
-        uses: actions/checkout@v3
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: 同步标签
-        uses: EndBug/label-sync@v2
+        uses: EndBug/label-sync@52074158190acb45f3077f9099fea818aa43f97a # v2
         with:
-          config-file: .github/LABELS/labels.yml'
+          config-file: .github/LABELS/labels.yml
 
           delete-other-labels: false
 

@@ -14,6 +14,8 @@ import {
 } from 'antd';
 import {
     DatabaseOutlined,
+    BarChartOutlined,
+    GiftOutlined,
     HomeOutlined,
     MessageOutlined,
     PlusOutlined,
@@ -21,9 +23,10 @@ import {
     SearchOutlined,
     SortAscendingOutlined,
     TagsOutlined,
+    ThunderboltOutlined,
 } from '@ant-design/icons';
 import { gLang } from '@common/language';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router';
 import { useAuth } from '@common/contexts/AuthContext';
 import { FeedbackAdminListItemDto } from '@ecuc/shared/types/ticket.types';
 import { fetchData } from '@common/axiosConfig';
@@ -125,7 +128,18 @@ const FeedbackPCSidebar: React.FC = () => {
                 },
             }).finally(() => setSpinning(false));
         },
-        [pageSize, sortBy, order, publicTagIds, internalTagIds, developerTagIds, progressTagIds, noProgressTag, filterType, filterStatus]
+        [
+            pageSize,
+            sortBy,
+            order,
+            publicTagIds,
+            internalTagIds,
+            developerTagIds,
+            progressTagIds,
+            noProgressTag,
+            filterType,
+            filterStatus,
+        ]
     );
 
     useEffect(() => {
@@ -166,7 +180,7 @@ const FeedbackPCSidebar: React.FC = () => {
             url: '/feedback/remove',
             method: 'POST',
             data: { tid: tidToRemove },
-            setData: () => { },
+            setData: () => {},
         });
         setTickets(prev => prev.filter(ticket => ticket.tid !== tidToRemove));
         if (currentTid && Number(currentTid) === tidToRemove) {
@@ -183,40 +197,71 @@ const FeedbackPCSidebar: React.FC = () => {
             style={{ display: 'flex', flex: 1, overflow: 'visible' }}
         >
             <Space direction="vertical" size={12} style={{ width: '100%' }}>
-                <Flex align="start" justify="space-between">
-                    <Title level={4} style={{ margin: 0 }}>
+                <Flex vertical gap={8}>
+                    <Title level={4} style={{ margin: 0, whiteSpace: 'nowrap' }}>
                         {gLang('feedback.manageTitle')}
                     </Title>
-                    <Space size={4}>
-                        <Tooltip title={gLang('feedback.table.title')}>
+                    <Flex gap={4} wrap="wrap" role="navigation">
+                        <Tooltip title={gLang('feedback.table.title')} placement="right">
                             <Button
+                                aria-label={gLang('feedback.table.title')}
                                 type="text"
                                 icon={<DatabaseOutlined />}
-                                onClick={() => navigate('/feedback/table')}
+                                href="/feedback/table"
                             />
                         </Tooltip>
-                        <Tooltip title={gLang('feedback.tagLibrary.title')}>
-                            <Button
-                                type="text"
-                                icon={<TagsOutlined />}
-                                onClick={() => navigate('/feedback/tags')}
-                            />
-                        </Tooltip>
-                        <Link to={'/feedback'}>
-                            <Tooltip title={gLang('feedback.manageTitle')}>
+                        {user?.permission?.includes('authorize.normal') && (
+                            <Tooltip title={gLang('poll.admin.title')}>
                                 <Button
+                                    aria-label={gLang('poll.admin.title')}
                                     type="text"
-                                    icon={<MessageOutlined />}
-                                    style={{ height: 28, width: 28 }}
+                                    icon={<BarChartOutlined />}
+                                    href="/feedback/poll"
                                 />
                             </Tooltip>
-                        </Link>
-                        <Link to="/">
-                            <Tooltip title={gLang('dashboard.admin')}>
-                                <Button type="text" icon={<HomeOutlined />} />
-                            </Tooltip>
-                        </Link>
-                    </Space>
+                        )}
+                        <Tooltip title={gLang('feedback.tagLibrary.title')}>
+                            <Button
+                                aria-label={gLang('feedback.tagLibrary.title')}
+                                type="text"
+                                icon={<TagsOutlined />}
+                                href="/feedback/tags"
+                            />
+                        </Tooltip>
+                        <Tooltip title={gLang('feedback.drawAdmin.tooltip')}>
+                            <Button
+                                aria-label={gLang('feedback.drawAdmin.tooltip')}
+                                type="text"
+                                icon={<GiftOutlined />}
+                                href="/feedback/draw"
+                            />
+                        </Tooltip>
+                        <Tooltip title={gLang('feedback.seedAdmin.tooltip')}>
+                            <Button
+                                aria-label={gLang('feedback.seedAdmin.tooltip')}
+                                type="text"
+                                icon={<ThunderboltOutlined />}
+                                href="/feedback/seeds"
+                            />
+                        </Tooltip>
+                        <Tooltip title={gLang('feedback.manageTitle')}>
+                            <Button
+                                aria-label={gLang('feedback.manageTitle')}
+                                type="text"
+                                icon={<MessageOutlined />}
+                                href="/feedback"
+                                style={{ height: 28, width: 28 }}
+                            />
+                        </Tooltip>
+                        <Tooltip title={gLang('dashboard.admin')}>
+                            <Button
+                                aria-label={gLang('dashboard.admin')}
+                                type="text"
+                                icon={<HomeOutlined />}
+                                href="/"
+                            />
+                        </Tooltip>
+                    </Flex>
                 </Flex>
 
                 <Flex gap={6} align="center">
@@ -272,7 +317,10 @@ const FeedbackPCSidebar: React.FC = () => {
                                     value: 'createTime_desc',
                                     label: gLang('feedback.sortCreateTime') + ' ↓',
                                 },
-                                { value: 'createTime_asc', label: gLang('feedback.sortCreateTime') + ' ↑' },
+                                {
+                                    value: 'createTime_asc',
+                                    label: gLang('feedback.sortCreateTime') + ' ↑',
+                                },
                                 { value: 'heat_desc', label: gLang('feedback.sortHeat') + ' ↓' },
                                 { value: 'heat_asc', label: gLang('feedback.sortHeat') + ' ↑' },
                             ]}
@@ -305,12 +353,18 @@ const FeedbackPCSidebar: React.FC = () => {
                             }}
                             options={[
                                 { value: '', label: gLang('feedback.allStatus') },
-                                { value: FeedbackStatus.Open, label: gLang('feedback.status.open') },
+                                {
+                                    value: FeedbackStatus.Open,
+                                    label: gLang('feedback.status.open'),
+                                },
                                 {
                                     value: FeedbackStatus.Closed,
                                     label: gLang('feedback.status.closed'),
                                 },
-                                { value: FeedbackStatus.Ended, label: gLang('feedback.status.ended') },
+                                {
+                                    value: FeedbackStatus.Ended,
+                                    label: gLang('feedback.status.ended'),
+                                },
                             ]}
                             style={{ flex: 1 }}
                         />
@@ -399,7 +453,7 @@ const FeedbackPCSidebar: React.FC = () => {
                         justify="center"
                         style={{ padding: '40px 0', color: isDarkMode ? '#8c8c8c' : '#8c8c8c' }}
                     >
-                        <Text type="secondary" style={{ fontSize: 13 }}>
+                        <Text type="secondary" style={{ fontSize: 'var(--ec-font-sm)' }}>
                             {gLang('feedback.noFeedback')}
                         </Text>
                     </Flex>

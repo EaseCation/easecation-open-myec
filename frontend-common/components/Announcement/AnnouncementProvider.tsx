@@ -9,9 +9,9 @@ import {
     setStoredPopupSetting,
     PopupSetting,
 } from '../../utils/announcementUtils';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 import { publicRoutes } from '../../config/publicRoutes';
-import { matchPath } from 'react-router-dom';
+import { matchPath } from 'react-router';
 import { Announcement } from '@ecuc/shared/types/media.types';
 
 interface AnnouncementContextType {
@@ -33,7 +33,9 @@ interface AnnouncementProviderProps {
 }
 
 const isOptionalAuthRoutePath = (pathname: string): boolean =>
-    pathname === '/feedback' || /^\/feedback\/\d+$/.test(pathname);
+    pathname === '/feedback' ||
+    pathname === '/feedback/poll' ||
+    /^\/feedback\/\d+$/.test(pathname);
 
 export const AnnouncementProvider: React.FC<AnnouncementProviderProps> = ({ children }) => {
     const [announcements, setAnnouncements] = useState<Announcement[]>([]);

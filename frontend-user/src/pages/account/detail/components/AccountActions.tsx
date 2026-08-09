@@ -1,13 +1,15 @@
 // 游戏账号操作组件
 
 import React, { useState } from 'react';
-import { Alert, Button, message, Modal, Space } from 'antd';
+import { App, Alert, Button, Space, Grid } from 'antd';
 import { gLang } from '@common/language';
 import { submitData } from '../../../../axiosConfig';
 import { BindPlayerDetailBasic } from '@ecuc/shared/types/player.types';
 import { useTheme } from '@common/contexts/ThemeContext';
 import { CUSTOM_THEME_PALETTES } from '@common/themes/customPalettes';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
+
+const { useBreakpoint } = Grid;
 
 interface AccountActionsProps {
     ecid?: string;
@@ -16,13 +18,15 @@ interface AccountActionsProps {
 }
 
 const AccountActions: React.FC<AccountActionsProps> = ({ ecid, onGiftClick }) => {
-    const [messageApi, messageContextHolder] = message.useMessage();
-    const [modal, modalContextHolder] = Modal.useModal();
+    const { message: messageApi } = App.useApp();
+    const { modal } = App.useApp();
     const [deleteRespackCache, setDeleteRespackCache] = useState(false);
     const { getThemeColor, customTheme, isCustomThemeActive } = useTheme();
     const palette = CUSTOM_THEME_PALETTES.blackOrange;
     const isBlackOrangeActive = isCustomThemeActive && customTheme === 'blackOrange';
     const navigate = useNavigate();
+    const screens = useBreakpoint();
+    const isMobile = !screens.md;
 
     const neutralButtonBackground = getThemeColor({
         light: '#ffffff',
@@ -92,17 +96,16 @@ const AccountActions: React.FC<AccountActionsProps> = ({ ecid, onGiftClick }) =>
 
     return (
         <>
-            {messageContextHolder}
-            {modalContextHolder}
-            <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
                 <Button
                     size="large"
                     type="default"
-                    block
                     style={{
                         background: neutralButtonBackground,
                         borderColor: neutralButtonBorder,
                         color: neutralButtonText,
+                        flex: isMobile ? '1 1 100%' : 1,
+                        minWidth: isMobile ? undefined : 120,
                     }}
                     onClick={handleDelRespackCache}
                     loading={deleteRespackCache}
@@ -112,11 +115,12 @@ const AccountActions: React.FC<AccountActionsProps> = ({ ecid, onGiftClick }) =>
                 <Button
                     size="large"
                     type="default"
-                    block
                     style={{
                         background: neutralButtonBackground,
                         borderColor: neutralButtonBorder,
                         color: neutralButtonText,
+                        flex: isMobile ? '1 1 100%' : 1,
+                        minWidth: isMobile ? undefined : 120,
                     }}
                     onClick={() => navigate(`/account/${ecid}/manage`)}
                 >
@@ -125,18 +129,19 @@ const AccountActions: React.FC<AccountActionsProps> = ({ ecid, onGiftClick }) =>
                 <Button
                     size="large"
                     type="primary"
-                    block
                     style={{
                         background: isBlackOrangeActive ? palette.accent : undefined,
                         borderColor: isBlackOrangeActive ? palette.accent : undefined,
                         color: isBlackOrangeActive ? palette.textPrimary : undefined,
                         boxShadow: accentButtonShadow,
+                        flex: isMobile ? '1 1 100%' : 1,
+                        minWidth: isMobile ? undefined : 120,
                     }}
                     onClick={onGiftClick}
                 >
                     {gLang('ecDetail.giftBtn')}
                 </Button>
-            </Space>
+            </div>
         </>
     );
 };

@@ -35,7 +35,8 @@ const PlayerDetailPunishInfo: React.FC<Props> = ({
         }
         return (
             player.ban_data &&
-            (!player.ban_data.dateexpire || new Date(player.ban_data.dateexpire).getTime() > Date.now())
+            (!player.ban_data.dateexpire ||
+                new Date(player.ban_data.dateexpire).getTime() > Date.now())
         );
     };
 
@@ -229,7 +230,10 @@ const PlayerDetailPunishInfo: React.FC<Props> = ({
                                 <TimeConverter utcTime={player.ban_data.dateexpire} />
                             </Descriptions.Item>
                         )}
-                        <Descriptions.Item label={gLang('playerDetail.item.banReason')}>
+                        <Descriptions.Item
+                            label={gLang('playerDetail.item.banReason')}
+                            span={column === 1 ? 1 : 2}
+                        >
                             {player?.ban_data?.reason}
                         </Descriptions.Item>
                     </Descriptions>

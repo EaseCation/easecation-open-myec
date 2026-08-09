@@ -1,0 +1,65 @@
+.card :global(.ant-card-body) {
+    padding: 0;
+}
+
+.ticket-link {
+    padding-inline: 0;
+}
+
+.filters {
+    padding: var(--ec-space-4);
+    border-bottom: 1px solid var(--ec-border);
+}
+
+.filter-control {
+    min-width: 160px;
+    flex: 1 1 160px;
+}
+
+.filter-range {
+    min-width: 240px;
+    flex: 1 1 240px;
+}
+
+.filter-score {
+    min-width: 220px;
+    flex: 1 1 220px;
+}
+
+.filter-score-input {
+    width: 50%;
+}
+
+.filter-actions {
+    flex: 0 0 auto;
+}
+
+.review-opinion {
+    min-width: 112px;
+}
+
+.review-note {
+    min-width: 200px;
+}
+
+.hint {
+    display: block;
+    padding: 0 24px 20px;
+}
+
+@media (max-width: 575px) {
+    .filters {
+        padding: var(--ec-space-3);
+    }
+
+    .filter-control,
+    .filter-range,
+    .filter-score,
+    .filter-actions {
+        width: 100%;
+    }
+
+    .hint {
+        padding: 0 12px 16px;
+    }
+}

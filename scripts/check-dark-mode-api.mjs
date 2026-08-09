@@ -138,9 +138,7 @@ function main() {
         }
     }
 
-    console.error(
-        '\nSee .agents/frontend-components.instructions.md and docs/DEVELOPMENT_STANDARDS.md for correct usage.'
-    );
+    console.error('\nSee DESIGN.md for correct usage.');
     process.exit(1);
 }
 

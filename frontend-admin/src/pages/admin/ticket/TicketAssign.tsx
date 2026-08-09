@@ -1,18 +1,19 @@
 // 工单分配
 
-import { Col, message, Result, Row } from 'antd';
+import { App, Col, Result, Row } from 'antd';
 import { fetchData } from '@common/axiosConfig';
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router';
 import { gLang } from '@common/language';
 import { LoadingOutlined, SmileOutlined } from '@ant-design/icons';
+import { PageShell } from '@common/components/PageLayout';
 
 const TicketAssign = () => {
     const { type } = useParams();
     const [, setSpinning] = React.useState(false);
     const [tid, setTid] = useState<number>();
     const [status, setStatus] = useState<number>();
-    const [messageApi, messageContextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
 
     const navigate = useNavigate();
 
@@ -82,34 +83,31 @@ const TicketAssign = () => {
     }, [tid, status, navigate]);
 
     return (
-        <Row
-            justify="center"
-            align="middle"
-            style={{ display: 'flex', flex: 1, height: '100%', paddingBottom: 64 }}
-        >
-            {messageContextHolder}
-            <Col>
-                {status === 0 ? (
-                    <Result
-                        icon={<SmileOutlined />}
-                        title={gLang('ticketOperate.allDone')}
-                        style={{ width: '100%' }}
-                    />
-                ) : status === -1 ? (
-                    <Result
-                        icon={<SmileOutlined />}
-                        title={gLang('ticketOperate.tooManyTickets')}
-                        style={{ width: '100%' }}
-                    />
-                ) : (
-                    <Result
-                        icon={<LoadingOutlined />}
-                        title={gLang('ticketOperate.assigning')}
-                        style={{ width: '100%' }}
-                    />
-                )}
-            </Col>
-        </Row>
+        <PageShell variant="wide">
+            <Row justify="center" align="middle" style={{ minHeight: '60vh', paddingBottom: 64 }}>
+                <Col>
+                    {status === 0 ? (
+                        <Result
+                            icon={<SmileOutlined />}
+                            title={gLang('ticketOperate.allDone')}
+                            style={{ width: '100%' }}
+                        />
+                    ) : status === -1 ? (
+                        <Result
+                            icon={<SmileOutlined />}
+                            title={gLang('ticketOperate.tooManyTickets')}
+                            style={{ width: '100%' }}
+                        />
+                    ) : (
+                        <Result
+                            icon={<LoadingOutlined />}
+                            title={gLang('ticketOperate.assigning')}
+                            style={{ width: '100%' }}
+                        />
+                    )}
+                </Col>
+            </Row>
+        </PageShell>
     );
 };
 

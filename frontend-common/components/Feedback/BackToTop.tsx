@@ -41,7 +41,7 @@ const BackToTop: React.FC<BackToTopProps> = ({ isPC }) => {
     return (
         <Button
             type="primary"
-            icon={<VerticalAlignTopOutlined style={{ fontSize: '16px' }} />}
+            icon={<VerticalAlignTopOutlined style={{ fontSize: 'var(--ec-font-md)' }} />}
             onClick={handleBackToTop}
             style={{
                 position: 'fixed',
@@ -62,7 +62,7 @@ const BackToTop: React.FC<BackToTopProps> = ({ isPC }) => {
                           height: 40,
                           borderRadius: '50%',
                       }),
-                zIndex: 100,
+                zIndex: 'var(--ec-z-sticky)',
                 minWidth: 'unset',
                 padding: 0,
                 boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',

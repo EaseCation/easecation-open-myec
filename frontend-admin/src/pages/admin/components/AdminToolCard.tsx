@@ -1,6 +1,6 @@
 import React from 'react';
 import { Card, Space, Typography } from 'antd';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import styles from '../admin-dashboard/Admin.module.css';
 import useIsPC from '@common/hooks/useIsPC';
 

@@ -1,7 +1,8 @@
 import React from 'react';
 import { Space, Tabs, Select } from 'antd';
-import Search from 'antd/es/input/Search';
 import type { TabsProps } from 'antd';
+import Search from 'antd/es/input/Search';
+
 import { AppstoreOutlined, DollarOutlined, ShoppingCartOutlined } from '@ant-design/icons';
 
 export type SortKey = 'default' | 'priceAsc' | 'priceDesc' | 'salesAsc' | 'salesDesc' | 'timeAsc';

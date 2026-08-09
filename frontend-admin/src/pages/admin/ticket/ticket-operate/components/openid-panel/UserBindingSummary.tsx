@@ -1,23 +1,41 @@
 import React from 'react';
-import { Badge, Button, Card, Col, Descriptions, Grid, Row, Space, Tag, Typography } from 'antd';
+import {
+    Alert,
+    Badge,
+    Button,
+    Card,
+    Col,
+    Descriptions,
+    Flex,
+    Grid,
+    Row,
+    Space,
+    Tag,
+    Typography,
+} from 'antd';
 import {
     CheckCircleOutlined,
     DisconnectOutlined,
     FileTextOutlined,
+    PlusOutlined,
     QuestionCircleOutlined,
     StopOutlined,
 } from '@ant-design/icons';
 import { UpOutlined, DownOutlined } from '@ant-design/icons';
-import { BindPlayer } from '@ecuc/shared/types/player.types';
+import { BindPlayer, OpenidNote } from '@ecuc/shared/types/player.types';
 import { UserBindStatus } from '@ecuc/shared/types';
 import { gLang } from '@common/language';
+import { TimeConverter } from '@common/components/TimeConverter';
 
 const { Text } = Typography;
 const { useBreakpoint } = Grid;
 
 interface UserBindingSummaryProps {
     bindList: BindPlayer[];
+    notes: OpenidNote[];
     onViewDetailsClick: (e: React.MouseEvent) => void;
+    onAddNoteClick: (e: React.MouseEvent) => void;
+    onRestrictTicketsClick?: (e: React.MouseEvent) => void;
     defaultExpanded?: boolean;
 }
 
@@ -51,7 +69,10 @@ const getStatusIcon = (status: string) => {
 
 const UserBindingSummary: React.FC<UserBindingSummaryProps> = ({
     bindList,
+    notes,
     onViewDetailsClick,
+    onAddNoteClick,
+    onRestrictTicketsClick,
     defaultExpanded = false,
 }) => {
     const screens = useBreakpoint();
@@ -113,25 +134,65 @@ const UserBindingSummary: React.FC<UserBindingSummaryProps> = ({
                     <Text
                         strong
                         type={collapsed ? 'secondary' : undefined}
-                        style={{ fontSize: 16 }}
+                        style={{ fontSize: 'var(--ec-font-md)' }}
                     >
                         {gLang('superPanel.openIdInfo')}
                     </Text>
                 </Space>
             }
             extra={
-                <Button
-                    type="text"
-                    size="small"
-                    icon={collapsed ? <DownOutlined /> : <UpOutlined />}
-                    onClick={() => setCollapsed(prev => !prev)}
-                    title={collapsed ? gLang('common.switch.open') : gLang('common.switch.close')}
-                    style={{ color: collapsed ? 'var(--ant-color-text-tertiary)' : undefined }}
-                />
+                <Space size={4}>
+                    {onRestrictTicketsClick && (
+                        <Button
+                            danger
+                            type="text"
+                            size="small"
+                            icon={<StopOutlined />}
+                            onClick={onRestrictTicketsClick}
+                            title={gLang('openidPanel.restrictTickets')}
+                        >
+                            {!screens.xs && gLang('openidPanel.restrictTickets')}
+                        </Button>
+                    )}
+                    <Button
+                        type="text"
+                        size="small"
+                        icon={<PlusOutlined />}
+                        onClick={onAddNoteClick}
+                        title={gLang('openidPanel.addNote')}
+                    >
+                        {!screens.xs && gLang('openidPanel.addNote')}
+                    </Button>
+                    <Button
+                        type="text"
+                        size="small"
+                        icon={collapsed ? <DownOutlined /> : <UpOutlined />}
+                        onClick={() => setCollapsed(prev => !prev)}
+                        title={
+                            collapsed ? gLang('common.switch.open') : gLang('common.switch.close')
+                        }
+                        style={{ color: collapsed ? 'var(--ant-color-text-tertiary)' : undefined }}
+                    />
+                </Space>
             }
         >
             {!collapsed && (
                 <Space direction="vertical" size={screens.xs ? 12 : 14} style={{ width: '100%' }}>
+                    {notes.map(note => (
+                        <Alert
+                            key={note.note_id}
+                            type="info"
+                            showIcon
+                            message={
+                                <Flex align="center" gap={6} wrap="wrap">
+                                    <Text style={{ overflowWrap: 'anywhere' }}>{note.note}</Text>
+                                    <Text disabled>
+                                        @ <TimeConverter utcTime={note.create_time} />
+                                    </Text>
+                                </Flex>
+                            }
+                        />
+                    ))}
                     <Row
                         justify="space-between"
                         align={screens.xs ? 'top' : 'middle'}

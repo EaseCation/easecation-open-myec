@@ -1,0 +1,51 @@
+.ec-judgement-consent-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin: 0 !important;
+    min-height: 22px;
+    padding: 2px 8px;
+    font-size: var(--ec-font-xs);
+    line-height: 18px;
+    border: 1px solid rgba(143, 107, 31, 0.38);
+    border-radius: 999px;
+    color: var(--ec-judgement-gold, #8f6b1f);
+    background: rgba(143, 107, 31, 0.12) !important;
+}
+
+.ec-judgement-consent-badge.is-declined {
+    color: var(--ec-judgement-error, #ff4d4f);
+    border-color: var(--ec-judgement-error-border, #ffccc7);
+    background: var(--ec-judgement-error-bg, #fff2f0) !important;
+}
+
+.ec-judgement-consent-badge.is-mixed {
+    color: var(--ec-judgement-gold, #8f6b1f);
+}
+
+.ec-judgement-consent-badge-dot {
+    width: 6px;
+    height: 6px;
+    flex: 0 0 auto;
+    border-radius: 999px;
+    background: currentColor;
+    opacity: 0.78;
+}
+
+.ec-judgement-consent-badge-text {
+    font-weight: 650;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+}
+
+html[data-theme='dark'] .ec-judgement-consent-badge {
+    color: #f0c66a;
+    border-color: rgba(240, 198, 106, 0.36);
+    background: rgba(240, 198, 106, 0.13) !important;
+}
+
+html[data-theme='dark'] .ec-judgement-consent-badge.is-declined {
+    color: #ff7875;
+    border-color: rgba(255, 120, 117, 0.34);
+    background: rgba(255, 120, 117, 0.12) !important;
+}

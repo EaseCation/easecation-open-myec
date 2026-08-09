@@ -1,7 +1,7 @@
 // 更多资源页面
 
 import React from 'react';
-import { Row, Col, Space, Typography, Card, Tag } from 'antd';
+import { Row, Col, Space, Typography, Card, Tag, Button } from 'antd';
 import {
     GithubOutlined,
     ToolOutlined,
@@ -21,18 +21,18 @@ import {
 } from 'react-icons/fa';
 import { SiXiaohongshu, SiBilibili } from 'react-icons/si';
 import { gLang } from '@common/language';
-import PageTitle from '@common/components/PageTitle/PageTitle';
-import CardItem from '@common/components/CardItem/CardItem';
-import { useNavigate } from 'react-router-dom';
-import Wrapper from '@common/components/Wrapper/Wrapper';
+import CardItem, { CardItemGrid } from '@common/components/CardItem/CardItem';
+import { PageHeader, PageShell } from '@common/components/PageLayout';
 import { useTheme } from '@common/contexts/ThemeContext';
 import { CUSTOM_THEME_PALETTES } from '@common/themes/customPalettes';
+import { buildEnterMotionStyle } from '@common/utils/motion';
 
 const { Paragraph, Title, Text } = Typography;
 
+const GITHUB_REPOSITORY_URL = 'https://github.com/EaseCation/easecation-open-user-center';
+
 const Resources: React.FC = () => {
-    const navigate = useNavigate();
-    const { isDark, customTheme, isCustomThemeActive, getThemeColor } = useTheme();
+    const { customTheme, isCustomThemeActive, getThemeColor } = useTheme();
     const customPalette =
         isCustomThemeActive && customTheme ? CUSTOM_THEME_PALETTES[customTheme] : null;
 
@@ -59,12 +59,6 @@ const Resources: React.FC = () => {
               color: customPalette.accent,
           }
         : undefined;
-    const cardItemBackground = pickColor('#FFFFFF', '#171717', customPalette?.surfaceAlt);
-    const cardItemHover = pickColor('#F5F5F5', '#2A2A2A', customPalette?.hover);
-    const cardItemBorder = pickColor('#E0E0E0', '#303030', customPalette?.border);
-    const cardItemText = pickColor('#1A1A1A', '#EEF2F7', customPalette?.textPrimary);
-    const cardItemDesc = pickColor('#00000099', '#FFFFFF99', customPalette?.textMuted);
-
     const textGeneratorAccent = pickColor('#FF8C69', '#E05350', customPalette?.accent);
     const imageProcessorAccent = pickColor(
         '#6C9EFF',
@@ -220,46 +214,69 @@ const Resources: React.FC = () => {
     const animationDelay = 0.05;
 
     return (
-        <Wrapper>
+        <PageShell variant="standard">
             <div
                 style={{
-                    opacity: 0,
-                    transform: 'translateY(-10px)',
-                    animation: 'fadeInUp 0.5s ease-in-out forwards',
+                    ...buildEnterMotionStyle(0),
+                    minHeight: 40,
+                    position: 'relative',
                 }}
             >
-                <PageTitle title={gLang('resources.title')} />
+                <PageHeader
+                    variant="center"
+                    title={gLang('resources.title')}
+                    description={gLang('resources.welcomeDesc1')}
+                />
+                <Button
+                    aria-label={gLang('dashboard.githubRepository')}
+                    href={GITHUB_REPOSITORY_URL}
+                    icon={<GithubOutlined />}
+                    shape="circle"
+                    target="_blank"
+                    title={gLang('dashboard.githubRepository')}
+                    type="text"
+                    style={{
+                        color: githubAccent,
+                        fontSize: 'var(--ec-font-lg)',
+                        position: 'absolute',
+                        right: 0,
+                        top: 0,
+                    }}
+                />
             </div>
 
             <Space direction="vertical" size={32} style={{ width: '100%' }}>
                 {/* 实用工具部分 */}
                 <div
-                    style={{
-                        opacity: 0,
-                        transform: 'translateY(10px)',
-                        animation: `fadeInUp 0.5s ease-in-out ${0.1 + itemIndex++ * 0.1}s forwards`,
-                    }}
+                    style={buildEnterMotionStyle(itemIndex++, {
+                        delayMs: 100,
+                    })}
                 >
                     <Title level={3} style={sectionTitleStyle}>
-                        🛠️ {gLang('resources.sections.tools.title')}
+                        <ToolOutlined aria-hidden="true" />{' '}
+                        {gLang('resources.sections.tools.title')}
                     </Title>
                     <Paragraph style={{ marginBottom: 24, color: sectionDescriptionColor }}>
                         {gLang('resources.sections.tools.description')}
                     </Paragraph>
-                    <Row gutter={[16, 16]}>
+                    <CardItemGrid>
                         {/* Wiki工具集合 */}
                         <CardItem
                             Icon={ToolOutlined}
                             color={wikiToolsAccent}
                             title={gLang('resources.tools.wikiTools.title')}
                             description={gLang('resources.tools.wikiTools.description')}
-                            isDark={isDark}
-                            onClick={() => navigate('/resources/wiki')}
-                            backgroundColor={cardItemBackground}
-                            borderColor={cardItemBorder}
-                            hoverColor={cardItemHover}
-                            textColor={cardItemText}
-                            descColor={cardItemDesc}
+                            to="/resources/wiki"
+                            fadeInDelay={0.2 + itemIndex++ * animationDelay}
+                        />
+
+                        {/* EC 小助手快捷绑定 */}
+                        <CardItem
+                            Icon={FaQq}
+                            color={qqColor}
+                            title={gLang('resources.tools.ecHelper.title')}
+                            description={gLang('resources.tools.ecHelper.description')}
+                            to="/resources/bind-qq-bot"
                             fadeInDelay={0.2 + itemIndex++ * animationDelay}
                         />
 
@@ -269,13 +286,8 @@ const Resources: React.FC = () => {
                             color={textGeneratorAccent}
                             title={gLang('resources.tools.textGenerator.title')}
                             description={gLang('resources.tools.textGenerator.description')}
-                            isDark={isDark}
-                            onClick={() => window.open('https://3dtext.easecation.net/', '_blank')}
-                            backgroundColor={cardItemBackground}
-                            borderColor={cardItemBorder}
-                            hoverColor={cardItemHover}
-                            textColor={cardItemText}
-                            descColor={cardItemDesc}
+                            href="https://3dtext.easecation.net/"
+                            target="_blank"
                             fadeInDelay={0.2 + itemIndex++ * animationDelay}
                         />
 
@@ -285,18 +297,8 @@ const Resources: React.FC = () => {
                             color={imageProcessorAccent}
                             title={gLang('resources.tools.imageProcessor.title')}
                             description={gLang('resources.tools.imageProcessor.description')}
-                            isDark={isDark}
-                            onClick={() =>
-                                window.open(
-                                    'https://service.wiki.easecation.net/image-processor?from=uc',
-                                    '_blank'
-                                )
-                            }
-                            backgroundColor={cardItemBackground}
-                            borderColor={cardItemBorder}
-                            hoverColor={cardItemHover}
-                            textColor={cardItemText}
-                            descColor={cardItemDesc}
+                            href="https://service.wiki.easecation.net/image-processor?from=uc"
+                            target="_blank"
                             fadeInDelay={0.2 + itemIndex++ * animationDelay}
                         />
 
@@ -306,13 +308,8 @@ const Resources: React.FC = () => {
                             color={mcTextFormatterAccent}
                             title={gLang('resources.tools.mcTextFormatter.title')}
                             description={gLang('resources.tools.mcTextFormatter.description')}
-                            isDark={isDark}
-                            onClick={() => window.open('https://f.easecation.net', '_blank')}
-                            backgroundColor={cardItemBackground}
-                            borderColor={cardItemBorder}
-                            hoverColor={cardItemHover}
-                            textColor={cardItemText}
-                            descColor={cardItemDesc}
+                            href="https://f.easecation.net"
+                            target="_blank"
                             fadeInDelay={0.2 + itemIndex++ * animationDelay}
                         />
 
@@ -322,25 +319,18 @@ const Resources: React.FC = () => {
                             color={githubAccent}
                             title={gLang('resources.tools.github.title')}
                             description={gLang('resources.tools.github.description')}
-                            isDark={isDark}
-                            onClick={() => window.open('https://github.com/EaseCation', '_blank')}
-                            backgroundColor={cardItemBackground}
-                            borderColor={cardItemBorder}
-                            hoverColor={cardItemHover}
-                            textColor={cardItemText}
-                            descColor={cardItemDesc}
+                            href="https://github.com/EaseCation"
+                            target="_blank"
                             fadeInDelay={0.2 + itemIndex++ * animationDelay}
                         />
-                    </Row>
+                    </CardItemGrid>
                 </div>
 
                 {/* 知识库部分 */}
                 <div
-                    style={{
-                        opacity: 0,
-                        transform: 'translateY(10px)',
-                        animation: `fadeInUp 0.5s ease-in-out ${0.1 + itemIndex++ * 0.1}s forwards`,
-                    }}
+                    style={buildEnterMotionStyle(itemIndex++, {
+                        delayMs: 100,
+                    })}
                 >
                     <Title level={3} style={sectionTitleStyle}>
                         📚 {gLang('resources.sections.wiki.title')}
@@ -357,9 +347,9 @@ const Resources: React.FC = () => {
                                         height: '100%',
                                         border: `1px solid ${cardBorder}`,
                                         background: cardBackground,
-                                        opacity: 0,
-                                        transform: 'translateY(10px)',
-                                        animation: `fadeInUp 0.5s ease-in-out ${0.2 + itemIndex++ * animationDelay}s forwards`,
+                                        ...buildEnterMotionStyle(itemIndex++, {
+                                            delayMs: 200,
+                                        }),
                                     }}
                                     bodyStyle={{ padding: '20px' }}
                                     onClick={() => window.open(item.url, '_blank')}
@@ -410,11 +400,9 @@ const Resources: React.FC = () => {
 
                 {/* 社交媒体部分 */}
                 <div
-                    style={{
-                        opacity: 0,
-                        transform: 'translateY(10px)',
-                        animation: `fadeInUp 0.5s ease-in-out ${0.1 + itemIndex++ * 0.1}s forwards`,
-                    }}
+                    style={buildEnterMotionStyle(itemIndex++, {
+                        delayMs: 100,
+                    })}
                 >
                     <Title level={3} style={sectionTitleStyle}>
                         📱 {gLang('resources.sections.social.title')}
@@ -442,9 +430,9 @@ const Resources: React.FC = () => {
                                         height: '100%',
                                         display: 'flex',
                                         flexDirection: 'column',
-                                        opacity: 0,
-                                        transform: 'translateY(10px)',
-                                        animation: `fadeInUp 0.5s ease-in-out ${0.2 + itemIndex++ * animationDelay}s forwards`,
+                                        ...buildEnterMotionStyle(itemIndex++, {
+                                            delayMs: 200,
+                                        }),
                                     }}
                                     bodyStyle={{
                                         padding: '20px 16px',
@@ -458,7 +446,7 @@ const Resources: React.FC = () => {
                                     {renderAccentBar(12)}
                                     <div
                                         style={{
-                                            fontSize: '24px',
+                                            fontSize: 'var(--ec-font-xl)',
                                             marginBottom: 8,
                                             color: item.color,
                                         }}
@@ -484,7 +472,7 @@ const Resources: React.FC = () => {
                                     <Text
                                         type="secondary"
                                         style={{
-                                            fontSize: '12px',
+                                            fontSize: 'var(--ec-font-xs)',
                                             ...(isCustomThemeActive
                                                 ? { color: secondaryTextColor }
                                                 : {}),
@@ -500,11 +488,9 @@ const Resources: React.FC = () => {
 
                 {/* 开源项目部分 */}
                 <div
-                    style={{
-                        opacity: 0,
-                        transform: 'translateY(10px)',
-                        animation: `fadeInUp 0.5s ease-in-out ${0.1 + itemIndex++ * 0.1}s forwards`,
-                    }}
+                    style={buildEnterMotionStyle(itemIndex++, {
+                        delayMs: 100,
+                    })}
                 >
                     <Title level={3} style={sectionTitleStyle}>
                         🚀 {gLang('resources.sections.openSource.title')}
@@ -521,9 +507,9 @@ const Resources: React.FC = () => {
                                         height: '100%',
                                         border: `1px solid ${cardBorder}`,
                                         background: cardBackground,
-                                        opacity: 0,
-                                        transform: 'translateY(10px)',
-                                        animation: `fadeInUp 0.5s ease-in-out ${0.2 + itemIndex++ * animationDelay}s forwards`,
+                                        ...buildEnterMotionStyle(itemIndex++, {
+                                            delayMs: 200,
+                                        }),
                                     }}
                                     bodyStyle={{ padding: '20px' }}
                                     onClick={() => window.open(project.url, '_blank')}
@@ -614,7 +600,7 @@ const Resources: React.FC = () => {
                     </Row>
                 </div>
             </Space>
-        </Wrapper>
+        </PageShell>
     );
 };
 

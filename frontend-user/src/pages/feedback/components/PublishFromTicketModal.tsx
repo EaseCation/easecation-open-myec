@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Modal, Button, Typography, Alert, Space, Upload, message, Collapse, Tag } from 'antd';
+import { App, Button, Typography, Alert, Space, Upload, Collapse, Tag } from 'antd';
 import { UploadOutlined } from '@ant-design/icons';
-import axiosInstance from '@common/axiosConfig';
+import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
 import { useUploadProps } from '@common/utils/uploadUtils';
 import TextArea from 'antd/es/input/TextArea';
+import { ResponsiveModal } from '@common/components/Overlay';
 
 const { Text } = Typography;
 
@@ -34,14 +35,9 @@ const PublishFromTicketModal: React.FC<PublishFromTicketModalProps> = ({
     const [submitting, setSubmitting] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
     const [advancedOpen, setAdvancedOpen] = useState(false);
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
 
-    const { uploadProps, contextHolder: uploadContextHolder } = useUploadProps(
-        10,
-        files,
-        setFiles,
-        setIsUploading
-    );
+    const { uploadProps } = useUploadProps(10, files, setFiles, setIsUploading);
 
     useEffect(() => {
         if (open) {
@@ -60,18 +56,20 @@ const PublishFromTicketModal: React.FC<PublishFromTicketModalProps> = ({
         }
         setSubmitting(true);
         try {
-            const res = await axiosInstance.post('/feedback/recommendation/publish', {
-                recommendationId,
-                content: trimmedContent,
-                files,
+            const res = await fetchData<{ EPF_code?: number; message?: string }>({
+                url: '/feedback/recommendation/publish',
+                method: 'POST',
+                data: {
+                    recommendationId,
+                    content: trimmedContent,
+                    files,
+                },
             });
-            if (res.data?.EPF_code === 200) {
+            if (res.EPF_code === 200) {
                 onClose();
                 onSuccess();
             } else {
-                messageApi.error(
-                    res.data?.message || gLang('feedback.recommendation.publishFailed')
-                );
+                messageApi.error(res.message || gLang('feedback.recommendation.publishFailed'));
             }
         } catch {
             messageApi.error(gLang('feedback.recommendation.publishFailedRetry'));
@@ -81,17 +79,19 @@ const PublishFromTicketModal: React.FC<PublishFromTicketModalProps> = ({
     };
 
     return (
-        <Modal
+        <ResponsiveModal
+            size="standard"
             title={gLang('feedback.recommendation.modalTitle')}
             open={open}
             onCancel={onClose}
-            footer={null}
-            width={640}
-            destroyOnClose
+            onOk={handleSubmit}
+            okText={gLang('feedback.recommendation.modalSubmit')}
+            cancelText={gLang('feedback.recommendation.modalCancel')}
+            confirmLoading={submitting}
+            okButtonProps={{
+                disabled: (!trimmedContent && files.length === 0) || isUploading,
+            }}
         >
-            {contextHolder}
-            {uploadContextHolder}
-
             <Alert
                 type="warning"
                 showIcon
@@ -204,22 +204,8 @@ const PublishFromTicketModal: React.FC<PublishFromTicketModalProps> = ({
                     message={gLang('feedback.recommendation.modalCloseInfo')}
                     style={{ marginTop: 4 }}
                 />
-
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
-                    <Button onClick={onClose}>
-                        {gLang('feedback.recommendation.modalCancel')}
-                    </Button>
-                    <Button
-                        type="primary"
-                        onClick={handleSubmit}
-                        loading={submitting}
-                        disabled={(!trimmedContent && files.length === 0) || isUploading}
-                    >
-                        {gLang('feedback.recommendation.modalSubmit')}
-                    </Button>
-                </div>
             </Space>
-        </Modal>
+        </ResponsiveModal>
     );
 };
 

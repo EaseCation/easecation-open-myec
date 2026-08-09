@@ -1,32 +1,36 @@
 // axiosConfig.ts
-import axios from 'axios';
+import axios, { AxiosRequestConfig } from 'axios';
 import { getGlobalMessageApi } from '@common/utils/messageApiHolder';
 import { gLang } from '@common/language';
 import { BACKEND_DOMAIN } from '@common/global';
 
-interface FetchDataParams {
+interface FetchDataParams<T = any> {
     url: string;
-    method: 'GET' | 'POST' | 'PUT';
-    data: any;
-    setData: (data: any) => void;
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE';
+    data?: any;
+    setData?: (data: T) => void;
     setSpin?: ((data: any) => void) | (() => void);
+    config?: AxiosRequestConfig;
 }
 
-export const fetchData = async ({
+export const fetchData = async <T = any>({
     url,
     method,
     data,
     setData,
     setSpin = () => {},
-}: FetchDataParams) => {
+    config,
+}: FetchDataParams<T>): Promise<T> => {
     try {
         let response;
         if (method === 'GET') {
-            response = await axiosInstance.get(url, { params: data });
+            response = await axiosInstance.get(url, { ...config, params: data });
         } else if (method === 'POST') {
-            response = await axiosInstance.post(url, data);
+            response = await axiosInstance.post(url, data, config);
         } else if (method === 'PUT') {
-            response = await axiosInstance.put(url, data);
+            response = await axiosInstance.put(url, data, config);
+        } else if (method === 'DELETE') {
+            response = await axiosInstance.delete(url, { ...config, data });
         } else {
             throw new Error(`Unsupported method: ${method}`);
         }
@@ -42,14 +46,22 @@ export const fetchData = async ({
                 console.error(errorMsg);
             }
         } else {
-            setData(response.data);
+            setData?.(response.data as T);
         }
+        return response.data as T;
     } catch (error: any) {
         console.error('Request failed:', error);
-        if (error.response?.data && error.response.data.EPF_description) {
-            console.error(error.response.data.EPF_description);
-            if (error.response?.data.EPF_code === 8003) {
-                console.log('!!!!!!');
+        const epfData = error.response?.data;
+        const epfCode = epfData?.EPF_code;
+        const errorMsg = epfData?.message || epfData?.EPF_description;
+        if (errorMsg) {
+            const api = getGlobalMessageApi();
+            if (api) {
+                api.error(errorMsg);
+            } else {
+                console.error(errorMsg);
+            }
+            if (epfCode === 8003) {
                 const currentUrl = window.location.href;
                 window.location.href = '/login?return_to=' + encodeURIComponent(currentUrl);
             }

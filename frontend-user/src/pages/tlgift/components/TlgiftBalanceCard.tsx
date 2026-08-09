@@ -70,7 +70,7 @@ export default function TlgiftBalanceCard({
                 <div style={{ flex: 1 }}>
                     <Statistic
                         title={
-                            <span style={{ color: secondaryText, fontSize: 16 }}>
+                            <span style={{ color: secondaryText, fontSize: 'var(--ec-font-md)' }}>
                                 {gLang('tlgift.balanceTitle')}
                             </span>
                         }

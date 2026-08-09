@@ -1,7 +1,7 @@
 // 媒体申请工单组件
 
 import React, { useState } from 'react';
-import { Button, Form, Input, Modal, Select, Typography, Upload } from 'antd';
+import { Button, Form, Input, Select, Typography, Upload } from 'antd';
 import { UploadOutlined } from '@ant-design/icons';
 
 import { gLang } from '@common/language';
@@ -11,6 +11,7 @@ import { TicketAccount } from '@ecuc/shared/types/ticket.types';
 import { SHORT_PLATFORM_CODES } from '@ecuc/shared/constants/media.constants';
 import { MediaPlatform } from '@ecuc/shared/types/media.types';
 import MonthlyLinkFormItem from './MonthlyLinkFormItem';
+import { ResponsiveModal } from '@common/components/Overlay';
 
 const { Paragraph } = Typography;
 const { TextArea } = Input;
@@ -28,12 +29,7 @@ const MediaApplyTicket: React.FC<MediaApplyModalProps> = ({ isOpen, onClose, cho
     const [selectedPlatform, setSelectedPlatform] = useState<MediaPlatform | ''>('');
     const [form] = Form.useForm();
 
-    const { uploadProps, contextHolder } = useUploadProps(
-        10,
-        uploadedFiles,
-        setUploadedFiles,
-        setIsUploading
-    );
+    const { uploadProps } = useUploadProps(10, uploadedFiles, setUploadedFiles, setIsUploading);
 
     const handlePlatformChange = (value: MediaPlatform) => {
         setSelectedPlatform(value);
@@ -81,12 +77,16 @@ const MediaApplyTicket: React.FC<MediaApplyModalProps> = ({ isOpen, onClose, cho
 
     return (
         <>
-            {contextHolder}
-            <Modal
+            <ResponsiveModal
+                size="standard"
                 title={gLang('mediaList.applyTitle')}
                 open={isOpen}
-                footer={false}
                 onCancel={onClose}
+                onOk={() => form.submit()}
+                okText={gLang('mediaList.applySubmit')}
+                cancelText={gLang('cancel')}
+                confirmLoading={isFormDisabled}
+                okButtonProps={{ disabled: isUploading }}
             >
                 <Typography>
                     <Paragraph>{gLang('mediaList.applyIntro')}</Paragraph>
@@ -101,6 +101,7 @@ const MediaApplyTicket: React.FC<MediaApplyModalProps> = ({ isOpen, onClose, cho
                     form={form} // 关联 form 实例，修复 setFieldsValue 不生效和警告
                     name="apply"
                     initialValues={{ remember: true }}
+                    preserve={false}
                     onFinish={values =>
                         submitData({
                             data: {
@@ -294,18 +295,8 @@ const MediaApplyTicket: React.FC<MediaApplyModalProps> = ({ isOpen, onClose, cho
                     >
                         <TextArea autoSize={{ minRows: 2, maxRows: 4 }} />
                     </Form.Item>
-
-                    <Form.Item>
-                        <Button
-                            type="primary"
-                            htmlType="submit"
-                            disabled={isUploading || isFormDisabled}
-                        >
-                            {gLang('mediaList.applySubmit')}
-                        </Button>
-                    </Form.Item>
                 </Form>
-            </Modal>
+            </ResponsiveModal>
         </>
     );
 };

@@ -3,19 +3,17 @@
  */
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import {
+    App,
     Space,
     Tabs,
     Card,
     Table,
     Empty,
     Grid,
-    message,
     Select,
-    Drawer,
     List,
     InputNumber,
     Button,
-    Modal,
     Input,
     Badge,
     Tag,
@@ -26,8 +24,9 @@ import {
     ImportOutlined,
     DeleteOutlined,
 } from '@ant-design/icons';
-import axiosInstance from '@common/axiosConfig';
-import PageTitle from '@common/components/PageTitle/PageTitle';
+import { ResponsiveDrawer, ResponsiveModal } from '@common/components/Overlay';
+import { fetchData } from '@common/axiosConfig';
+import { PageHeader } from '@common/components/PageLayout';
 import usePageTitle from '@common/hooks/usePageTitle';
 import { useTheme } from '@common/contexts/ThemeContext';
 import { CUSTOM_THEME_PALETTES } from '@common/themes/customPalettes';
@@ -39,6 +38,7 @@ import type { SortKey } from '../shop/components/ProductToolbar';
 import defaultImage from '../shop/default-product.png';
 import { gLang } from '@common/language';
 import { CATEGORY_NAME_MAP } from '@ecuc/shared/constants/shop.constants';
+import { buildEnterMotionStyle } from '@common/utils/motion';
 
 const { useBreakpoint } = Grid;
 
@@ -136,6 +136,12 @@ interface TlgiftLog {
     created_at: string;
 }
 
+type TlgiftResponse<T = unknown> = {
+    EPF_code?: number;
+    EPF_description?: string;
+    data?: T;
+};
+
 export default function Tlgift() {
     usePageTitle();
     const screens = useBreakpoint();
@@ -146,7 +152,6 @@ export default function Tlgift() {
     const [logsLoading, setLogsLoading] = useState(false);
     const [selectedProduct, setSelectedProduct] = useState<TlgiftItem | null>(null);
     const [activeTab, setActiveTab] = useState('consume');
-    const [shouldAnimate, setShouldAnimate] = useState(false);
     const [aliasOptions, setAliasOptions] = useState<string[]>([]);
     const [logsTarget, setLogsTarget] = useState<string>('__me__');
     const [cart, setCart] = useState<CartEntry[]>(loadCartFromStorage);
@@ -159,7 +164,7 @@ export default function Tlgift() {
     const [importText, setImportText] = useState('');
     const [settleModalOpen, setSettleModalOpen] = useState(false);
     const [settleLoading, setSettleLoading] = useState(false);
-    const [messageApi, messageContextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
 
     const [searchValue, setSearchValue] = useState('');
     const [sortKey, setSortKey] = useState<SortKey>('default');
@@ -186,8 +191,11 @@ export default function Tlgift() {
 
     const loadMe = async () => {
         try {
-            const res = await axiosInstance.get('/tlgift/me');
-            if (res.data?.EPF_code === 200 && res.data?.data) setMe(res.data.data);
+            const res = await fetchData<TlgiftResponse<TlgiftMe>>({
+                url: '/tlgift/me',
+                method: 'GET',
+            });
+            if (res.EPF_code === 200 && res.data) setMe(res.data);
         } catch (e) {
             console.error(e);
         }
@@ -197,8 +205,12 @@ export default function Tlgift() {
         if (!target) return;
         setLogsLoading(true);
         try {
-            const res = await axiosInstance.get('/tlgift/logs', { params: { openid: target } });
-            if (res.data?.EPF_code === 200 && res.data?.data) setLogs(res.data.data);
+            const res = await fetchData<TlgiftResponse<TlgiftLog[]>>({
+                url: '/tlgift/logs',
+                method: 'GET',
+                data: { openid: target },
+            });
+            if (res.EPF_code === 200 && res.data) setLogs(res.data);
             else setLogs([]);
         } catch (e) {
             console.error(e);
@@ -210,8 +222,11 @@ export default function Tlgift() {
     const loadItems = async () => {
         setItemsLoading(true);
         try {
-            const res = await axiosInstance.get('/tlgift/items');
-            if (res.data?.EPF_code === 200 && res.data?.data) setItems(res.data.data || []);
+            const res = await fetchData<TlgiftResponse<TlgiftItem[]>>({
+                url: '/tlgift/items',
+                method: 'GET',
+            });
+            if (res.EPF_code === 200 && res.data) setItems(res.data || []);
         } catch (e) {
             console.error(e);
         } finally {
@@ -225,11 +240,12 @@ export default function Tlgift() {
     }, []);
     useEffect(() => {
         if (activeTab === 'logs') {
-            axiosInstance
-                .get('/tlgift/alias-options')
+            fetchData<TlgiftResponse<string[]>>({
+                url: '/tlgift/alias-options',
+                method: 'GET',
+            })
                 .then(res => {
-                    if (res.data?.EPF_code === 200 && Array.isArray(res.data?.data))
-                        setAliasOptions(res.data.data);
+                    if (res.EPF_code === 200 && Array.isArray(res.data)) setAliasOptions(res.data);
                 })
                 .catch(() => setAliasOptions([]));
         }
@@ -240,10 +256,6 @@ export default function Tlgift() {
         else if (logsTarget !== '__me__' && logsTarget) loadLogs();
         else setLogs([]);
     }, [activeTab, logsTarget, me?.openid]);
-
-    useEffect(() => {
-        if (!itemsLoading) setTimeout(() => setShouldAnimate(true), 50);
-    }, [itemsLoading]);
 
     const productCategories = useMemo(() => {
         const categories = getUniqueCategoriesFromItems(items);
@@ -325,29 +337,38 @@ export default function Tlgift() {
     }, [cart]);
 
     const ecidTrim = cartEcid.trim();
+    const cartItemIdsKey = useMemo(() => cart.map(entry => entry.itemId).join(','), [cart]);
+    const cartPersonLimitedItemIds = useMemo(
+        () =>
+            cartItemIdsKey
+                ? cartItemIdsKey
+                      .split(',')
+                      .map(itemId => items.find(item => item.id === itemId))
+                      .filter((item): item is TlgiftItem => !!item && item.person_limit > 0)
+                      .map(item => item.id)
+                : [],
+        [cartItemIdsKey, items]
+    );
+
     useEffect(() => {
         if (!cartDrawerOpen || !ecidTrim || cart.length === 0) {
             setCartPersonRemaining({});
             return;
         }
-        const needFetch = cart
-            .map(e => items.find(i => i.id === e.itemId))
-            .filter((p): p is TlgiftItem => !!p && p.person_limit > 0)
-            .map(p => p.id);
-        if (needFetch.length === 0) {
+        if (cartPersonLimitedItemIds.length === 0) {
             setCartPersonRemaining({});
             return;
         }
         const cancelled = { current: false };
-        needFetch.forEach(itemId => {
-            axiosInstance
-                .get(`/tlgift/items/${itemId}/person-remaining`, { params: { ecid: ecidTrim } })
+        cartPersonLimitedItemIds.forEach(itemId => {
+            fetchData<TlgiftResponse<number>>({
+                url: `/tlgift/items/${itemId}/person-remaining`,
+                method: 'GET',
+                data: { ecid: ecidTrim },
+            })
                 .then(res => {
                     if (cancelled.current) return;
-                    const v =
-                        res.data?.EPF_code === 200 && res.data?.data != null
-                            ? Number(res.data.data)
-                            : null;
+                    const v = res.EPF_code === 200 && res.data != null ? Number(res.data) : null;
                     setCartPersonRemaining(prev => ({ ...prev, [itemId]: v }));
                 })
                 .catch(() => {
@@ -358,7 +379,7 @@ export default function Tlgift() {
         return () => {
             cancelled.current = true;
         };
-    }, [cartDrawerOpen, ecidTrim, cart.length, cart.map(e => e.itemId).join(','), items.length]);
+    }, [cartDrawerOpen, ecidTrim, cart.length, cartPersonLimitedItemIds]);
 
     const getItemImage = (id: string) => `/merchandise/tlgift.${id}.png`;
 
@@ -420,13 +441,17 @@ export default function Tlgift() {
         const toSettle = [...cart];
         try {
             for (const entry of toSettle) {
-                const res = await axiosInstance.post('/tlgift/consume', {
-                    itemId: entry.itemId,
-                    quantity: entry.quantity,
-                    ecid: ecidTrim,
+                const res = await fetchData<TlgiftResponse>({
+                    url: '/tlgift/consume',
+                    method: 'POST',
+                    data: {
+                        itemId: entry.itemId,
+                        quantity: entry.quantity,
+                        ecid: ecidTrim,
+                    },
                 });
-                if (res.data?.EPF_code !== 200) {
-                    messageApi.error(res.data?.EPF_description || gLang('tlgift.settleFailed'));
+                if (res.EPF_code !== 200) {
+                    messageApi.error(res.EPF_description || gLang('tlgift.settleFailed'));
                     return;
                 }
                 setCart(prev => prev.filter(e => e.itemId !== entry.itemId));
@@ -519,17 +544,8 @@ export default function Tlgift() {
             size="large"
             style={{ width: '100%', maxWidth: '100%', overflow: 'hidden' }}
         >
-            {messageContextHolder}
             {me !== null && (
-                <div
-                    style={{
-                        opacity: 0,
-                        transform: 'translateY(10px)',
-                        animation: shouldAnimate
-                            ? 'fadeInUp 0.5s ease-in-out 0.1s forwards'
-                            : undefined,
-                    }}
-                >
+                <div style={buildEnterMotionStyle(0)}>
                     <TlgiftBalanceCard
                         primogems={me?.primogems ?? 0}
                         screens={screens}
@@ -547,12 +563,9 @@ export default function Tlgift() {
                     boxShadow: isBlackOrangeActive
                         ? '0 18px 44px rgba(255, 140, 26, 0.18)'
                         : undefined,
-                    transition: 'all 0.3s ease',
-                    opacity: 0,
-                    transform: 'translateY(10px)',
-                    animation: shouldAnimate
-                        ? 'fadeInUp 0.5s ease-in-out 0.12s forwards'
-                        : undefined,
+                    transition:
+                        'background-color var(--motion-duration-fast) var(--motion-ease-standard), border-color var(--motion-duration-fast) var(--motion-ease-standard), box-shadow var(--motion-duration-fast) var(--motion-ease-standard)',
+                    ...buildEnterMotionStyle(1),
                 }}
             >
                 {isBlackOrangeActive && (
@@ -613,16 +626,7 @@ export default function Tlgift() {
                             }}
                         >
                             {sortedItems.map((product, index) => (
-                                <div
-                                    key={product.id}
-                                    style={{
-                                        opacity: 0,
-                                        transform: 'translateY(10px)',
-                                        animation: shouldAnimate
-                                            ? `fadeInUp 0.5s ease-in-out ${0.2 + index * 0.03}s forwards`
-                                            : undefined,
-                                    }}
-                                >
+                                <div key={product.id} style={buildEnterMotionStyle(index + 2)}>
                                     <TlgiftProductCard
                                         product={product}
                                         itemImage={getItemImage(product.id)}
@@ -649,11 +653,11 @@ export default function Tlgift() {
                     )}
                 </Space>
             </div>
-            <Drawer
+            <ResponsiveDrawer
+                size="small"
                 title={gLang('tlgift.cart')}
                 open={cartDrawerOpen}
                 onClose={() => setCartDrawerOpen(false)}
-                width={screens.md ? 400 : '100%'}
                 footer={
                     <Space direction="vertical" style={{ width: '100%' }}>
                         <div
@@ -806,8 +810,9 @@ export default function Tlgift() {
                         />
                     </>
                 )}
-            </Drawer>
-            <Modal
+            </ResponsiveDrawer>
+            <ResponsiveModal
+                size="compact"
                 title={gLang('tlgift.confirmSettle')}
                 open={settleModalOpen}
                 onCancel={() => !settleLoading && setSettleModalOpen(false)}
@@ -815,7 +820,6 @@ export default function Tlgift() {
                 okText={gLang('tlgift.confirmSettle')}
                 cancelButtonProps={{ disabled: settleLoading }}
                 okButtonProps={{ loading: settleLoading }}
-                destroyOnClose
             >
                 <Space direction="vertical" style={{ width: '100%' }}>
                     <p>
@@ -828,12 +832,13 @@ export default function Tlgift() {
                             primogems: String(cartTotalPrimogems),
                         })}
                     </p>
-                    <p style={{ color: 'rgba(0,0,0,0.45)', fontSize: 12 }}>
+                    <p style={{ color: 'rgba(0,0,0,0.45)', fontSize: 'var(--ec-font-xs)' }}>
                         {gLang('tlgift.confirmSettleHint')}
                     </p>
                 </Space>
-            </Modal>
-            <Modal
+            </ResponsiveModal>
+            <ResponsiveModal
+                size="standard"
                 title={gLang('tlgift.importModalTitle')}
                 open={importModalOpen}
                 onCancel={() => {
@@ -842,7 +847,6 @@ export default function Tlgift() {
                 }}
                 onOk={() => importCartConfig(importText)}
                 okText={gLang('tlgift.importBtn')}
-                destroyOnClose
             >
                 <Input.TextArea
                     rows={6}
@@ -850,7 +854,7 @@ export default function Tlgift() {
                     value={importText}
                     onChange={e => setImportText(e.target.value)}
                 />
-            </Modal>
+            </ResponsiveModal>
             <TlgiftConsumeModal
                 product={selectedProduct}
                 balance={me?.primogems ?? 0}
@@ -933,24 +937,24 @@ export default function Tlgift() {
     );
 
     return (
-        <Space direction="vertical" style={{ width: '100%' }}>
-            <div
-                style={{
-                    opacity: 0,
-                    transform: 'translateY(-10px)',
-                    animation: shouldAnimate ? 'fadeInUp 0.5s ease-in-out forwards' : undefined,
-                }}
-            >
-                <PageTitle title={gLang('tlgift.title')} />
-            </div>
-            <Tabs
-                activeKey={activeTab}
-                onChange={setActiveTab}
-                items={[
-                    { key: 'consume', label: gLang('tlgift.tabConsume'), children: tabConsume },
-                    { key: 'logs', label: gLang('tlgift.tabLogs'), children: tabLogs },
-                ]}
-            />
-        </Space>
+        <div style={{ width: '100%', maxWidth: 1040, margin: '0 auto' }}>
+            <Space direction="vertical" style={{ width: '100%' }}>
+                <div style={buildEnterMotionStyle(0)}>
+                    <PageHeader
+                        variant="section"
+                        title={gLang('tlgift.title')}
+                        description={gLang('tlgift.description')}
+                    />
+                </div>
+                <Tabs
+                    activeKey={activeTab}
+                    onChange={setActiveTab}
+                    items={[
+                        { key: 'consume', label: gLang('tlgift.tabConsume'), children: tabConsume },
+                        { key: 'logs', label: gLang('tlgift.tabLogs'), children: tabLogs },
+                    ]}
+                />
+            </Space>
+        </div>
     );
 }

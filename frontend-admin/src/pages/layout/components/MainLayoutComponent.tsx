@@ -1,22 +1,23 @@
-import { Breadcrumb, Card, Flex, Layout, Button, Space, Tooltip, Dropdown } from 'antd';
+import { Breadcrumb, Flex, Layout, Button, Space, Tooltip, Dropdown, Grid } from 'antd';
 import type { MenuProps } from 'antd';
+
 import { Content, Footer, Header } from 'antd/es/layout/layout';
 import { gLang } from '@common/language';
 import React from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router';
 import './MainLayoutComponent.css';
 import useIsPC from '@common/hooks/useIsPC';
-import AdminPCSidebar from '../../admin/admin-dashboard/components/AdminPCSidebar';
 import { useTheme } from '@common/contexts/ThemeContext';
 import ErrorBoundary from '../../../components/ErrorBoundary';
-import MediaPCSidebar from '../../admin/media/media-dashboard/MediaPCSidebar';
-import FeedbackPCSidebar from '../../admin/feedback/FeedbackPCSidebar';
+import { useRouteTransition } from '@common/hooks/useRouteTransition';
+
 import { LogoutOutlined, SwapOutlined, BgColorsOutlined, CrownOutlined } from '@ant-design/icons';
 import { convertUTCToFormat } from '@common/components/TimeConverter';
 import ThemeSettingsButton from '../../../components/ThemeSettingsButton';
 import { CUSTOM_THEME_PALETTES } from '@common/themes/customPalettes';
 import { useAuth } from '@common/contexts/AuthContext';
 import { switchDomain } from '@common/utils/crossDomainSwitch';
+import MyEcBrand from '@common/components/Brand/MyEcBrand';
 
 interface Props {
     breadcrumbItems: {
@@ -24,17 +25,23 @@ interface Props {
         title: React.ReactNode;
     }[];
     onLogout?: () => void;
+    sidebar?: React.ReactNode;
 }
 
-const MainLayoutComponent = ({ breadcrumbItems, onLogout }: Props) => {
+const MainLayoutComponent = ({ breadcrumbItems, onLogout, sidebar }: Props) => {
     const isPC = useIsPC();
+    const screens = Grid.useBreakpoint();
+    const isMobile = !screens.md;
     const location = useLocation();
-    const navigate = useNavigate();
     const { user } = useAuth();
     const isLoginPage = location.pathname === '/login' || location.pathname.startsWith('/login/');
     const isShopAdminRoute = location.pathname.startsWith('/media/shop');
     const isFeedbackTableRoute = location.pathname.startsWith('/feedback/table');
+    const isAiCenterRoute = location.pathname.startsWith('/ai-center');
     const [themeModalOpen, setThemeModalOpen] = React.useState(false);
+    // 只动画内容层，不移动滚动视口、滚动条和侧栏。
+    const adminRouteMotionRef = useRouteTransition();
+    const pageRouteMotionRef = useRouteTransition();
 
     // 在组件加载时检查是否有用户端传来的路径参数
     React.useEffect(() => {
@@ -94,9 +101,10 @@ const MainLayoutComponent = ({ breadcrumbItems, onLogout }: Props) => {
         location.pathname.startsWith('/staff-alias') ||
         location.pathname.startsWith('/wiki-bindings') ||
         location.pathname.startsWith('/utility-tools') ||
+        isAiCenterRoute ||
+        location.pathname.startsWith('/reputation') ||
+        location.pathname.startsWith('/replay-shared-query') ||
         location.pathname.startsWith('/feedback');
-
-    const isMediaRoute = location.pathname.startsWith('/media') && !isShopAdminRoute;
 
     // 反馈中心来源标记：进入 /feedback 时写入 sessionStorage，
     // 这样从反馈列表点击进入工单页后，左侧仍然保持 FeedbackPCSidebar
@@ -120,13 +128,25 @@ const MainLayoutComponent = ({ breadcrumbItems, onLogout }: Props) => {
 
     // Check if user has authorize.normal permission to show sidebar
     const hasAdminPermission = user?.permission?.includes('authorize.normal');
+    const hasAiCenterPermission = isAiCenterRoute && user?.permission?.includes('authorize.super');
     // For feedback center, allow sidebar for any logged-in user (no authorize.normal required)
     const shouldShowSidebar =
         !isFeedbackTableRoute &&
         isAdminRoute &&
         isPC &&
         !!user &&
-        (hasAdminPermission || isFeedbackSidebarActive);
+        (hasAdminPermission || hasAiCenterPermission || isFeedbackSidebarActive);
+
+    // 路径导航（面包屑）：没有侧边栏时展示（移动端始终无侧边栏；
+    // PC 端仅无侧边栏的页面），为页面提供层级寻路。
+    // 主页与媒体管理中心主页是顶级入口，不需要路径导航
+    const shouldShowBreadcrumb =
+        !!user &&
+        !shouldShowSidebar &&
+        !isLoginPage &&
+        location.pathname !== '/' &&
+        location.pathname !== '/media' &&
+        breadcrumbItems.length > 0;
 
     const { getThemeColor } = useTheme();
     const palette = CUSTOM_THEME_PALETTES.blackOrange;
@@ -172,6 +192,7 @@ const MainLayoutComponent = ({ breadcrumbItems, onLogout }: Props) => {
                 style={{
                     height: shouldShowSidebar ? '100vh' : 'auto',
                     overflow: shouldShowSidebar ? 'hidden' : 'visible',
+                    background: 'var(--ec-app-canvas)',
                 }}
             >
                 <Header
@@ -179,6 +200,8 @@ const MainLayoutComponent = ({ breadcrumbItems, onLogout }: Props) => {
                         display: 'flex',
                         alignItems: 'center',
                         height: 56,
+                        lineHeight: 'normal',
+                        padding: isMobile ? '0 16px' : '0 32px',
                         justifyContent: 'space-between',
                         background: headerBackground,
                         borderBottom: `1px solid ${headerBorder}`,
@@ -186,21 +209,20 @@ const MainLayoutComponent = ({ breadcrumbItems, onLogout }: Props) => {
                 >
                     {isLoginPage ? (
                         <div style={{ display: 'flex', alignItems: 'center' }}>
-                            <img src={'/logo/EaseCation.png'} alt="Logo" width={'150px'} />
-                            {/* <h2 style={{ color: '#1F1F1F', marginLeft: '10px', marginTop: '7px' }}>{gLang('title')}</h2> */}
+                            <MyEcBrand showEaseCationLogo slogan={gLang('brand.headerSlogan')} />
                         </div>
                     ) : (
-                        <div
-                            onClick={() => navigate('/')}
+                        <Link
+                            to="/"
                             style={{
                                 display: 'flex',
                                 alignItems: 'center',
-                                cursor: 'pointer',
+                                textDecoration: 'none',
                             }}
+                            aria-label={gLang('brand.adminHomeAriaLabel')}
                         >
-                            <img src={'/logo/EaseCation.png'} alt="Logo" width={'150px'} />
-                            {/* <h2 style={{ color: '#1F1F1F', marginLeft: '10px', marginTop: '7px' }}>{gLang('title')}</h2> */}
-                        </div>
+                            <MyEcBrand showEaseCationLogo slogan={gLang('brand.headerSlogan')} />
+                        </Link>
                     )}
                     <Space size={8} align="center">
                         {/* 切换到用户端按钮 - 仅对有管理员身份的用户显示 */}
@@ -234,101 +256,94 @@ const MainLayoutComponent = ({ breadcrumbItems, onLogout }: Props) => {
                         />
                     </Space>
                 </Header>
-                {shouldShowSidebar ? (
-                    <Content className="main-content admin-content">
-                        <Flex gap={0} vertical={false} style={{ height: 'calc(100vh - 56px)' }}>
-                            <Card
-                                variant={'borderless'}
-                                hoverable={false}
-                                style={{
-                                    display: 'flex',
-                                    flex: 1,
-                                    height: '100%',
-                                    padding: '32px 24px',
-                                    marginTop: 0,
-                                    marginRight: 0,
-                                    borderRadius: 0,
-                                    overflow: 'auto',
-                                    boxShadow: 'none',
-                                }}
-                                styles={{
-                                    body: {
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        padding: 0,
-                                        width: '100%',
-                                    },
-                                }}
+                {isAdminRoute ? (
+                    <Content
+                        className={
+                            shouldShowSidebar
+                                ? 'main-content admin-content'
+                                : 'main-content mobile-admin-content'
+                        }
+                    >
+                        <Flex
+                            gap={0}
+                            vertical={false}
+                            style={{
+                                minHeight: 'calc(100vh - 56px)',
+                                height: shouldShowSidebar ? 'calc(100vh - 56px)' : undefined,
+                            }}
+                        >
+                            {shouldShowSidebar && (
+                                <aside
+                                    className="admin-sidebar-viewport"
+                                    style={{ background: headerBackground }}
+                                >
+                                    {sidebar}
+                                </aside>
+                            )}
+                            <div
+                                className={[
+                                    'admin-page-viewport',
+                                    shouldShowBreadcrumb
+                                        ? 'admin-page-viewport--with-breadcrumb'
+                                        : '',
+                                ]
+                                    .filter(Boolean)
+                                    .join(' ')}
+                                style={{ background: headerBackground }}
                             >
-                                {isMediaRoute ? (
-                                    <MediaPCSidebar />
-                                ) : isFeedbackSidebarActive ? (
-                                    <FeedbackPCSidebar />
-                                ) : (
-                                    <AdminPCSidebar />
-                                )}
-
-                                <div style={{ paddingTop: 16 }}></div>
-                            </Card>
-                            <Card
-                                variant={'borderless'}
-                                hoverable={false}
-                                style={{
-                                    display: 'flex',
-                                    flex: 3,
-                                    height: '100%',
-                                    padding: '32px 32px 0 32px',
-                                    marginTop: 0,
-                                    marginLeft: 0,
-                                    borderRadius: 0,
-                                    overflow: 'auto',
-                                    boxShadow: 'none',
-                                }}
-                                styles={{
-                                    body: {
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        padding: 0,
-                                        width: '100%',
-                                    },
-                                }}
-                            >
-                                <Outlet />
-                                <div style={{ paddingTop: 32 }}></div>
-                            </Card>
+                                <div
+                                    ref={adminRouteMotionRef}
+                                    className="admin-route-motion-content"
+                                >
+                                    {shouldShowBreadcrumb && (
+                                        <Breadcrumb
+                                            className="admin-page-breadcrumb"
+                                            items={breadcrumbItems}
+                                        />
+                                    )}
+                                    <ErrorBoundary>
+                                        <Outlet />
+                                    </ErrorBoundary>
+                                </div>
+                            </div>
                         </Flex>
                     </Content>
                 ) : (
-                    <Content className={'main-content'}>
-                        {breadcrumbItems.length > 0 && (
-                            <Breadcrumb className="main-breadcrumb" items={breadcrumbItems} />
-                        )}
-                        <Card
-                            variant={'borderless'}
-                            hoverable={false}
-                            style={{
-                                display: 'flex',
-                                minHeight: isAdminRoute ? 'calc(100vh - 56px)' : '80vh',
-                                padding: 32,
-                                marginTop: breadcrumbItems.length > 0 ? 0 : 16,
-                                boxShadow: 'none',
-                            }}
-                            styles={{
-                                body: {
-                                    display: 'flex',
-                                    padding: 0,
-                                    width: '100%',
-                                },
-                            }}
+                    <Content
+                        className={'main-content main-content--surface'}
+                        style={{ background: 'var(--ec-app-canvas)' }}
+                    >
+                        <div
+                            className={[
+                                'page-viewport',
+                                shouldShowBreadcrumb ? 'page-viewport--with-breadcrumb' : '',
+                            ]
+                                .filter(Boolean)
+                                .join(' ')}
+                            style={{ background: headerBackground }}
                         >
-                            <ErrorBoundary>
-                                <Outlet />
-                            </ErrorBoundary>
-                        </Card>
+                            <div ref={pageRouteMotionRef} className="admin-route-motion-content">
+                                {shouldShowBreadcrumb && (
+                                    <Breadcrumb
+                                        className="main-breadcrumb"
+                                        items={breadcrumbItems}
+                                    />
+                                )}
+                                <ErrorBoundary>
+                                    <Outlet />
+                                </ErrorBoundary>
+                            </div>
+                        </div>
                     </Content>
                 )}
                 {!isAdminRoute && (
-                    <Footer style={{ textAlign: 'center', width: '100%' }}>
+                    <Footer
+                        style={{
+                            textAlign: 'center',
+                            width: '100%',
+                            background: 'var(--ec-app-canvas)',
+                        }}
+                    >
                         <p style={{ opacity: 0.8 }}>
                             {gLang('footer.copyright', {
                                 year: convertUTCToFormat(new Date(), 'YYYY'),

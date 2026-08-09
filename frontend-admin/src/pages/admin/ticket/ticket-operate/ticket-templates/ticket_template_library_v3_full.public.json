@@ -1,0 +1,60 @@
+{
+  "meta": {
+    "title": "Public demo ticket template library",
+    "created_at": "2026-08-10",
+    "source_month": "synthetic",
+    "template_count": 3,
+    "design_goal": "Demonstrate the open-source template workflow without operational material."
+  },
+  "templates": [
+    {
+      "id": "DEMO-001",
+      "channel": "Public demo",
+      "group": "Getting started",
+      "scenario": "Acknowledgement",
+      "name": "Acknowledge a demo ticket",
+      "difficulty": "Demo",
+      "outcome": "pending",
+      "public_reply": true,
+      "variables": [
+        "{{tid}}"
+      ],
+      "when_to_use": "Use only with the bundled mock backend.",
+      "body": "We received demo ticket {{tid}}. This reply is generated from synthetic open-source data.",
+      "internal_action": "No production action is performed.",
+      "recommended_next_action": "Continue in the mock workflow."
+    },
+    {
+      "id": "DEMO-002",
+      "channel": "Public demo",
+      "group": "Getting started",
+      "scenario": "Request more information",
+      "name": "Request synthetic reproduction details",
+      "difficulty": "Demo",
+      "outcome": "need_info",
+      "public_reply": true,
+      "variables": [
+        "{{missing_items}}"
+      ],
+      "when_to_use": "Use to exercise template variables in the mock UI.",
+      "body": "Please add these non-sensitive demo details: {{missing_items}}.",
+      "internal_action": "No production action is performed.",
+      "recommended_next_action": "Wait for mock input."
+    },
+    {
+      "id": "DEMO-003",
+      "channel": "Public demo",
+      "group": "Internal notes",
+      "scenario": "Internal note preview",
+      "name": "Create a synthetic internal note",
+      "difficulty": "Demo",
+      "outcome": "pending",
+      "public_reply": false,
+      "variables": [],
+      "when_to_use": "Use to preview audience separation.",
+      "body": "[Demo internal note] No production data or action is attached.",
+      "internal_action": "No production action is performed.",
+      "recommended_next_action": "Return to the mock ticket."
+    }
+  ]
+}

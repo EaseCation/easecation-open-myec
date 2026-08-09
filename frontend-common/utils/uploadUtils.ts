@@ -1,31 +1,36 @@
-import OSS from 'ali-oss';
-import { message, Upload } from 'antd';
+import { App, Upload } from 'antd';
 import type { UploadProps } from 'antd';
+
 import type { UploadRequestOption } from 'rc-upload/lib/interface';
 import { gLang } from '../language';
-import { BACKEND_DOMAIN } from '../global';
 import { convertUTCToFormat } from '../components/TimeConverter';
+import { getGlobalMessageApi } from './messageApiHolder';
+import { fetchData } from '../axiosConfig';
+
+export interface UploadProgressState {
+    fileName: string;
+    percent: number;
+}
 
 export const useUploadProps = (
     maxCount: number,
     uploadedFiles: string[],
     setUploadedFiles: (newFileName: string[]) => void,
-    setIsUploading?: (uploading: boolean) => void
+    setIsUploading?: (uploading: boolean) => void,
+    setUploadProgress?: (progress: UploadProgressState | null) => void
 ) => {
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
 
     const uploadProps = getUploadProps(
         maxCount,
         uploadedFiles,
         setUploadedFiles,
         messageApi,
-        setIsUploading
+        setIsUploading,
+        setUploadProgress
     );
 
-    return {
-        uploadProps,
-        contextHolder,
-    };
+    return { uploadProps };
 };
 
 export const getUploadProps = (
@@ -33,15 +38,16 @@ export const getUploadProps = (
     uploadedFiles: string[],
     setUploadedFiles: (newFileName: string[]) => void,
     messageApi: any,
-    setIsUploading?: (uploading: boolean) => void
+    setIsUploading?: (uploading: boolean) => void,
+    setUploadProgress?: (progress: UploadProgressState | null) => void
 ): UploadProps => ({
     name: 'file',
     maxCount: maxCount,
-    // 仅允许上传视频、图片和PDF格式
-    accept: '.mp4,.mov,.webm,.jpg,.jpeg,.png,.gif,.bmp,.webp,.svg,.pdf',
+    // Keep the picker aligned with the backend extension allowlist.
+    accept: '.mp4,.mov,.webm,.jpg,.jpeg,.png,.gif,.bmp,.webp,.svg,.pdf,.txt,.md,.log,.csv,.zip',
     customRequest: (options: UploadRequestOption<any>) => {
         const { onSuccess, onProgress, file } = options;
-        // 模拟上传过程
+        // 文件已在 beforeUpload 中完成上传，这里只同步 Ant Design 的展示状态。
         setTimeout(() => {
             if (onProgress) {
                 onProgress({ percent: 100 });
@@ -65,6 +71,11 @@ export const getUploadProps = (
             '.webp',
             '.svg',
             '.pdf',
+            '.txt',
+            '.md',
+            '.log',
+            '.csv',
+            '.zip',
         ];
         const fileExtension = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
         if (!allowedExtensions.includes(fileExtension)) {
@@ -82,6 +93,7 @@ export const getUploadProps = (
         if (setIsUploading) {
             setIsUploading(true);
         }
+        setUploadProgress?.({ fileName: file.name, percent: 0 });
 
         // 显示上传中的消息，不自动关闭
         const loadingKey = `uploading_${file.name}`;
@@ -101,19 +113,26 @@ export const getUploadProps = (
             if (setIsUploading) {
                 setIsUploading(false);
             }
+            setUploadProgress?.(null);
             return Upload.LIST_IGNORE;
         }
         const fileNameNew = fileNameModifier(file.name);
-        const success = await beforeUpload(file, fileNameNew, messageApi, loadingKey);
+        const objectKey = await beforeUpload(
+            file,
+            fileNameNew,
+            messageApi,
+            loadingKey,
+            setUploadProgress
+        );
 
         // 设置上传状态为false
         if (setIsUploading) {
             setIsUploading(false);
         }
+        setUploadProgress?.(null);
 
-        if (success) {
-            // 文件处理逻辑：将新生成的文件名添加到 uploadedFiles 数组中
-            setUploadedFiles([...uploadedFiles, 'user-center-upload/' + fileNameNew]);
+        if (objectKey) {
+            setUploadedFiles([...uploadedFiles, objectKey]);
             return true;
         } else {
             // 阻止文件上传
@@ -132,65 +151,114 @@ export const getUploadProps = (
     },
 });
 
+interface UploadUrlResponse {
+    objectKey: string;
+    uploadUrl: string;
+    method: 'PUT';
+    headers?: Record<string, string>;
+}
+
+interface SignedUrlResponse {
+    url: string;
+}
+
+async function requestUploadUrl(file: File, newFileName: string): Promise<UploadUrlResponse> {
+    return fetchData<UploadUrlResponse>({
+        url: '/callback/oss/upload-url',
+        method: 'POST',
+        data: {
+            fileName: newFileName,
+            contentType: file.type || 'application/octet-stream',
+            contentLength: file.size,
+        },
+        silentError: true,
+    });
+}
+
+function uploadWithSignedUrl(
+    file: File,
+    upload: UploadUrlResponse,
+    messageApi?: any,
+    loadingKey?: string,
+    setUploadProgress?: (progress: UploadProgressState | null) => void
+): Promise<void> {
+    return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open(upload.method || 'PUT', upload.uploadUrl, true);
+
+        Object.entries(upload.headers || {}).forEach(([key, value]) => {
+            xhr.setRequestHeader(key, value);
+        });
+
+        xhr.upload.onprogress = event => {
+            if (!event.lengthComputable) return;
+            const percent = Math.round((event.loaded / event.total) * 100);
+            setUploadProgress?.({ fileName: file.name, percent });
+            if (loadingKey) {
+                messageApi.loading({
+                    content: gLang('files.uploadingProgress', {
+                        name: file.name,
+                        percent,
+                    }),
+                    key: loadingKey,
+                    duration: 0,
+                });
+            }
+        };
+
+        xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+                resolve();
+                return;
+            }
+            reject(new Error(`Upload failed with status ${xhr.status}`));
+        };
+        xhr.onerror = () => reject(new Error('Upload request failed'));
+        xhr.send(file);
+    });
+}
+
 // 修改 beforeUpload 的导出签名，messageApi 设为可选，兼容旧用法
 export const beforeUpload = async (
     file: File,
     newFileName: string,
     messageApi?: any,
-    loadingKey?: string
-): Promise<boolean> => {
+    loadingKey?: string,
+    setUploadProgress?: (progress: UploadProgressState | null) => void
+): Promise<string | null> => {
+    const notifier = messageApi ?? getGlobalMessageApi();
+    if (!notifier) return null;
     const isSizeValid = file.size / 1024 / 1024 < 100; // 限制为 100MB
     if (!isSizeValid) {
-        messageApi.error(gLang('files.moreThan100MB'));
-        return false;
+        notifier.error(gLang('files.moreThan100MB'));
+        return null;
     }
 
     try {
-        const response = await fetch(BACKEND_DOMAIN + '/callback/sts');
-        const data = await response.json();
-        const client = new OSS({
-            region: 'oss-cn-hangzhou',
-            accessKeyId: data.AccessKeyId,
-            accessKeySecret: data.AccessKeySecret,
-            stsToken: data.SecurityToken,
-            bucket: 'ec-user-center',
-        });
-        await client.multipartUpload(`user-center-upload/${newFileName}`, file, {
-            progress: (percentage: number) => {
-                // 更新上传进度消息
-                if (loadingKey) {
-                    messageApi.loading({
-                        content: gLang('files.uploadingProgress', {
-                            name: file.name,
-                            percent: Math.round(percentage * 100),
-                        }),
-                        key: loadingKey,
-                        duration: 0,
-                    });
-                }
-            },
-        });
+        const uploadUrl = await requestUploadUrl(file, newFileName);
+        await uploadWithSignedUrl(file, uploadUrl, notifier, loadingKey, setUploadProgress);
+
         if (loadingKey) {
-            messageApi.success({
+            notifier.success({
                 content: `${file.name} ${gLang('files.success')}`,
                 key: loadingKey,
                 duration: 2,
             });
         } else {
-            messageApi.success(`${file.name} ${gLang('files.success')}`);
+            notifier.success(`${file.name} ${gLang('files.success')}`);
         }
-        return true; // 上传成功
+        return uploadUrl.objectKey;
     } catch {
         if (loadingKey) {
-            messageApi.error({
+            notifier.error({
                 content: `${file.name} ${gLang('files.failed')}`,
                 key: loadingKey,
                 duration: 3,
             });
         } else {
-            messageApi.error(`${file.name} ${gLang('files.failed')}`);
+            notifier.error(`${file.name} ${gLang('files.failed')}`);
         }
-        return false;
+        return null;
     }
 };
 
@@ -201,39 +269,12 @@ const fileNameModifier = (originalName: string) => {
     return newFileName;
 };
 
-interface STSResponse {
-    AccessKeyId: string;
-    AccessKeySecret: string;
-    SecurityToken: string;
-}
-
-async function getSTS(): Promise<STSResponse> {
-    const response = await fetch(BACKEND_DOMAIN + '/callback/sts');
-    if (!response.ok) {
-        throw new Error('Failed to fetch STS credentials');
-    }
-    return response.json();
-}
-
 export async function generateTemporaryUrl(fileUrl: string): Promise<string> {
-    // Parse the OSS bucket name and object key from the file URL
-    const url = new URL(fileUrl);
-    const bucketName = url.hostname.split('.')[0];
-    const objectKey = decodeURIComponent(url.pathname.substring(1));
-
-    // Get STS credentials
-    const sts = await getSTS();
-
-    // Create OSS client with temporary credentials
-    const client = new OSS({
-        region: 'oss-cn-hangzhou', // e.g., 'oss-us-west-1'
-        accessKeyId: sts.AccessKeyId,
-        accessKeySecret: sts.AccessKeySecret,
-        stsToken: sts.SecurityToken,
-        bucket: bucketName,
+    const response = await fetchData<SignedUrlResponse>({
+        url: '/callback/oss/signed-url',
+        method: 'GET',
+        data: { url: fileUrl },
+        silentError: true,
     });
-
-    // Generate a signed URL valid for 1 hour
-    const signedUrl = client.signatureUrl(objectKey, { expires: 3600 });
-    return signedUrl;
+    return response.url;
 }

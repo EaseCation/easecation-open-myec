@@ -1,9 +1,10 @@
 import React from 'react';
-import { Empty, Modal, Space, Spin } from 'antd';
+import { Empty, Space, Spin } from 'antd';
 import { FileTextOutlined } from '@ant-design/icons';
 import { Ticket } from '@ecuc/shared/types/ticket.types';
 import { gLang } from '@common/language';
 import TicketDetailComponent from '../../../../../../components/TicketDetailComponent';
+import { ResponsiveDrawer } from '@common/components/Overlay';
 
 interface TicketDetailModalProps {
     tid: number | null;
@@ -11,7 +12,6 @@ interface TicketDetailModalProps {
     onClose: () => void;
     ticket: Ticket | null;
     loading: boolean;
-    screens: any;
 }
 
 const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
@@ -20,10 +20,10 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
     onClose,
     ticket,
     loading,
-    screens,
 }) => {
     return (
-        <Modal
+        <ResponsiveDrawer
+            size="large"
             title={
                 <Space>
                     <FileTextOutlined />
@@ -31,10 +31,8 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
                 </Space>
             }
             open={visible}
-            onCancel={onClose}
+            onClose={onClose}
             footer={null}
-            width={screens.md ? '70%' : '95%'}
-            destroyOnHidden
         >
             {loading ? (
                 <Spin>
@@ -48,7 +46,7 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
                     image={Empty.PRESENTED_IMAGE_SIMPLE}
                 />
             )}
-        </Modal>
+        </ResponsiveDrawer>
     );
 };
 

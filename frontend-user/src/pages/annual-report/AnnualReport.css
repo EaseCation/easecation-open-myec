@@ -50,7 +50,7 @@ html:has(.app-container) {
     width: 100vw !important;
     height: 100vh !important;
     object-fit: cover !important;
-    z-index: 0 !important;
+    z-index: var(--ec-z-base) !important;
     background: #000 !important;
     pointer-events: none;
 }
@@ -62,7 +62,7 @@ html:has(.app-container) {
     width: 100vw;
     height: 100vh;
     background: rgba(0, 0, 0, 0.6);
-    z-index: 1;
+    z-index: var(--ec-z-raised);
     pointer-events: none;
 }
 
@@ -99,7 +99,7 @@ html:has(.app-container) {
 
 #app {
     position: relative;
-    z-index: 2;
+    z-index: var(--ec-z-front);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -137,8 +137,8 @@ html:has(.app-container) {
     opacity: 0;
     pointer-events: none;
     transition:
-        opacity 0.5s ease,
-        transform 0.5s ease;
+        opacity var(--motion-duration-emphasis) var(--motion-ease-standard),
+        transform var(--motion-duration-emphasis) var(--motion-ease-standard);
     overflow-y: auto;
     overflow-x: hidden;
 }
@@ -249,7 +249,9 @@ html:has(.app-container) {
     box-shadow:
         0 4px 0 #2e7d32,
         0 6px 10px rgba(0, 0, 0, 0.3);
-    transition: all 0.1s ease;
+    transition:
+        box-shadow var(--motion-duration-fast) var(--motion-ease-standard),
+        transform var(--motion-duration-fast) var(--motion-ease-standard);
     font-family: 'Minecraft', monospace;
     letter-spacing: 1px;
 }
@@ -422,7 +424,7 @@ html:has(.app-container) {
     padding: 10px;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.6s ease-in-out;
+    transition: opacity var(--motion-duration-emphasis) var(--motion-ease-standard);
     width: auto;
     min-width: 80px;
     box-sizing: border-box;

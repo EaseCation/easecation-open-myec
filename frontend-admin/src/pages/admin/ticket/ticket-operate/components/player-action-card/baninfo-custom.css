@@ -54,7 +54,7 @@
 .ban-alert-icon {
     display: flex;
     align-items: center;
-    font-size: 22px;
+    font-size: var(--ec-font-lg);
     margin-right: 8px;
 }
 

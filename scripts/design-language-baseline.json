@@ -1,0 +1,50 @@
+{
+    "rawOverlay": {
+        "Modal": {},
+        "Drawer": {}
+    },
+    "fontSize": {
+        "frontend-user/src/components/MarkdownRenderer.tsx": ["32px"],
+        "frontend-user/src/components/TicketDetailComponent.tsx": ["10px"],
+        "frontend-user/src/pages/EmailVerificationPage.tsx": ["48px"],
+        "frontend-user/src/pages/VerifyRegistrationCodePage.tsx": ["48px"],
+        "frontend-user/src/pages/tlgift/components/TlgiftBalanceCard.tsx": ["12.8px"],
+        "frontend-user/src/pages/shop/components/BalanceInfoCard.tsx": ["12.8px"],
+        "frontend-user/src/pages/feedback/FeedbackSubscriptions.tsx": ["64px"],
+        "frontend-user/src/pages/public/PublicScoreTop.css": [
+            "10px",
+            "34px",
+            "36px",
+            "38px",
+            "42px",
+            "46px"
+        ],
+        "frontend-user/src/pages/ticket/components/TicketRatingCard.tsx": ["32px"],
+        "frontend-user/src/pages/account/Account.module.css": ["48px"],
+        "frontend-user/src/pages/account/detail/components/SkyWarsMatchDetail.tsx": [
+            "9px",
+            "10px",
+            "36px"
+        ],
+        "frontend-user/src/pages/account/detail/components/PlayerHero.tsx": ["9px", "10px"],
+        "frontend-user/src/pages/account/detail/components/PerformanceOverview.tsx": [
+            "9px",
+            "10px"
+        ],
+        "frontend-user/src/pages/account/detail/components/LotteryRecordTable.tsx": ["10px"],
+        "frontend-user/src/pages/account/detail/components/RecentPlayedTable.tsx": ["10px"],
+        "frontend-user/src/pages/account/detail/components/PlayerHero.css": ["10px"],
+        "frontend-user/src/pages/account/detail/components/EmptyDataState.tsx": ["32px"],
+        "frontend-user/src/pages/account/detail/components/RankProgressPanel.tsx": ["10px"],
+        "frontend-user/src/pages/account/detail/components/AssetOverview.tsx": ["10px"],
+        "frontend-user/src/pages/account/detail/components/BedWarsMatchDetail.tsx": [
+            "9px",
+            "10px",
+            "36px"
+        ],
+        "frontend-admin/src/components/TicketDetailComponent.tsx": ["10px"],
+        "frontend-admin/src/components/ThinkingTimeline.tsx": ["10px"],
+        "frontend-admin/src/pages/admin/admin-dashboard/components/TodayTicketsModal.tsx": ["10px"],
+        "frontend-common/components/Common/VideoPlayerComponent.tsx": ["48px"]
+    }
+}

@@ -5,7 +5,8 @@ import ReactDOM from 'react-dom/client';
 import 'antd/dist/reset.css';
 import '@common/styles/index.css';
 
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router';
+import ScrollToTop from './components/ScrollToTop';
 import MainLayout from './pages/layout/MainLayout';
 import NotFound from '@common/components/NotFound/NotFound';
 import Home from './pages/home/Home';
@@ -17,9 +18,10 @@ import MainLayoutWithoutBreadcrumb from './pages/layout/MainLayoutWithoutBreadcr
 import { ThemeProvider } from '@common/contexts/ThemeContext';
 import MessageProvider from '@common/contexts/MessageProvider';
 import { FeedbackEligibilityProvider } from './contexts/FeedbackEligibilityContext';
-import DisableDevTool from 'disable-devtool';
-import Maintenance from './pages/maintenance/Maintenance';
-import { gLang } from '@common/language';
+import FeedbackDraw from './pages/feedback/FeedbackDraw';
+import FeedbackSeedLeaderboard from './pages/feedback/FeedbackSeedLeaderboard';
+import playerGuidelinesSupplement from './assets/docs/PlayerGuidelinesSupplement.md?raw';
+import { AppLoading } from '@common/components/ApplicationState';
 
 const Account = lazy(() => import('./pages/account/Account'));
 const AccountDetail = lazy(() => import('./pages/account/detail/AccountDetail'));
@@ -39,68 +41,31 @@ const CardOnlyLayoutComponent = lazy(
 const Document = lazy(() => import('./pages/public/Document'));
 const DocumentCenter = lazy(() => import('./pages/document/DocumentCenter'));
 const Wiki = lazy(() => import('./pages/wiki/Wiki'));
+const EcHelper = lazy(() => import('./pages/ec-helper/EcHelper'));
 const Resources = lazy(() => import('./pages/resources/Resources'));
 const EmailVerificationPage = lazy(() => import('./pages/EmailVerificationPage'));
 const VerifyRegistrationCodePage = lazy(() => import('./pages/VerifyRegistrationCodePage'));
 const AnnualReport = lazy(() => import('./pages/annual-report/AnnualReport'));
 const AnnualReportShare = lazy(() => import('./pages/annual-report/AnnualReportShare'));
+const WeeklyReport = lazy(() => import('./pages/weekly-report/WeeklyReport'));
 const Lotteries = lazy(() => import('./pages/public/Lotteries'));
 const Feedback = lazy(() => import('./pages/feedback/Feedback'));
 const FeedbackSubscriptions = lazy(() => import('./pages/feedback/FeedbackSubscriptions'));
 const FeedbackSettings = lazy(() => import('./pages/feedback/FeedbackSettings'));
 const FeedbackDetail = lazy(() => import('./pages/feedback/FeedbackDetail'));
+const FeedbackJava = lazy(() => import('./pages/feedback/FeedbackJava'));
 const Tlgift = lazy(() => import('./pages/tlgift/Tlgift'));
+const ReplayViewer = lazy(() => import('./pages/replay/ReplayViewer'));
+const JudgementList = lazy(() => import('./pages/judgement/JudgementList'));
+const JudgementDetail = lazy(() => import('./pages/judgement/JudgementDetail'));
+const JudgementSubscriptions = lazy(() => import('./pages/judgement/JudgementSubscriptions'));
+const PollCenter = lazy(() => import('./pages/poll/PollCenter'));
 
-const Loading = () => (
-    <div
-        style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}
-    >
-        {gLang('loading')}
-    </div>
+const FeedbackLayout = () => (
+    <FeedbackEligibilityProvider>
+        <Outlet />
+    </FeedbackEligibilityProvider>
 );
-
-const PLAYGROUND_E2E_DISABLE_DEVTOOL_FLAG = 'playground-e2e-disable-devtool';
-
-const isPlaygroundUserOrigin = (): boolean => {
-    try {
-        return window.location.hostname === 'uc-playground.easecation.net';
-    } catch {
-        return false;
-    }
-};
-
-const isAutomatedBrowser = (): boolean => {
-    try {
-        return navigator.webdriver === true;
-    } catch {
-        return false;
-    }
-};
-
-const shouldEnableDisableDevTool = (): boolean => {
-    if (process.env.NODE_ENV === 'development') {
-        return false;
-    }
-
-    try {
-        // 仅对 playground 自动化测试放开 disable-devtool，避免普通环境误触发豁免。
-        const shouldBypassDisableDevTool =
-            isPlaygroundUserOrigin() &&
-            isAutomatedBrowser() &&
-            localStorage.getItem(PLAYGROUND_E2E_DISABLE_DEVTOOL_FLAG) === '1';
-
-        return !shouldBypassDisableDevTool;
-    } catch {
-        return true;
-    }
-};
-
-if (shouldEnableDisableDevTool()) {
-    DisableDevTool({
-        md5: '23070ac9c395db601f23278c63253063',
-        disableMenu: false,
-    });
-}
 
 // Check maintenance mode from environment variable
 // Default to false (disabled) if not set
@@ -108,16 +73,32 @@ const isMaintenanceMode =
     import.meta.env.VITE_MAINTENANCE_MODE === 'true' ||
     import.meta.env.VITE_MAINTENANCE_MODE === '1';
 
+const MaintenanceModeRoutes = () => (
+    <Suspense fallback={<AppLoading />}>
+        <Routes>
+            <Route path="/" element={<MainLayout />}>
+                <Route index element={<Home />} />
+            </Route>
+            <Route path="/" element={<MainLayoutWithoutBreadcrumb />}>
+                <Route path="login" element={<Login />} />
+                <Route path="login/callback" element={<LoginCallback />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+        </Routes>
+    </Suspense>
+);
+
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
     <BrowserRouter>
+        <ScrollToTop />
         <ThemeProvider>
             <MessageProvider>
                 <AnnouncementProvider>
                     <AuthProvider>
                         {isMaintenanceMode ? (
-                            <Maintenance />
+                            <MaintenanceModeRoutes />
                         ) : (
-                            <Suspense fallback={<Loading />}>
+                            <Suspense fallback={<AppLoading />}>
                                 <Routes>
                                     {/* 主布局路由 */}
                                     <Route path="/" element={<MainLayout />}>
@@ -135,7 +116,6 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
                                             path="account/:ecid/manage"
                                             element={<AccountManagement />}
                                         />
-
                                         {/* 公开文档 */}
                                         <Route
                                             path="media-guidelines"
@@ -148,6 +128,15 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
                                         <Route
                                             path="player-guidelines"
                                             element={<Document docName="PlayerGuidelines" />}
+                                        />
+                                        <Route
+                                            path="player-guidelines-supplement"
+                                            element={
+                                                <Document
+                                                    docName="PlayerGuidelinesSupplement"
+                                                    content={playerGuidelinesSupplement}
+                                                />
+                                            }
                                         />
                                         <Route
                                             path="general-guidelines"
@@ -163,6 +152,16 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
                                         <Route path="ticket/new" element={<TicketTypeSelect />} />
                                         <Route path="ticket/:tid" element={<TicketDetail />} />
 
+                                        {/* 公开裁议厅（复用反馈中心发言资格与设置上下文） */}
+                                        <Route path="judgement" element={<FeedbackLayout />}>
+                                            <Route index element={<JudgementList />} />
+                                            <Route
+                                                path="subscriptions"
+                                                element={<JudgementSubscriptions />}
+                                            />
+                                            <Route path=":caseId" element={<JudgementDetail />} />
+                                        </Route>
+
                                         {/* 排行榜 */}
                                         <Route path="scoretop" element={<PublicScoreTop />} />
                                         <Route
@@ -176,41 +175,42 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
                                         {/* Wiki工具集合 */}
                                         <Route path="resources/wiki" element={<Wiki />} />
 
+                                        {/* EC 小助手快捷绑定 */}
+                                        <Route
+                                            path="resources/bind-qq-bot"
+                                            element={<EcHelper />}
+                                        />
+
                                         {/* 原石商城（玩家端：我的记录、消费原石） */}
                                         <Route path="tlgift" element={<Tlgift />} />
 
-                                        {/* 反馈中心（进入反馈区域时异步检查发言资格） */}
+                                        {/* 交互式回放：仅保留账号页 URL 入口 */}
                                         <Route
-                                            path="feedback"
-                                            element={
-                                                <FeedbackEligibilityProvider>
-                                                    <Feedback />
-                                                </FeedbackEligibilityProvider>
-                                            }
+                                            path="account/:ecid/replay/:replayId"
+                                            element={<ReplayViewer />}
                                         />
+
+                                        {/* 反馈中心（共享 FeedbackEligibilityProvider，子路由切换不会重新挂载） */}
+                                        <Route path="feedback" element={<FeedbackLayout />}>
+                                            <Route index element={<Feedback />} />
+                                            <Route path="draw" element={<FeedbackDraw />} />
+                                            <Route
+                                                path="leaderboard"
+                                                element={<FeedbackSeedLeaderboard />}
+                                            />
+                                            <Route path="java" element={<FeedbackJava />} />
+                                            <Route path="java/:tid" element={<FeedbackDetail />} />
+                                            <Route path="poll" element={<PollCenter />} />
+                                            <Route path=":tid" element={<FeedbackDetail />} />
+                                            <Route
+                                                path="subscriptions"
+                                                element={<FeedbackSubscriptions />}
+                                            />
+                                            <Route path="settings" element={<FeedbackSettings />} />
+                                        </Route>
                                         <Route
-                                            path="feedback/:tid"
-                                            element={
-                                                <FeedbackEligibilityProvider>
-                                                    <FeedbackDetail />
-                                                </FeedbackEligibilityProvider>
-                                            }
-                                        />
-                                        <Route
-                                            path="feedback/subscriptions"
-                                            element={
-                                                <FeedbackEligibilityProvider>
-                                                    <FeedbackSubscriptions />
-                                                </FeedbackEligibilityProvider>
-                                            }
-                                        />
-                                        <Route
-                                            path="feedback/settings"
-                                            element={
-                                                <FeedbackEligibilityProvider>
-                                                    <FeedbackSettings />
-                                                </FeedbackEligibilityProvider>
-                                            }
+                                            path="poll/*"
+                                            element={<Navigate to="/feedback/poll" replace />}
                                         />
                                     </Route>
 
@@ -229,6 +229,11 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
                                             element={<AnnualReport />}
                                         />
                                         <Route
+                                            path="account/:ecid/weekly-report"
+                                            element={<WeeklyReport />}
+                                        />
+                                        <Route path="weekly-report" element={<WeeklyReport />} />
+                                        <Route
                                             path="annual-report/share"
                                             element={<AnnualReportShare />}
                                         />
@@ -245,6 +250,12 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
                                         <Route
                                             path="verify-registration-code"
                                             element={<VerifyRegistrationCodePage />}
+                                        />
+                                        <Route path="lotteries" element={<Lotteries />} />
+                                        <Route path="scoretop" element={<PublicScoreTop />} />
+                                        <Route
+                                            path="sgmatch"
+                                            element={<PublicStageDataSGMatch />}
                                         />
                                         <Route path="*" element={<NotFound />} />
                                     </Route>

@@ -1,7 +1,7 @@
 // OpenID面板组件
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Grid, message, Spin } from 'antd';
+import { App, Form, Grid, Input, InputNumber, Select, Spin } from 'antd';
 import {
     CheckCircleOutlined,
     DisconnectOutlined,
@@ -10,7 +10,9 @@ import {
 } from '@ant-design/icons';
 import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
-import { Ticket } from '@ecuc/shared/types/ticket.types';
+import { Ticket, TicketType } from '@ecuc/shared/types/ticket.types';
+import { CreateAiCenterChannelRestrictionsRequest } from '@ecuc/shared/types/ai-center.types';
+import { TICKET_TYPE_NAME_MAP } from '@ecuc/shared/constants/ticket.constants';
 import { BindPlayer } from '@ecuc/shared/types/player.types';
 import { UserBindStatus } from '@ecuc/shared/types';
 import UserBindingSummary from './UserBindingSummary';
@@ -19,34 +21,62 @@ import TicketDetailModal from './TicketDetailModal';
 import AccountManagementModal from './AccountManagementModal';
 import BindingHistoryModal from './BindingHistoryModal';
 import PunishmentManagementModal from './PunishmentManagementModal';
+import { invalidatePlayerBasicCache } from '@common/hooks/usePlayerBasicCache';
+import { notifyOpenidNotesChanged, useOpenidNotes } from '@common/hooks/useOpenidNotes';
+import { ResponsiveModal } from '@common/components/Overlay';
+import { useAuth } from '@common/contexts/AuthContext';
 
 const { useBreakpoint } = Grid;
 
 interface OpenidPanelComponentProps {
     openid: string;
     defaultExpanded?: boolean;
+    ticketRestrictionSourceTid?: number;
+    ticketRestrictionDefaultType?: TicketType;
 }
 
 const OpenidPanelComponent: React.FC<OpenidPanelComponentProps> = ({
     openid,
     defaultExpanded = false,
+    ticketRestrictionSourceTid,
+    ticketRestrictionDefaultType,
 }) => {
+    const { user } = useAuth();
     const screens = useBreakpoint();
 
     // 状态变量
     const [spinAll, setSpinAll] = useState<boolean>(true);
     const [ticketList, setTicketList] = useState<Ticket[]>([]);
     const [bindList, setBindList] = useState<BindPlayer[]>([]);
+    const { notes } = useOpenidNotes(openid);
     const [previewTid, setPreviewTid] = useState<number | null>(null);
     const [ticketDetail, setTicketDetail] = useState<Ticket | null>(null);
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
     // 模态框状态
     const [ticketsModalVisible, setTicketsModalVisible] = useState<boolean>(false);
     const [bindingModalVisible, setBindingModalVisible] = useState<boolean>(false);
     const [bindingHistoryModalVisible, setBindingHistoryModalVisible] = useState<boolean>(false);
     const [punishmentModalVisible, setPunishmentModalVisible] = useState<boolean>(false);
+    const [noteModalVisible, setNoteModalVisible] = useState<boolean>(false);
+    const [restrictionModalVisible, setRestrictionModalVisible] = useState<boolean>(false);
+    const [noteSubmitting, setNoteSubmitting] = useState<boolean>(false);
+    const [restrictionSubmitting, setRestrictionSubmitting] = useState<boolean>(false);
     const [modalLoading, setModalLoading] = useState<boolean>(false);
     const [detailLoading, setDetailLoading] = useState<boolean>(false);
+    const [noteForm] = Form.useForm<{ note: string }>();
+    const [restrictionForm] = Form.useForm<CreateAiCenterChannelRestrictionsRequest>();
+    const ticketTypeOptions = React.useMemo(
+        () =>
+            Object.entries(TICKET_TYPE_NAME_MAP)
+                .filter(
+                    ([type]) =>
+                        type &&
+                        type !== TicketType.None &&
+                        (type !== TicketType.Application || user?.permission?.includes('ticket.AP'))
+                )
+                .map(([type, name]) => ({ value: type, label: `${name}（${type}）` })),
+        [user?.permission]
+    );
 
     const fetchUserBindings = useCallback(() => {
         setSpinAll(true);
@@ -66,6 +96,71 @@ const OpenidPanelComponent: React.FC<OpenidPanelComponentProps> = ({
     useEffect(() => {
         fetchUserBindings();
     }, [fetchUserBindings]);
+
+    const handleAddNote = async ({ note }: { note: string }) => {
+        setNoteSubmitting(true);
+        try {
+            await fetchData({
+                url: '/user/openid-notes',
+                method: 'POST',
+                data: { openid, note },
+            });
+            messageApi.success(gLang('openidPanel.addNoteSuccess'));
+            setNoteModalVisible(false);
+            noteForm.resetFields();
+            invalidatePlayerBasicCache(bindList.map(binding => binding.ecid));
+            notifyOpenidNotesChanged([openid]);
+        } finally {
+            setNoteSubmitting(false);
+        }
+    };
+
+    const openRestrictionModal = () => {
+        setRestrictionModalVisible(true);
+    };
+
+    useEffect(() => {
+        if (!restrictionModalVisible) return;
+        const defaultTicketType =
+            ticketRestrictionDefaultType &&
+            ticketTypeOptions.some(option => option.value === ticketRestrictionDefaultType)
+                ? ticketRestrictionDefaultType
+                : TicketType.ReportPlayer;
+        restrictionForm.setFieldsValue({
+            openid,
+            ticketTypes: [defaultTicketType],
+            days: 7,
+            reason: '',
+            sourceTid: ticketRestrictionSourceTid,
+        });
+    }, [
+        openid,
+        restrictionForm,
+        restrictionModalVisible,
+        ticketRestrictionDefaultType,
+        ticketRestrictionSourceTid,
+        ticketTypeOptions,
+    ]);
+
+    const handleCreateRestrictions = async (values: CreateAiCenterChannelRestrictionsRequest) => {
+        setRestrictionSubmitting(true);
+        try {
+            await fetchData({
+                url: '/ai-center/channel-restrictions',
+                method: 'POST',
+                data: {
+                    ...values,
+                    openid,
+                    sourceTid: ticketRestrictionSourceTid,
+                },
+            });
+            messageApi.success(gLang('openidPanel.restrictTicketsSuccess'));
+            setRestrictionModalVisible(false);
+            restrictionForm.resetFields();
+        } finally {
+            setRestrictionSubmitting(false);
+        }
+    };
 
     // ---------- 打开工单列表模态框 ----------
     const showTicketsModal = () => {
@@ -260,18 +355,128 @@ const OpenidPanelComponent: React.FC<OpenidPanelComponentProps> = ({
 
     return (
         <div>
-            {contextHolder}
             {/* 全局加载遮罩 */}
             <Spin spinning={spinAll}>
                 {/* 概览卡片 */}
                 <UserBindingSummary
                     bindList={bindList}
+                    notes={notes}
                     onViewDetailsClick={e => {
                         e.stopPropagation();
                         showTicketsModal();
                     }}
+                    onAddNoteClick={e => {
+                        e.stopPropagation();
+                        setNoteModalVisible(true);
+                    }}
+                    onRestrictTicketsClick={
+                        ticketRestrictionSourceTid && openid
+                            ? e => {
+                                  e.stopPropagation();
+                                  openRestrictionModal();
+                              }
+                            : undefined
+                    }
                     defaultExpanded={defaultExpanded}
                 />
+
+                <ResponsiveModal
+                    size="compact"
+                    title={gLang('openidPanel.addNote')}
+                    open={noteModalVisible}
+                    confirmLoading={noteSubmitting}
+                    okText={gLang('openidPanel.addNote')}
+                    cancelText={gLang('cancel')}
+                    onOk={() => noteForm.submit()}
+                    onCancel={() => {
+                        setNoteModalVisible(false);
+                        noteForm.resetFields();
+                    }}
+                >
+                    <Form
+                        preserve={false}
+                        form={noteForm}
+                        layout="vertical"
+                        onFinish={handleAddNote}
+                    >
+                        <Form.Item
+                            name="note"
+                            label={gLang('openidPanel.note')}
+                            rules={[
+                                {
+                                    required: true,
+                                    whitespace: true,
+                                    message: gLang('openidPanel.noteRequired'),
+                                },
+                            ]}
+                        >
+                            <Input.TextArea
+                                autoSize={{ minRows: 3, maxRows: 8 }}
+                                placeholder={gLang('openidPanel.notePlaceholder')}
+                            />
+                        </Form.Item>
+                    </Form>
+                </ResponsiveModal>
+
+                <ResponsiveModal
+                    size="compact"
+                    title={gLang('openidPanel.restrictTickets')}
+                    open={restrictionModalVisible}
+                    confirmLoading={restrictionSubmitting}
+                    okText={gLang('openidPanel.confirmRestriction')}
+                    cancelText={gLang('cancel')}
+                    onOk={() => restrictionForm.submit()}
+                    onCancel={() => {
+                        setRestrictionModalVisible(false);
+                        restrictionForm.resetFields();
+                    }}
+                >
+                    <Form
+                        preserve={false}
+                        form={restrictionForm}
+                        layout="vertical"
+                        onFinish={handleCreateRestrictions}
+                    >
+                        <Form.Item
+                            name="ticketTypes"
+                            label={gLang('openidPanel.restrictedChannels')}
+                            rules={[
+                                {
+                                    required: true,
+                                    type: 'array',
+                                    min: 1,
+                                    message: gLang('openidPanel.restrictedChannelsRequired'),
+                                },
+                            ]}
+                        >
+                            <Select
+                                mode="multiple"
+                                allowClear
+                                options={ticketTypeOptions}
+                                placeholder={gLang('openidPanel.restrictedChannelsPlaceholder')}
+                            />
+                        </Form.Item>
+                        <Form.Item
+                            name="days"
+                            label={gLang('openidPanel.restrictionDays')}
+                            rules={[{ required: true, message: gLang('required') }]}
+                        >
+                            <InputNumber
+                                min={1}
+                                max={3650}
+                                precision={0}
+                                style={{ width: '100%' }}
+                            />
+                        </Form.Item>
+                        <Form.Item name="reason" label={gLang('openidPanel.restrictionReason')}>
+                            <Input.TextArea
+                                maxLength={500}
+                                autoSize={{ minRows: 3, maxRows: 6 }}
+                                placeholder={gLang('openidPanel.restrictionReasonPlaceholder')}
+                            />
+                        </Form.Item>
+                    </Form>
+                </ResponsiveModal>
 
                 {/* 工单列表模态框 */}
                 <OpenIDTicketModal
@@ -293,7 +498,6 @@ const OpenidPanelComponent: React.FC<OpenidPanelComponentProps> = ({
                     onClose={() => setPreviewTid(null)}
                     ticket={ticketDetail}
                     loading={detailLoading}
-                    screens={screens}
                 />
 
                 {/* 绑定账号管理模态框 */}
@@ -330,7 +534,6 @@ const OpenidPanelComponent: React.FC<OpenidPanelComponentProps> = ({
                     openid={openid}
                     visible={punishmentModalVisible}
                     onClose={closePunishmentModal}
-                    screens={screens}
                 />
             </Spin>
         </div>

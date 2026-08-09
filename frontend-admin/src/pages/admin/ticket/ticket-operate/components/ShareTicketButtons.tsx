@@ -1,8 +1,8 @@
 import React, { useRef, useState } from 'react';
-import { Button, message, Modal, Space } from 'antd';
+import { App, Button, Space } from 'antd';
 import { CopyOutlined, ShareAltOutlined } from '@ant-design/icons';
 import html2canvas from 'html2canvas';
-import { Ticket } from '@ecuc/shared/types/ticket.types';
+import { Ticket, TicketType } from '@ecuc/shared/types/ticket.types';
 import { generateTemporaryUrl } from '@common/utils/uploadUtils';
 import { gLang } from '@common/language';
 import useIsPC from '@common/hooks/useIsPC';
@@ -12,7 +12,7 @@ import { convertUTCToFormat } from '@common/components/TimeConverter';
 
 interface ShareTicketButtonsProps {
     ticket?: Ticket;
-    ticketDetailRef: React.RefObject<HTMLDivElement>;
+    ticketDetailRef: React.RefObject<HTMLDivElement | null>;
     isDarkMode: boolean;
     user?: any;
     setPreviewImage: (image: string | null) => void;
@@ -25,8 +25,8 @@ const ShareTicketButtons: React.FC<ShareTicketButtonsProps> = ({
     user,
     setPreviewImage,
 }) => {
-    const [messageApi, contextHolder] = message.useMessage();
-    const [modal, modalContextHolder] = Modal.useModal();
+    const { message: messageApi } = App.useApp();
+    const { modal } = App.useApp();
     const [isGeneratingScreenshot, setIsGeneratingScreenshot] = useState(false);
     const screenshotCache = useRef<string | null>(null);
     const lastTicketId = useRef<number | null>(null);
@@ -159,7 +159,7 @@ const ShareTicketButtons: React.FC<ShareTicketButtonsProps> = ({
             wmDiv.style.width = '100%';
             wmDiv.style.height = '100%';
             wmDiv.style.pointerEvents = 'none';
-            wmDiv.style.zIndex = '99';
+            wmDiv.style.zIndex = 'var(--ec-z-front)'; // 水印需盖在截图内容之上：组件内最前层
             wmDiv.style.background = `url(${watermark.toDataURL('image/png')}) repeat`;
             wrapper.appendChild(wmDiv);
 
@@ -274,7 +274,10 @@ const ShareTicketButtons: React.FC<ShareTicketButtonsProps> = ({
     };
 
     // 复制到剪贴板的核心函数
-    const copyToClipboard = async (url: string, successMsgKey = 'admin.shareLinkCopied'): Promise<void> => {
+    const copyToClipboard = async (
+        url: string,
+        successMsgKey = 'admin.shareLinkCopied'
+    ): Promise<void> => {
         // 首先尝试现代 Clipboard API
         if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
             await navigator.clipboard.writeText(url);
@@ -322,7 +325,7 @@ const ShareTicketButtons: React.FC<ShareTicketButtonsProps> = ({
                     <div
                         style={{
                             width: '100%',
-                            fontSize: 16,
+                            fontSize: 'var(--ec-font-md)',
                             padding: 8,
                             marginTop: 8,
                             border: isDarkMode ? '1px solid #303030' : '1px solid #eee',
@@ -422,10 +425,12 @@ const ShareTicketButtons: React.FC<ShareTicketButtonsProps> = ({
         }
     };
 
+    if (ticket?.type === TicketType.Application) {
+        return <TidJumpComponent type="default" />;
+    }
+
     return (
         <>
-            {contextHolder}
-            {modalContextHolder}
             <Space size="small" wrap>
                 <Button
                     icon={<ShareAltOutlined />}

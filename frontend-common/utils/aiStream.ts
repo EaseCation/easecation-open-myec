@@ -1,5 +1,5 @@
 import { AIStreamChunk, AIStreamOptions, ThinkingStep } from '@ecuc/shared/types/ai.types';
-import { BACKEND_DOMAIN } from '../global';
+import { buildBackendUrl } from '../global';
 import { gLang } from '../language';
 
 // 清理字符串内容，移除末尾的多余符号
@@ -241,7 +241,7 @@ export async function callAIStream({
 
     try {
         // 构建 URL - 使用项目标准的 BACKEND_DOMAIN
-        const url = new URL('/ticket/aiReply', BACKEND_DOMAIN);
+        const url = new URL(buildBackendUrl('/ticket/aiReply'));
         url.searchParams.set('tid', tid.toString());
         url.searchParams.set('stream', 'true');
         if (prompt) {
@@ -380,7 +380,7 @@ async function callAIPolishStreamInternal({
     let fullText = '';
 
     try {
-        const url = new URL('/ticket/aiPolish', BACKEND_DOMAIN);
+        const url = new URL(buildBackendUrl('/ticket/aiPolish'));
 
         const token = localStorage.getItem('jwt');
         if (!token) {
@@ -435,7 +435,8 @@ async function callAIPolishStreamInternal({
                     try {
                         const json = JSON.parse(trimmed);
                         // 通用模型API增量输出格式: output.text 为增量文本
-                        const chunk = json.output?.text || json.output?.choices?.[0]?.message?.content;
+                        const chunk =
+                            json.output?.text || json.output?.choices?.[0]?.message?.content;
                         if (chunk) {
                             fullText += chunk;
                             onChunk(chunk);
@@ -472,7 +473,7 @@ async function callAIStreamCancellable({
     let fullText = '';
 
     try {
-        const url = new URL('/ticket/aiReply', BACKEND_DOMAIN);
+        const url = new URL(buildBackendUrl('/ticket/aiReply'));
         url.searchParams.set('tid', tid.toString());
         url.searchParams.set('stream', 'true');
         if (prompt) {

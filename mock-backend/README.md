@@ -30,6 +30,7 @@ yarn start
 
 - `MOCK_BACKEND_PORT`：服务端口（默认 `9000`）
 - `PORT`：服务端口（与 `MOCK_BACKEND_PORT` 二选一）
+- `MOCK_BACKEND_HOST`：监听地址（默认 `127.0.0.1`）
 - `MOCK_FRONTEND_USER_URL`：用户前端地址（默认 `http://localhost:9101`）
 - `MOCK_FRONTEND_ADMIN_URL`：管理前端地址（默认 `http://localhost:9102`）
 
@@ -39,6 +40,7 @@ yarn start
 - 登录回调与上传凭证：`/callback/*`
 - 玩家信息：`/ec/*`
 - 工单：`/ticket/*`
+- 工单质检演示模板：`/ticket-quality/templates*`
 - 反馈：`/feedback/*`
 - 媒体：`/media/*`
 - 商城：`/item/*`
@@ -57,5 +59,9 @@ yarn start
 ## 说明
 
 - 数据为内存态，重启后会重置。
-- 该服务面向本地演示，不提供生产安全能力。
+- 模板库只读取仓库内的合成公开数据，不包含真实运营话术、处罚尺度或样本元数据。
+- 玩家前端请求的工单会隐藏客服 UID、内部备注和管理员字段；管理前端仍显示昵称与真实 UID。
+- 员工别名只允许设置昵称；`number` 参数会被拒绝，昵称中伪造的数字后缀也会被替换为真实 mock UID。
+- 可运行 `yarn test` 校验玩家/管理端数据边界、别名契约和公开模板接口。
+- 该服务默认只监听本机并仅允许两个已配置前端地址跨域访问；仍不应作为生产服务部署。
 - 服务端代码使用 TypeScript（入口：`server.ts`）。

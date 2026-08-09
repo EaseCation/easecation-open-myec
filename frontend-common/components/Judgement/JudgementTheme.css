@@ -1,0 +1,104 @@
+/* 裁议组件主题变量：用户端页面根与管理端嵌入区共用 */
+.ec-judgement-page,
+.ec-judgement-theme-scope {
+    --ec-judgement-gold: #8f6b1f;
+    --ec-judgement-gold-soft: rgba(143, 107, 31, 0.14);
+    --ec-judgement-gold-border: rgba(143, 107, 31, 0.35);
+    --ec-judgement-gold-glow: rgba(143, 107, 31, 0.35);
+    --ec-judgement-gold-glow-soft: rgba(143, 107, 31, 0.18);
+    --ec-judgement-text: rgba(0, 0, 0, 0.88);
+    --ec-judgement-text-secondary: rgba(0, 0, 0, 0.65);
+    --ec-judgement-ink-muted: rgba(0, 0, 0, 0.65);
+    --ec-judgement-ink-disabled: rgba(0, 0, 0, 0.25);
+    --ec-judgement-paper: #ffffff;
+    --ec-judgement-paper-alt: #fafafa;
+    --ec-judgement-frame: #d9d9d9;
+    --ec-judgement-surface: #fafafa;
+    --ec-judgement-primary: var(--ant-color-primary, #1677ff);
+    --ec-judgement-primary-hover: var(--ant-color-primary-hover, #4096ff);
+    --ec-judgement-primary-border: var(--ant-color-primary-border, #91caff);
+    --ec-judgement-primary-soft: var(--ant-color-primary-bg, #e6f4ff);
+    --ec-judgement-success: #52c41a;
+    --ec-judgement-success-bg: #f6ffed;
+    --ec-judgement-success-border: #b7eb8f;
+    --ec-judgement-error: #ff4d4f;
+    --ec-judgement-error-bg: #fff2f0;
+    --ec-judgement-error-border: #ffccc7;
+    --ec-judgement-progress-trail: #f0f0f0;
+    --ec-judgement-card-radius: 12px;
+    --ec-judgement-card-radius-sm: 8px;
+    --ec-judgement-card-shadow: none;
+    --ec-judgement-card-shadow-hover: none;
+    --ec-judgement-card-head-bg: var(--ec-judgement-paper-alt);
+    /* 双方角色色：浅色模式用柔和色，深色模式见下方 dark 块 */
+    --ec-judgement-plaintiff-color: #3b82f6;
+    --ec-judgement-plaintiff-border: #60a5fa;
+    --ec-judgement-plaintiff-bg: rgba(37, 99, 235, 0.08);
+    --ec-judgement-plaintiff-dot-glow: rgba(96, 165, 250, 0.2);
+    --ec-judgement-defendant-color: #ca8a04;
+    --ec-judgement-defendant-border: #eab308;
+    --ec-judgement-defendant-bg: rgba(234, 179, 8, 0.1);
+    --ec-judgement-defendant-dot-glow: rgba(234, 179, 8, 0.18);
+    /* 双方引用块：嵌套于角色卡片内，同色系减淡 */
+    --ec-judgement-plaintiff-reference-bg: rgba(37, 99, 235, 0.12);
+    --ec-judgement-plaintiff-reference-border: rgba(96, 165, 250, 0.32);
+    --ec-judgement-defendant-reference-bg: rgba(234, 179, 8, 0.14);
+    --ec-judgement-defendant-reference-border: rgba(234, 179, 8, 0.28);
+    --ec-judgement-evidence-tag-color: #0958d9;
+    --ec-judgement-evidence-tag-bg: rgba(22, 119, 255, 0.12);
+}
+
+html[data-theme='dark'] .ec-judgement-page,
+html[data-theme='dark'] .ec-judgement-theme-scope {
+    --ec-judgement-gold: #c9a962;
+    --ec-judgement-gold-soft: rgba(201, 169, 98, 0.16);
+    --ec-judgement-gold-border: rgba(201, 169, 98, 0.42);
+    --ec-judgement-gold-glow: rgba(201, 169, 98, 0.45);
+    --ec-judgement-gold-glow-soft: rgba(201, 169, 98, 0.22);
+    --ec-judgement-text: rgba(255, 255, 255, 0.85);
+    --ec-judgement-text-secondary: rgba(255, 255, 255, 0.65);
+    --ec-judgement-ink-muted: rgba(255, 255, 255, 0.45);
+    --ec-judgement-ink-disabled: rgba(255, 255, 255, 0.25);
+    --ec-judgement-paper: #141414;
+    --ec-judgement-paper-alt: #1f1f1f;
+    --ec-judgement-frame: #424242;
+    --ec-judgement-surface: #1f1f1f;
+    --ec-judgement-primary-soft: var(--ant-color-primary-bg, #111a2c);
+    --ec-judgement-success: #49aa19;
+    --ec-judgement-success-bg: #162312;
+    --ec-judgement-success-border: #274916;
+    --ec-judgement-error: #dc4446;
+    --ec-judgement-error-bg: #2a1215;
+    --ec-judgement-error-border: #58181c;
+    --ec-judgement-progress-trail: rgba(255, 255, 255, 0.08);
+    --ec-judgement-card-shadow: none;
+    --ec-judgement-card-shadow-hover: none;
+    --ec-judgement-card-head-bg: rgba(255, 255, 255, 0.03);
+    --ec-judgement-plaintiff-color: #1e40af;
+    --ec-judgement-plaintiff-border: #2563eb;
+    --ec-judgement-plaintiff-bg: rgba(37, 99, 235, 0.14);
+    --ec-judgement-plaintiff-dot-glow: rgba(37, 99, 235, 0.28);
+    --ec-judgement-defendant-color: #a16207;
+    --ec-judgement-defendant-border: #ca8a04;
+    --ec-judgement-defendant-bg: rgba(202, 138, 4, 0.14);
+    --ec-judgement-defendant-dot-glow: rgba(202, 138, 4, 0.26);
+    --ec-judgement-plaintiff-reference-bg: rgba(37, 99, 235, 0.2);
+    --ec-judgement-plaintiff-reference-border: rgba(37, 99, 235, 0.36);
+    --ec-judgement-defendant-reference-bg: rgba(202, 138, 4, 0.18);
+    --ec-judgement-defendant-reference-border: rgba(202, 138, 4, 0.32);
+    --ec-judgement-evidence-tag-color: #91caff;
+    --ec-judgement-evidence-tag-bg: rgba(105, 177, 255, 0.2);
+}
+
+[data-custom-theme='blackOrange'] .ec-judgement-page,
+[data-custom-theme='blackOrange'] .ec-judgement-theme-scope {
+    --ec-judgement-gold: #d4a017;
+    --ec-judgement-gold-soft: rgba(212, 160, 23, 0.18);
+    --ec-judgement-gold-border: rgba(212, 160, 23, 0.45);
+    --ec-judgement-gold-glow: rgba(212, 160, 23, 0.5);
+    --ec-judgement-gold-glow-soft: rgba(212, 160, 23, 0.26);
+    --ec-judgement-paper: #0d0d0d;
+    --ec-judgement-paper-alt: #141414;
+    --ec-judgement-frame: #1f1f1f;
+    --ec-judgement-surface: #141414;
+}

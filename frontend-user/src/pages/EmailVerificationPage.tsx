@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
-import { Card, Result, Button, Spin, Alert, Typography, Space, Form, Input, message } from 'antd';
+import { useSearchParams, useNavigate } from 'react-router';
+import { App, Card, Result, Button, Spin, Alert, Typography, Space, Form, Input } from 'antd';
 import {
     CheckCircleOutlined,
     CloseCircleOutlined,
@@ -9,16 +9,16 @@ import {
 } from '@ant-design/icons';
 import { verifyEmailToken } from '../services/emailVerification.service';
 import { encryptPassword } from '@common/utils/passwordUtils';
-import Wrapper from '@common/components/Wrapper/Wrapper';
+import { PageShell } from '@common/components/PageLayout';
 import { useTheme } from '@common/contexts/ThemeContext';
-import axiosInstance from '@common/axiosConfig';
+import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
 import { useAuth } from '@common/contexts/AuthContext';
 
 const { Title, Text } = Typography;
 
 const EmailVerificationPage: React.FC = () => {
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
     const { isCustomThemeActive, customTheme } = useTheme();
@@ -32,9 +32,22 @@ const EmailVerificationPage: React.FC = () => {
         message: string;
         action?: string;
         ecid?: string;
+        hasActiveJudgementCases?: boolean;
     } | null>(null);
 
     const token = searchParams.get('token');
+
+    const parseTokenPayload = (tokenValue: string): any | null => {
+        const tokenParts = tokenValue.split('.');
+        if (tokenParts.length !== 3) return null;
+        try {
+            const base64 = tokenParts[1].replace(/-/g, '+').replace(/_/g, '/');
+            const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+            return JSON.parse(atob(padded));
+        } catch {
+            return null;
+        }
+    };
 
     // 检测是否为网易账号
     const isNeteaseAccount = (ecid: string): boolean => {
@@ -44,8 +57,8 @@ const EmailVerificationPage: React.FC = () => {
     // 检查用户认证状态
     const checkUserAuth = async () => {
         try {
-            const response = await axiosInstance.get('/user/info');
-            setUser(response.data);
+            const response = await fetchData({ url: '/user/info', method: 'GET' });
+            setUser(response);
             return true;
         } catch {
             return false;
@@ -65,9 +78,9 @@ const EmailVerificationPage: React.FC = () => {
 
             try {
                 // 对于重置密码操作，不直接验证token，而是解析token获取信息
-                const tokenParts = token.split('.');
-                if (tokenParts.length === 3) {
-                    const payload = JSON.parse(atob(tokenParts[1]));
+                const payload = parseTokenPayload(token);
+                if (payload) {
+                    const hasActiveJudgementCases = Boolean(payload.hasActiveJudgementCases);
                     if (payload.action === 'reset_password') {
                         // 检测是否为网易账号
                         if (isNeteaseAccount(payload.ecid)) {
@@ -80,6 +93,7 @@ const EmailVerificationPage: React.FC = () => {
                                     message: response.message,
                                     action: payload.action,
                                     ecid: payload.ecid,
+                                    hasActiveJudgementCases,
                                 });
                             } else {
                                 setResult({
@@ -96,6 +110,7 @@ const EmailVerificationPage: React.FC = () => {
                                 message: gLang('emailVerification.setNewPassword'),
                                 action: payload.action,
                                 ecid: payload.ecid,
+                                hasActiveJudgementCases,
                             });
                         }
                         setLoading(false);
@@ -112,6 +127,7 @@ const EmailVerificationPage: React.FC = () => {
                         message: response.message,
                         action: response.action,
                         ecid: response.ecid,
+                        hasActiveJudgementCases: response.hasActiveJudgementCases,
                     });
                 } else {
                     setResult({
@@ -152,7 +168,7 @@ const EmailVerificationPage: React.FC = () => {
 
     if (loading) {
         return (
-            <Wrapper>
+            <PageShell variant="standard">
                 <Card style={cardStyle}>
                     <div style={{ textAlign: 'center', padding: '50px 0' }}>
                         <Spin
@@ -171,7 +187,7 @@ const EmailVerificationPage: React.FC = () => {
                             <Text
                                 style={{
                                     color: isBlackOrangeActive ? '#ffffff' : '#000000',
-                                    fontSize: 16,
+                                    fontSize: 'var(--ec-font-md)',
                                 }}
                             >
                                 {gLang('emailVerification.verifying')}
@@ -179,13 +195,13 @@ const EmailVerificationPage: React.FC = () => {
                         </div>
                     </div>
                 </Card>
-            </Wrapper>
+            </PageShell>
         );
     }
 
     if (!result) {
         return (
-            <Wrapper>
+            <PageShell variant="standard">
                 <Card style={cardStyle}>
                     <Result
                         status="error"
@@ -193,7 +209,7 @@ const EmailVerificationPage: React.FC = () => {
                         subTitle={gLang('emailVerification.verificationError')}
                     />
                 </Card>
-            </Wrapper>
+            </PageShell>
         );
     }
 
@@ -232,6 +248,8 @@ const EmailVerificationPage: React.FC = () => {
                         message: response.message,
                         action: result.action,
                         ecid: result.ecid,
+                        hasActiveJudgementCases:
+                            response.hasActiveJudgementCases || result.hasActiveJudgementCases,
                     });
                 } else {
                     messageApi.error(
@@ -251,6 +269,8 @@ const EmailVerificationPage: React.FC = () => {
                         message: response.message,
                         action: result.action,
                         ecid: result.ecid,
+                        hasActiveJudgementCases:
+                            response.hasActiveJudgementCases || result.hasActiveJudgementCases,
                     });
                 } else {
                     messageApi.error(
@@ -266,8 +286,7 @@ const EmailVerificationPage: React.FC = () => {
     };
 
     return (
-        <Wrapper>
-            {contextHolder}
+        <PageShell variant="standard">
             <Card style={cardStyle}>
                 {result.action === 'reset_password' && !result.success ? (
                     // 密码重置表单
@@ -294,6 +313,17 @@ const EmailVerificationPage: React.FC = () => {
                                     ecid: result.ecid || '',
                                 })}
                             </Text>
+                            {result.hasActiveJudgementCases && (
+                                <Alert
+                                    type="warning"
+                                    showIcon
+                                    message={gLang('emailVerification.activeJudgementWarningTitle')}
+                                    description={gLang(
+                                        'emailVerification.activeJudgementBeforeResetWarning'
+                                    )}
+                                    style={{ marginTop: 16, textAlign: 'left' }}
+                                />
+                            )}
                         </div>
 
                         <Form
@@ -429,6 +459,27 @@ const EmailVerificationPage: React.FC = () => {
                                         }
                                     />
                                 )}
+                                {result.success && result.hasActiveJudgementCases && (
+                                    <Alert
+                                        message={gLang(
+                                            'emailVerification.activeJudgementWarningTitle'
+                                        )}
+                                        description={gLang(
+                                            'emailVerification.activeJudgementAfterResetWarning'
+                                        )}
+                                        type="warning"
+                                        showIcon
+                                        style={
+                                            isBlackOrangeActive
+                                                ? {
+                                                      background: '#1a1a1a',
+                                                      borderColor: '#333333',
+                                                      color: '#ffffff',
+                                                  }
+                                                : undefined
+                                        }
+                                    />
+                                )}
                             </Space>
                         }
                         extra={
@@ -475,7 +526,7 @@ const EmailVerificationPage: React.FC = () => {
                     />
                 )}
             </Card>
-        </Wrapper>
+        </PageShell>
     );
 };
 

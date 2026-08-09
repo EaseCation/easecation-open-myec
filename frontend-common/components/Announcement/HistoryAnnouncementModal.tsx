@@ -1,9 +1,10 @@
 import React from 'react';
-import { Modal, List, Tag, Space, Button } from 'antd';
+import { List, Tag, Space } from 'antd';
 import { renderTextWithLinks, isAnnouncementActive } from '../../utils/announcementUtils';
 import { Announcement } from '@ecuc/shared/types/media.types';
 import { TimeConverter } from '../TimeConverter';
 import { gLang } from '../../language';
+import { ResponsiveDrawer } from '../Overlay';
 
 interface HistoryAnnouncementModalProps {
     visible: boolean;
@@ -23,20 +24,11 @@ const HistoryAnnouncementModal: React.FC<HistoryAnnouncementModalProps> = ({
     );
 
     return (
-        <Modal
-            title={
-                <span style={{ fontSize: '20px', fontWeight: '600' }}>
-                    {gLang('announcement.modal.history')}
-                </span>
-            }
+        <ResponsiveDrawer
+            size="large"
+            title={gLang('announcement.modal.history')}
             open={visible}
-            onCancel={onClose}
-            footer={[
-                <Button key="close" onClick={onClose}>
-                    {gLang('announcement.modal.close')}
-                </Button>,
-            ]}
-            width={1000}
+            onClose={onClose}
         >
             <List
                 dataSource={inactiveAnnouncements || []}
@@ -45,14 +37,19 @@ const HistoryAnnouncementModal: React.FC<HistoryAnnouncementModalProps> = ({
                         <List.Item.Meta
                             title={
                                 <Space align="center">
-                                    <Tag color="gray" style={{ fontSize: '16px' }}>
+                                    <Tag color="gray" style={{ fontSize: 'var(--ec-font-md)' }}>
                                         {gLang('announcement.modal.inactive')}
                                     </Tag>
-                                    <span style={{ fontSize: '18px', fontWeight: '500' }}>
+                                    <span
+                                        style={{ fontSize: 'var(--ec-font-lg)', fontWeight: '500' }}
+                                    >
                                         {announcement.title}
                                     </span>
                                     {announcement.autoShow && (
-                                        <Tag color="orange" style={{ fontSize: '12px' }}>
+                                        <Tag
+                                            color="orange"
+                                            style={{ fontSize: 'var(--ec-font-xs)' }}
+                                        >
                                             {gLang('announcement.modal.autoShow')}
                                         </Tag>
                                     )}
@@ -64,12 +61,12 @@ const HistoryAnnouncementModal: React.FC<HistoryAnnouncementModalProps> = ({
                                         style={{
                                             whiteSpace: 'pre-wrap',
                                             color: '#666',
-                                            fontSize: '16px',
+                                            fontSize: 'var(--ec-font-md)',
                                         }}
                                     >
                                         {renderTextWithLinks(announcement.content, onModalOpen)}
                                     </div>
-                                    <div style={{ fontSize: '12px', color: '#999' }}>
+                                    <div style={{ fontSize: 'var(--ec-font-xs)', color: '#999' }}>
                                         {gLang('announcement.modal.startTime')}:{' '}
                                         <TimeConverter utcTime={announcement.startTime} />
                                         {announcement.endTime && (
@@ -88,7 +85,7 @@ const HistoryAnnouncementModal: React.FC<HistoryAnnouncementModalProps> = ({
                     emptyText: gLang('announcement.modal.empty'),
                 }}
             />
-        </Modal>
+        </ResponsiveDrawer>
     );
 };
 

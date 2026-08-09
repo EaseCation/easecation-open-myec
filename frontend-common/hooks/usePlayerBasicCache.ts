@@ -5,6 +5,7 @@ import { BindPlayerDetailBasic } from '@ecuc/shared/types/player.types';
 const CACHE_KEY = 'player_basic_cache';
 const CACHE_EXPIRY_KEY = 'player_basic_cache_expiry';
 const CACHE_DURATION = 5 * 60 * 1000; // 5分钟缓存
+const CACHE_INVALIDATION_EVENT = 'player-basic-cache-invalidate';
 
 interface CacheData {
     [ecid: string]: {
@@ -12,6 +13,24 @@ interface CacheData {
         timestamp: number;
     };
 }
+
+export const invalidatePlayerBasicCache = (ecids: string[]): void => {
+    const normalizedEcids = [...new Set(ecids.filter(Boolean))];
+    if (normalizedEcids.length === 0) return;
+
+    try {
+        const cached = localStorage.getItem(CACHE_KEY);
+        const cacheData: CacheData = cached ? JSON.parse(cached) : {};
+        normalizedEcids.forEach(ecid => delete cacheData[ecid]);
+        localStorage.setItem(CACHE_KEY, JSON.stringify(cacheData));
+    } catch {
+        localStorage.removeItem(CACHE_KEY);
+    }
+
+    window.dispatchEvent(
+        new CustomEvent(CACHE_INVALIDATION_EVENT, { detail: { ecids: normalizedEcids } })
+    );
+};
 
 export const usePlayerBasicCache = (ecid?: string) => {
     const [player, setPlayer] = useState<BindPlayerDetailBasic | undefined>(() => {
@@ -120,6 +139,18 @@ export const usePlayerBasicCache = (ecid?: string) => {
                 fetchPlayerBasic();
             }
         }
+    }, [ecid]);
+
+    useEffect(() => {
+        const handleCacheInvalidation = (event: Event) => {
+            const invalidatedEcids = (event as CustomEvent<{ ecids?: string[] }>).detail?.ecids;
+            if (ecid && invalidatedEcids?.includes(ecid)) {
+                void fetchPlayerBasic(true);
+            }
+        };
+
+        window.addEventListener(CACHE_INVALIDATION_EVENT, handleCacheInvalidation);
+        return () => window.removeEventListener(CACHE_INVALIDATION_EVENT, handleCacheInvalidation);
     }, [ecid]);
 
     const clearCache = (targetEcid?: string) => {

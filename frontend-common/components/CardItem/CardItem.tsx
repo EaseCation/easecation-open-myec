@@ -1,98 +1,128 @@
 // 自定义卡片组件
 
 import React from 'react';
-import { Col, Space, Typography } from 'antd';
+import { Link } from 'react-router';
+import { buildEnterMotionStyle } from '@common/utils/motion';
 import styles from './CardItem.module.css';
 
-const { Text } = Typography;
-
-interface CardItemProps {
-    onClick: React.MouseEventHandler<HTMLDivElement>;
-    Icon: React.ComponentType<{ style?: React.CSSProperties }>;
+interface CardItemBaseProps {
+    Icon: React.ComponentType<{
+        style?: React.CSSProperties;
+        'aria-hidden'?: boolean;
+    }>;
     color: string;
-    isDark: boolean;
     title: string;
     description: React.ReactNode;
-    hoverColor?: string;
-    backgroundColor?: string;
-    borderColor?: string;
-    textColor?: string;
-    descColor?: string;
-    isResponsive?: boolean;
     isDisabled?: boolean;
+    disabledLabel?: string;
     fadeInDelay?: number;
 }
 
+type CardItemInteractionProps =
+    | {
+          to: string;
+          href?: never;
+          target?: never;
+          onClick?: never;
+      }
+    | {
+          href: string;
+          target?: React.HTMLAttributeAnchorTarget;
+          to?: never;
+          onClick?: never;
+      }
+    | {
+          onClick: React.MouseEventHandler<HTMLButtonElement>;
+          to?: never;
+          href?: never;
+          target?: never;
+      };
+
+export type CardItemProps = CardItemBaseProps & CardItemInteractionProps;
+
+export interface CardItemGridProps {
+    children: React.ReactNode;
+    className?: string;
+}
+
+export const CardItemGrid: React.FC<CardItemGridProps> = ({ children, className }) => (
+    <div className={[styles['card-grid'], className].filter(Boolean).join(' ')}>{children}</div>
+);
+
 const CardItem: React.FC<CardItemProps> = ({
     onClick,
+    to,
+    href,
+    target,
     Icon,
     color,
-    isDark,
     title,
     description,
-    hoverColor = isDark ? '#2A2A2A' : '#F5F5F5',
-    backgroundColor = isDark ? '#171717' : '#FFFFFF',
-    borderColor = isDark ? '#303030' : '#E0E0E0',
-    textColor = isDark ? '#EEF2F7' : '#1A1A1A',
-    descColor = isDark ? '#FFFFFF99' : '#00000099',
-    isResponsive = true,
     isDisabled = false,
+    disabledLabel,
     fadeInDelay = 0,
 }) => {
-    const IconComp = Icon as React.ComponentType<{ style?: React.CSSProperties }>;
-
-    const cardContent = (
-        <Space
-            onClick={onClick}
-            role="button"
-            tabIndex={0}
-            className={`${styles['dashboard-card']} ${fadeInDelay > 0 ? styles['fade-in'] : ''}`}
-            style={{
-                background: backgroundColor,
-                border: `1px solid ${borderColor}`,
-                borderRadius: '16px',
-                color: textColor,
-                cursor: isDisabled ? 'not-allowed' : 'pointer',
-                opacity: isDisabled ? 0.5 : fadeInDelay > 0 ? 0 : 1,
-                pointerEvents: isDisabled ? 'none' : 'auto',
-                animationDelay: fadeInDelay > 0 ? `${fadeInDelay}s` : undefined,
-            }}
-            onMouseEnter={e => {
-                if (isDisabled) return;
-                const el = e.currentTarget;
-                el.style.background = hoverColor;
-                el.style.transform = 'translateY(-2px)';
-            }}
-            onMouseLeave={e => {
-                if (isDisabled) return;
-                const el = e.currentTarget;
-                el.style.background = backgroundColor;
-                el.style.transform = 'translateY(0)';
-            }}
-        >
+    const IconComp = Icon as React.ComponentType<{
+        style?: React.CSSProperties;
+        'aria-hidden'?: boolean;
+    }>;
+    const content = (
+        <>
+            {isDisabled && disabledLabel && (
+                <span className={styles['disabled-badge']}>{disabledLabel}</span>
+            )}
             <div className={styles['card-content']}>
-                <div className={styles['icon-wrapper']} style={{ backgroundColor: `${color}22` }}>
-                    <IconComp style={{ fontSize: 28, color }} />
+                <div className={styles['icon-wrapper']}>
+                    <IconComp aria-hidden={true} style={{ fontSize: 'var(--ec-font-xl)' }} />
                 </div>
-                <div style={{ flex: 1 }}>
-                    <div className={styles['item-title']} style={{ color: textColor }}>
-                        {title}
-                    </div>
-                    <Text className={styles['item-desc']} style={{ color: descColor }}>
-                        {description}
-                    </Text>
+                <div className={styles['card-copy']}>
+                    <div className={styles['item-title']}>{title}</div>
+                    <div className={styles['item-desc']}>{description}</div>
                 </div>
             </div>
-        </Space>
+        </>
     );
 
-    return isResponsive ? (
-        <Col xs={24} sm={12}>
-            {cardContent}
-        </Col>
-    ) : (
-        cardContent
-    );
+    const interactiveStyle = {
+        '--card-accent': color,
+        ...(fadeInDelay > 0 ? buildEnterMotionStyle(0, { delayMs: fadeInDelay * 1000 }) : {}),
+    } as React.CSSProperties;
+    const className = `${styles['dashboard-card']} ${isDisabled ? styles['dashboard-card-disabled'] : ''}`;
+
+    let cardContent: React.ReactNode;
+    if (isDisabled) {
+        cardContent = (
+            <button type="button" disabled className={className} style={interactiveStyle}>
+                {content}
+            </button>
+        );
+    } else if (to) {
+        cardContent = (
+            <Link to={to} className={className} style={interactiveStyle}>
+                {content}
+            </Link>
+        );
+    } else if (href) {
+        cardContent = (
+            <a
+                href={href}
+                target={target}
+                rel={target === '_blank' ? 'noreferrer' : undefined}
+                className={className}
+                style={interactiveStyle}
+            >
+                {content}
+            </a>
+        );
+    } else {
+        cardContent = (
+            <button type="button" onClick={onClick} className={className} style={interactiveStyle}>
+                {content}
+            </button>
+        );
+    }
+
+    return cardContent;
 };
 
 export default CardItem;

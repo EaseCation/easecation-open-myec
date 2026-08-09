@@ -1,7 +1,7 @@
 import { Badge, Card, ConfigProvider, Statistic } from 'antd';
 import { gLang } from '@common/language';
 import React, { CSSProperties } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { useTheme } from '@common/contexts/ThemeContext';
 import { CUSTOM_THEME_PALETTES } from '@common/themes/customPalettes';
 
@@ -80,8 +80,9 @@ const CardWithBadgeComponent = ({
                     bottom: 0;
                     border-radius: 8px;
                     pointer-events: none;
-                    transition: box-shadow 0.3s ease;
-                    z-index: 1;
+                    transition:
+                        box-shadow var(--motion-duration-fast) var(--motion-ease-standard);
+                    z-index: var(--ec-z-raised);
                 }
                 .card-hover-outline:hover::before {
                     box-shadow: 0 0 0 2px ${hoverOutlineColor};
@@ -131,7 +132,7 @@ const CardWithBadgeComponent = ({
                                             value={title}
                                             valueStyle={{
                                                 color: statisticValueColor,
-                                                fontSize: 16,
+                                                fontSize: 'var(--ec-font-md)',
                                             }}
                                         />
                                     </Card>
@@ -158,7 +159,10 @@ const CardWithBadgeComponent = ({
                                             </span>
                                         }
                                         value={title}
-                                        valueStyle={{ color: statisticValueColor, fontSize: 16 }}
+                                        valueStyle={{
+                                            color: statisticValueColor,
+                                            fontSize: 'var(--ec-font-md)',
+                                        }}
                                     />
                                 </Card>
                             )}
@@ -187,7 +191,10 @@ const CardWithBadgeComponent = ({
                                         </span>
                                     }
                                     value={title}
-                                    valueStyle={{ color: statisticValueColor, fontSize: 16 }}
+                                    valueStyle={{
+                                        color: statisticValueColor,
+                                        fontSize: 'var(--ec-font-md)',
+                                    }}
                                 />
                             </Card>
                         </Badge.Ribbon>

@@ -1,11 +1,12 @@
 // OpenID模态框组件
 
 import React from 'react';
-import { Button, Empty, Modal, Space, Typography } from 'antd';
+import { Button, Empty, Space, Typography } from 'antd';
 import { EditOutlined, FileTextOutlined, HistoryOutlined, StopOutlined } from '@ant-design/icons';
 import { Ticket } from '@ecuc/shared/types/ticket.types';
 import { gLang } from '@common/language';
 import TicketListComponent from '../../../../../../components/TicketListComponent';
+import { ResponsiveDrawer } from '@common/components/Overlay';
 
 const { Title } = Typography;
 
@@ -33,7 +34,8 @@ const OpenIDTicketModal: React.FC<OpenIDTicketModalProps> = ({
     loading,
 }) => {
     return (
-        <Modal
+        <ResponsiveDrawer
+            size="large"
             title={
                 <Space>
                     <FileTextOutlined />
@@ -41,11 +43,10 @@ const OpenIDTicketModal: React.FC<OpenIDTicketModalProps> = ({
                 </Space>
             }
             open={visible}
-            onCancel={onClose}
+            onClose={onClose}
             footer={null}
-            destroyOnHidden
         >
-            <Space direction="vertical" size={24} style={{ width: '100%', marginTop: 8 }}>
+            <Space direction="vertical" size={24} style={{ width: '100%' }}>
                 {/* 操作按钮 */}
                 <Space wrap>
                     <Button icon={<EditOutlined />} onClick={onBindingManage}>
@@ -82,7 +83,7 @@ const OpenIDTicketModal: React.FC<OpenIDTicketModalProps> = ({
                     )}
                 </div>
             </Space>
-        </Modal>
+        </ResponsiveDrawer>
     );
 };
 

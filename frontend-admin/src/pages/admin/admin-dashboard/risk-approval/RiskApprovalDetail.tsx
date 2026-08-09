@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import {
+    App,
     Button,
     Modal,
     Space,
     Typography,
-    message,
     Spin,
     Flex,
     Image,
@@ -17,18 +17,21 @@ import {
     Row,
     Col,
 } from 'antd';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router';
 import { gLang } from '@common/language';
 import { useAuth } from '@common/contexts/AuthContext';
-import axiosInstance from '@common/axiosConfig';
-import VideoPlayerComponent from '../../../../components/VideoPlayerComponent';
+import { fetchData } from '@common/axiosConfig';
+import { VideoPlayerComponent } from '@common/components/Common';
 import dayjs from 'dayjs';
 import { generateTemporaryUrl } from '@common/utils/uploadUtils';
-import { ArrowLeftOutlined, EyeOutlined } from '@ant-design/icons';
+import { EyeOutlined } from '@ant-design/icons';
 import PlayerDetailPunishInfo from '../../ticket/ticket-operate/components/player-action-card/PlayerDetailPunishInfo';
 import SuperPanelPlayerComponent from '../../panel/components/SuperPanelPlayerComponent';
 import { Grid } from 'antd';
 import { useTheme } from '@common/contexts/ThemeContext';
+import { AdminPage } from '@common/components/PageLayout';
+import { ResponsiveModal, ResponsiveDrawer } from '@common/components/Overlay';
+import { instantImagePreviewConfig } from '@common/components/ImagePreview/previewConfig';
 
 type Vote = {
     user: string;
@@ -61,6 +64,11 @@ type ApplicationRecord = {
 };
 
 const { useBreakpoint } = Grid;
+type RiskApprovalResponse = {
+    approval?: ApplicationRecord;
+    message?: string;
+    EPF_description?: string;
+};
 
 const RiskApprovalDetail: React.FC = () => {
     const { id } = useParams<{ id: string }>();
@@ -72,8 +80,8 @@ const RiskApprovalDetail: React.FC = () => {
     const [current, setCurrent] = useState<ApplicationRecord | null>(null);
     const [loading, setLoading] = useState(true);
     const [punishConfirmVisible, setPunishConfirmVisible] = useState(false);
-    const [messageApi, messageContextHolder] = message.useMessage();
-    const [modal, modalContextHolder] = Modal.useModal();
+    const { message: messageApi } = App.useApp();
+    const { modal } = App.useApp();
     const [previewEcid, setPreviewEcid] = useState<string | null>(null);
     const [previewDefaultTab, setPreviewDefaultTab] = useState<string | undefined>(undefined);
     const [previewInitialSettings, setPreviewInitialSettings] = useState<any>(undefined);
@@ -142,7 +150,7 @@ const RiskApprovalDetail: React.FC = () => {
             const approvalId = parseInt(id, 10);
             if (!isNaN(approvalId)) {
                 setLoading(true);
-                // 如果有 token，使用 axiosInstance 直接请求并添加 token 到请求头
+                // 如果有 token，直接请求并添加 token 到请求头
                 const requestConfig = token
                     ? {
                           headers: {
@@ -151,15 +159,17 @@ const RiskApprovalDetail: React.FC = () => {
                       }
                     : {};
 
-                axiosInstance
-                    .get(`/risk-approval/${approvalId}`, requestConfig)
-                    .then((response: any) => {
-                        if (response.data.approval) {
-                            setCurrent(response.data.approval);
+                fetchData<RiskApprovalResponse>({
+                    url: `/risk-approval/${approvalId}`,
+                    method: 'GET',
+                    config: requestConfig,
+                })
+                    .then(response => {
+                        if (response.approval) {
+                            setCurrent(response.approval);
                             setLoading(false);
                         } else {
-                            const errorMsg =
-                                response.data.message || gLang('adminMain.risk.notFound');
+                            const errorMsg = response.message || gLang('adminMain.risk.notFound');
                             setTimeout(() => {
                                 messageApi.error(errorMsg);
                             }, 0);
@@ -200,12 +210,13 @@ const RiskApprovalDetail: React.FC = () => {
                       }
                     : {};
 
-                const response = await axiosInstance.get(
-                    `/risk-approval/${approvalId}`,
-                    requestConfig
-                );
-                if (response.data.approval) {
-                    setCurrent(response.data.approval);
+                const response = await fetchData<RiskApprovalResponse>({
+                    url: `/risk-approval/${approvalId}`,
+                    method: 'GET',
+                    config: requestConfig,
+                });
+                if (response.approval) {
+                    setCurrent(response.approval);
                 }
             }
         }
@@ -236,15 +247,16 @@ const RiskApprovalDetail: React.FC = () => {
                   }
                 : {};
 
-            await axiosInstance.post(
-                '/risk-approval/vote',
-                {
+            await fetchData({
+                url: '/risk-approval/vote',
+                method: 'POST',
+                data: {
                     approvalId: approval.id,
                     decision,
                     reason: reason || null,
                 },
-                requestConfig
-            );
+                config: requestConfig,
+            });
             messageApi.success(gLang('adminMain.risk.voteSuccess'));
             await refreshDetail();
         } catch (error: any) {
@@ -272,13 +284,14 @@ const RiskApprovalDetail: React.FC = () => {
                   }
                 : {};
 
-            await axiosInstance.post(
-                '/risk-approval/punish',
-                {
+            await fetchData({
+                url: '/risk-approval/punish',
+                method: 'POST',
+                data: {
                     approvalId: approval.id,
                 },
-                requestConfig
-            );
+                config: requestConfig,
+            });
             messageApi.success(gLang('adminMain.risk.punishSuccess'));
             setPunishConfirmVisible(false);
             await refreshDetail();
@@ -343,7 +356,7 @@ const RiskApprovalDetail: React.FC = () => {
 
         return (
             <Flex wrap gap="small">
-                <Image.PreviewGroup>
+                <Image.PreviewGroup preview={instantImagePreviewConfig}>
                     {attachments?.map(attachment => {
                         const lowerAttachment = attachment.toLowerCase();
                         if (loading) {
@@ -446,35 +459,14 @@ const RiskApprovalDetail: React.FC = () => {
     };
 
     return (
-        <div style={{ width: '100%', padding: screens.xs ? '8px' : '0' }}>
-            {messageContextHolder}
-            {modalContextHolder}
+        <AdminPage
+            variant="wide"
+            title={gLang('adminMain.risk.detail')}
+            description={gLang('adminMain.risk.intro')}
+            back={{ to: '/risk-approval', label: gLang('adminMain.risk.title') }}
+            actions={getStatusTag()}
+        >
             <Space direction="vertical" style={{ width: '100%' }} size="middle">
-                {/* Header */}
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: screens.xs ? 8 : 16,
-                        flexWrap: 'wrap',
-                    }}
-                >
-                    <Button
-                        icon={<ArrowLeftOutlined />}
-                        onClick={() => navigate('/risk-approval')}
-                        size={screens.xs ? 'small' : 'middle'}
-                    >
-                        {gLang('common.back')}
-                    </Button>
-                    <Typography.Title
-                        level={screens.xs ? 4 : 3}
-                        style={{ margin: 0, flex: 1, minWidth: screens.xs ? 0 : 200 }}
-                    >
-                        {gLang('adminMain.risk.detail')}
-                    </Typography.Title>
-                    {getStatusTag()}
-                </div>
-
                 {/* Basic Information */}
                 <div>
                     <Typography.Title level={5} style={{ marginBottom: screens.xs ? 12 : 16 }}>
@@ -955,7 +947,8 @@ const RiskApprovalDetail: React.FC = () => {
             </Space>
 
             {/* Punish Confirm Modal */}
-            <Modal
+            <ResponsiveModal
+                size="compact"
                 title={gLang('adminMain.risk.punish')}
                 open={punishConfirmVisible}
                 onCancel={() => setPunishConfirmVisible(false)}
@@ -966,8 +959,6 @@ const RiskApprovalDetail: React.FC = () => {
                 }}
                 okText={gLang('common.confirm')}
                 cancelText={gLang('common.cancel')}
-                width={screens.xs ? '95%' : 600}
-                style={{ top: screens.xs ? 20 : undefined }}
             >
                 {current && (
                     <div>
@@ -1024,23 +1015,20 @@ const RiskApprovalDetail: React.FC = () => {
                         </div>
                     </div>
                 )}
-            </Modal>
+            </ResponsiveModal>
 
             {/* Player Detail Preview Modal */}
-            <Modal
+            <ResponsiveDrawer
+                size="large"
                 title={`${gLang('ticketOperate.modifyPlayer')}${previewEcid}`}
                 open={!!previewEcid}
-                onCancel={handleClosePreview}
+                onClose={handleClosePreview}
                 footer={null}
-                width={screens.xs ? '100%' : '100%'}
-                centered
-                style={{ maxWidth: screens.xs ? '100%' : 1000, top: screens.xs ? 0 : undefined }}
             >
                 <div
                     style={{
                         overflowX: 'hidden',
                         overflowY: 'scroll',
-                        marginTop: '20px',
                         minHeight: '88vh',
                     }}
                 >
@@ -1055,8 +1043,8 @@ const RiskApprovalDetail: React.FC = () => {
                         />
                     )}
                 </div>
-            </Modal>
-        </div>
+            </ResponsiveDrawer>
+        </AdminPage>
     );
 };
 

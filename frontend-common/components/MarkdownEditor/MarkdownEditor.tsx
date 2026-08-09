@@ -40,19 +40,19 @@ const previewStyles = (isDark: boolean) => ({
     },
     base: {
         color: isDark ? '#f0f0f0' : '#222',
-        fontSize: 14,
+        fontSize: 'var(--ec-font-sm)',
         lineHeight: 1.7,
         margin: 0,
     },
-    h1: { fontSize: 20, margin: '16px 0 8px' },
-    h2: { fontSize: 18, margin: '14px 0 6px' },
-    h3: { fontSize: 16, margin: '12px 0 4px' },
+    h1: { fontSize: 'var(--ec-font-lg)', margin: '16px 0 8px' },
+    h2: { fontSize: 'var(--ec-font-lg)', margin: '14px 0 6px' },
+    h3: { fontSize: 'var(--ec-font-md)', margin: '12px 0 4px' },
     a: { color: isDark ? '#40a9ff' : '#1677ff' },
     code: {
         background: isDark ? '#23272e' : '#f6f8fa',
         padding: '2px 6px',
         borderRadius: 4,
-        fontSize: 13,
+        fontSize: 'var(--ec-font-sm)',
     },
     pre: {
         background: isDark ? '#23272e' : '#f6f8fa',
@@ -239,6 +239,7 @@ const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
                             icon={<DownOutlined style={{ transform: 'rotate(-90deg)' }} />}
                             onClick={() => setAdvancedOpen(true)}
                             disabled={disabled}
+                            style={{ paddingInline: 0 }}
                         >
                             {gLang('feedback.editorAdvanced')}
                         </Button>
@@ -279,6 +280,7 @@ const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
                                 icon={<DownOutlined />}
                                 onClick={() => setAdvancedOpen(false)}
                                 disabled={disabled}
+                                style={{ paddingInline: 0 }}
                             >
                                 {gLang('feedback.editorAdvanced')}
                             </Button>
@@ -338,7 +340,7 @@ const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
                         <div
                             style={{
                                 marginBottom: 6,
-                                fontSize: 12,
+                                fontSize: 'var(--ec-font-xs)',
                                 color: isDark ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.45)',
                             }}
                         >

@@ -1,15 +1,36 @@
 import path from 'path';
+import { mkdir, writeFile } from 'fs/promises';
 import dotenv from 'dotenv';
 import express from 'express';
 import cors from 'cors';
+import { isAdminRecruitmentAgeEligible } from '../shared/utils/admin-recruitment';
+import {
+    createPublicTicketTemplates,
+    formatMockStaffDisplayName,
+    formatMockStaffNickname,
+    isMockAdminRequest,
+    toMockPlayerTicketListItem,
+    toMockTicketForAdmin,
+    toMockTicketForPlayer,
+} from './public-contract';
 
 dotenv.config({ path: path.join(__dirname, '.env') });
 
 const PORT = Number(process.env.MOCK_BACKEND_PORT || process.env.PORT || 9000);
+const HOST = process.env.MOCK_BACKEND_HOST || '127.0.0.1';
 const FRONTEND_USER_URL = process.env.MOCK_FRONTEND_USER_URL || 'http://localhost:9101';
 const FRONTEND_ADMIN_URL = process.env.MOCK_FRONTEND_ADMIN_URL || 'http://localhost:9102';
-const MOCK_PLAYGROUND_E2E_KEY =
-    process.env.MOCK_PLAYGROUND_E2E_BOOTSTRAP_KEY || 'mock-playground-key';
+const MOCK_WECHAT_QR_TTL_MS = 3 * 60 * 1000;
+
+type MockWeChatQrSession = {
+    state: string;
+    returnTo: string;
+    expiresAt: number;
+    readyAt: number;
+    completed: boolean;
+};
+
+const mockWeChatQrSessions = new Map<string, MockWeChatQrSession>();
 
 // 工具函数
 const nowIso = () => new Date().toISOString();
@@ -18,6 +39,49 @@ const clone = value => JSON.parse(JSON.stringify(value));
 const toInt = (value, fallback = 0) => {
     const parsed = Number.parseInt(String(value), 10);
     return Number.isFinite(parsed) ? parsed : fallback;
+};
+const UTC_PLUS_8_OFFSET_MS = 8 * 60 * 60 * 1000;
+const parseUtcPlus8DateTime = value => {
+    if (typeof value !== 'string') return null;
+    const text = value.trim();
+    const match = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(text);
+    if (!match) return null;
+
+    const [, yearText, monthText, dayText, hourText, minuteText, secondText] = match;
+    const year = Number(yearText);
+    const month = Number(monthText);
+    const day = Number(dayText);
+    const hour = Number(hourText);
+    const minute = Number(minuteText);
+    const second = Number(secondText);
+    const utcMs = Date.UTC(year, month - 1, day, hour, minute, second) - UTC_PLUS_8_OFFSET_MS;
+    const utcPlus8 = new Date(utcMs + UTC_PLUS_8_OFFSET_MS);
+
+    if (
+        utcPlus8.getUTCFullYear() !== year ||
+        utcPlus8.getUTCMonth() + 1 !== month ||
+        utcPlus8.getUTCDate() !== day ||
+        utcPlus8.getUTCHours() !== hour ||
+        utcPlus8.getUTCMinutes() !== minute ||
+        utcPlus8.getUTCSeconds() !== second
+    ) {
+        return null;
+    }
+
+    return { value: text, utcMs };
+};
+const parseUtcPlus8TimeRange = source => {
+    const startTime = parseUtcPlus8DateTime(source?.startTime);
+    const endTime = parseUtcPlus8DateTime(source?.endTime);
+    if (!startTime || !endTime || startTime.utcMs > endTime.utcMs) return null;
+    return { startTime, endTime };
+};
+const respondInvalidUtcPlus8TimeRange = res => {
+    res.status(400).json({
+        EPF_code: 4007,
+        EPF_description:
+            'startTime 和 endTime 必须为 UTC+8 YYYY-MM-DD HH:mm:ss，且开始时间不得晚于结束时间',
+    });
 };
 const parseIntArray = value => {
     const values = Array.isArray(value) ? value : value == null ? [] : [value];
@@ -61,8 +125,60 @@ const normalizeMockTagName = value => String(value || '').trim();
 const normalizeMockTagKey = value => normalizeMockTagName(value).toLowerCase();
 
 const app = express();
+const mockOssRoot = path.join(__dirname, '.tmp', 'mock-oss');
 
-app.use(cors({ origin: '*' }));
+const getMockOssPath = (key: string): string => {
+    const normalized = String(key || '').replace(/^\/+/, '');
+    if (!normalized || normalized.includes('\0') || normalized.split('/').includes('..')) {
+        throw new Error('Invalid mock OSS key');
+    }
+    const filePath = path.resolve(mockOssRoot, normalized);
+    if (!filePath.startsWith(mockOssRoot + path.sep)) {
+        throw new Error('Invalid mock OSS key');
+    }
+    return filePath;
+};
+
+const allowedOrigins = new Set([FRONTEND_USER_URL, FRONTEND_ADMIN_URL]);
+app.use(
+    cors({
+        origin(origin, callback) {
+            if (!origin || allowedOrigins.has(origin)) {
+                callback(null, true);
+                return;
+            }
+            callback(new Error('Origin is not allowed by the mock backend'));
+        },
+    })
+);
+app.use((error, _req, res, next) => {
+    if (error instanceof Error && error.message === 'Origin is not allowed by the mock backend') {
+        res.status(403).json(permissionDenied(error.message));
+        return;
+    }
+    next(error);
+});
+
+app.put('/mock-oss/upload', express.raw({ type: () => true, limit: '10mb' }), async (req, res) => {
+    try {
+        const key = String(req.query.key || '');
+        const filePath = getMockOssPath(key);
+        await mkdir(path.dirname(filePath), { recursive: true });
+        await writeFile(filePath, req.body as Buffer);
+        res.json(ok({ key }));
+    } catch (error: any) {
+        res.status(400).json(permissionDenied(error.message || 'Mock upload failed'));
+    }
+});
+
+app.get('/mock-oss/object', (req, res) => {
+    try {
+        res.sendFile(getMockOssPath(String(req.query.key || '')));
+    } catch (error: any) {
+        res.status(400).json(permissionDenied(error.message || 'Mock object failed'));
+    }
+});
+
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));
 
@@ -76,7 +192,7 @@ app.use((req, _res, next) => {
 const MOCK_USER = {
     openid: 'easecation_mock_2015',
     userid: 2015,
-    nickname: '土豆',
+    nickname: 'Mock客服',
     permission: [
         'authorize.super',
         'authorize.normal',
@@ -89,8 +205,8 @@ const MOCK_USER = {
 
 // 与真实 /ec/detail 一致的完整结构，供 /ec/detail 及 list/basic 等复用
 const MOCK_PLAYER = {
-    ecid: 'Shirova_',
-    name: 'Shirova_',
+    ecid: 'MockPlayerOne',
+    name: 'MockPlayerOne',
     level: 99,
     credits: 9527,
     diamonds: 1145,
@@ -108,8 +224,8 @@ const MOCK_PLAYER = {
 };
 
 const MOCK_PLAYER2 = {
-    ecid: 'neteasefuhuahua',
-    name: 'fuhua',
+    ecid: 'MockPlayerTwo',
+    name: 'MockPlayerTwo',
     level: 10,
     credits: 1200,
     diamonds: 88,
@@ -120,7 +236,7 @@ const MOCK_PLAYER2 = {
     ban_data: null,
     is_frozen: false,
     open_id: MOCK_USER.openid,
-    email: 'fuhua@example.com',
+    email: 'mock-player-two@example.com',
     bind_time: '2024-06-15 10:30:00',
     last_login: '2026-03-01T12:00:00.000Z',
     next_level: { need: 500, current: 120, percentage: 24 },
@@ -138,6 +254,78 @@ const MOCK_MEDIA_USER = {
     expireDate: '2099-12-31 23:59:59',
     lastReviewed: nowText(),
     createTime: '2025-01-01 00:00:00',
+};
+
+const MOCK_WORKLOAD_ITEMS = [
+    ['standard_process', '按流程模板规范处理工单', 'base', '基础处理'],
+    ['effective_reply_15', '有效回复超过 15 字', 'base', '基础处理'],
+    ['resolved_or_rejected', '标记已解决或驳回', 'base', '基础处理'],
+    [
+        'multi_reply_or_long_text',
+        '不连续人工回复超过 5 条，或人工回复总字数超过 200 字',
+        'base',
+        '基础处理',
+    ],
+    ['review_replay', '查看回放', 'investigation', '调查与操作'],
+    ['operate_player', '操作玩家（处罚、解封、模式更改或状态恢复）', 'investigation', '调查与操作'],
+    ['migrate_feedback', '迁移到反馈中心或正确反馈帖', 'investigation', '调查与操作'],
+    [
+        'send_appeal_notice',
+        '按申诉流程发送邮件或处罚告知书，并明确回放号、模式或违规行为',
+        'investigation',
+        '调查与操作',
+    ],
+    ['verify_in_game', '进入游戏内核实', 'investigation', '调查与操作'],
+    [
+        'internal_coordination',
+        '与全职团队沟通、发起内部讨论或跨部门确认',
+        'investigation',
+        '调查与操作',
+    ],
+    ['restore_entitlement', '物品补发、奖励补发或权益恢复', 'investigation', '调查与操作'],
+    ['exam_rubric_entry', '录入考试题库并提供评分标准', 'extended', '复杂与长期处理'],
+    ['follow_up_over_two_days', '持续跟进超过 2 天的疑难杂症', 'extended', '复杂与长期处理'],
+    [
+        'judgement_case_preparation',
+        '裁决立案并整理回放号、双方信息及行为描述',
+        'extended',
+        '复杂与长期处理',
+    ],
+    [
+        'judgement_full_proceeding',
+        '裁决判案：结合双方证词、陪审意见与证据链；双方应诉后流程最多 7 天',
+        'extended',
+        '复杂与长期处理',
+    ],
+].map(([code, label, groupKey, groupLabel], index) => ({
+    code,
+    label,
+    description: null,
+    groupKey,
+    groupLabel,
+    sortOrder: (index + 1) * 10,
+    applicableTicketTypes: null,
+    captureMode: new Set([
+        'standard_process',
+        'effective_reply_15',
+        'resolved_or_rejected',
+        'multi_reply_or_long_text',
+        'operate_player',
+        'migrate_feedback',
+        'restore_entitlement',
+        'follow_up_over_two_days',
+        'judgement_case_preparation',
+    ]).has(code)
+        ? 'AUTO'
+        : 'MANUAL',
+}));
+
+const getMockAutomaticWorkloadCodes = ticket => {
+    if (!ticket) return [];
+    const codes = ['standard_process', 'effective_reply_15'];
+    if (['P', 'R'].includes(ticket.status)) codes.push('resolved_or_rejected');
+    if (ticket.type === 'RP') codes.push('operate_player');
+    return codes;
 };
 
 const FEEDBACK_TITLE_PREFIX = '反馈: ';
@@ -185,6 +373,7 @@ const initialFeedback = {
             id: 91010,
             tid: 9101,
             displayTitle: '玩家',
+            vipLevel: 4,
             action: 'R',
             content: '希望首页加一个新手流程卡片，减少上手门槛。',
             contentHtml: '<p>希望首页加一个新手流程卡片，减少上手门槛。</p>',
@@ -192,6 +381,7 @@ const initialFeedback = {
             attachments: [],
             ip: '127.0.0.1',
             create_time: nowText(),
+            canRevokeUntil: new Date(Date.now() + 30000).toISOString(),
             isOfficial: false,
         },
         {
@@ -207,6 +397,7 @@ const initialFeedback = {
             ip: '127.0.0.1',
             create_time: nowText(),
             isOfficial: true,
+            canRevokeUntil: null,
         },
     ],
     subscribed: {
@@ -281,7 +472,7 @@ const buildTicket = (tid, type, title, status = 'O') => ({
     ip: '127.0.0.1',
     status,
     create_time: nowText(),
-    advisor_uid: '10086',
+    advisor_uid: String(MOCK_USER.userid),
     details: [
         {
             id: tid * 10 + 1,
@@ -314,14 +505,43 @@ const buildTicket = (tid, type, title, status = 'O') => ({
     ],
 });
 
+const buildRelatedReportWarnings = ticket => {
+    if (!ticket || ticket.type !== 'AG' || !ticket.initiator) return [];
+    return state.tickets
+        .filter(item => item.type === 'RP')
+        .filter(item => item.target === ticket.initiator)
+        .filter(item => ['P', 'R', 'A', 'B'].includes(item.status))
+        .filter(item => item.tid !== ticket.tid)
+        .slice(0, 5)
+        .map(item => ({
+            tid: item.tid,
+            title: item.title,
+            initiator: item.initiator,
+            target: item.target,
+            status: item.status,
+            create_time: item.create_time,
+            complete_time:
+                'complete_time' in item && item.complete_time
+                    ? item.complete_time
+                    : item.create_time,
+        }));
+};
+
 const state = {
     tickets: [
         buildTicket(1001, 'AG', '误判申诉：封禁复核', 'W'),
-        buildTicket(1002, 'RP', '举报违规玩家', 'O'),
+        {
+            ...buildTicket(1002, 'RP', '举报违规玩家', 'P'),
+            target: MOCK_PLAYER.ecid,
+            complete_time: nowText(),
+        },
         buildTicket(1003, 'MM', '媒体月审申请', 'X'),
         buildTicket(1004, 'WB', 'WIKI 绑定问题', 'P'),
     ],
     feedbacks: [clone(initialFeedback)],
+    playerNotes: {} as Record<string, any[]>,
+    openidNotes: {} as Record<string, any[]>,
+    frozenOpenids: [] as string[],
     feedbackSettings: {
         account: MOCK_PLAYER.ecid,
         notifications: ['wechat', 'inGame'],
@@ -366,7 +586,7 @@ const state = {
         {
             id: 1,
             uid: String(MOCK_USER.userid),
-            alias: `${MOCK_USER.nickname} #${MOCK_USER.userid}`,
+            alias: formatMockStaffDisplayName(MOCK_USER.userid, MOCK_USER.nickname),
             is_default: true,
             in_random_pool: true,
             updated_at: nowText(),
@@ -478,11 +698,14 @@ const state = {
             content: '您好，我们已收到您的反馈，请稍候。',
         },
     ],
+    ticketRatings: {} as Record<number, any>,
+    ticketWorkloads: {} as Record<number, any>,
+    workloadSettlements: [] as any[],
     wikiBindings: [
         {
             ecid: MOCK_PLAYER.ecid,
             user_id: 233,
-            user_name: 'Wikii',
+            user_name: 'MockWikiUser',
             bind_status: 'O',
             bound_at: nowText(),
             unbound_at: null,
@@ -509,6 +732,7 @@ const state = {
         },
     ],
     aiConfigs: clone(defaultAiConfigs),
+    ticketTemplates: createPublicTicketTemplates(),
 };
 
 const findTicketByTid = tid =>
@@ -532,48 +756,73 @@ const buildFeedbackListItem = ticket => ({
 });
 
 const buildYearSummaryPayload = (ecid, year, type) => {
-    const base = {
+    const sections = {
         'basic-info': {
             ecid,
-            nickname: 'Shirova_',
-            firstLoginDate: `${year}-01-02`,
-            yearsWithEC: 3,
+            name: 'MockPlayer',
+            displayName: 'MockPlayer',
+            // 迁移账号的注册基线是 UTC+8 的 2020-01-01，对外统一返回 UTC ISO。
+            registerDate: '2019-12-31T16:00:00.000Z',
+            skinData: null,
+            geometryData: null,
         },
         'login-stats': {
-            totalLoginDays: 187,
-            earliestOnlineTime: `${year}-01-03 10:20:00`,
-            latestOnlineTime: `${year}-12-20 23:10:00`,
-            totalHours: 468,
+            firstLoginDate: `${year}-12-02T02:20:00.000Z`,
+            loginDays: 187,
+            loginCount: 284,
+            earliestLoginTime: `${year}-12-02T02:20:00.000Z`,
+            earliestLoginDate: `${year}-12-02`,
+            latestLoginTime: `${year + 1}-11-20T15:10:00.000Z`,
+            latestLoginDate: `${year + 1}-11-20`,
+            totalOnlineSeconds: 1684800,
+            longestOnlineDate: `${year + 1}-06-21`,
+            longestOnlineSeconds: 21600,
+            completedSessionOnly: true,
         },
         'game-stats': {
+            gameModeStats: [
+                { game: 'bedwars', ENTER: 320, WIN: 131, KILL: 825, ASSISTING: 246 },
+                { game: 'buhc', ENTER: 200, WIN: 82, KILL: 512, ASSISTING: 155 },
+            ],
             totalGames: 520,
+            totalWins: 213,
             totalKills: 1337,
-            winRate: 0.41,
-            totalVoidDeaths: 24,
-            totalMisjudgments: 2,
-            favoriteMode: 'bedwars',
-            favoriteModeGames: 180,
-            favoriteModeWinRate: 0.44,
-            favoriteModeMaxKills: 17,
-            favoriteModeMaxStreak: 8,
+            totalAssists: 401,
+            replayStats: {
+                replayTotalCount: null,
+                replayMostPlayedMap: null,
+                replayOverwatchCount: null,
+            },
         },
         'rank-data': {
-            seasonRank: '钻石 II',
-            seasonScore: 2875,
+            s8VersusRank: {
+                game: 'versus',
+                scoreType: 's8',
+                season: 's8',
+                score: 2875,
+                lastUpdate: `${year + 1}-07-20T10:00:00.000Z`,
+                rankLevel: { levelName: '钻石', subLevel: 2, star: 3 },
+            },
+            s8CasualRank: {
+                game: 'casual',
+                scoreType: 's8',
+                season: 's8',
+                score: 1820,
+                lastUpdate: `${year + 1}-07-20T10:00:00.000Z`,
+                rankLevel: { levelName: '金', subLevel: 2, star: 3 },
+            },
         },
         'currency-data': {
-            totalChestsOpened: 129,
-            mostOpenedChest: '春节宝箱',
-            totalExpGained: 95200,
-            totalCoins: 380000,
-            totalECCoins: 12345,
-            totalSpent: 64000,
+            currentEcCoin: 12345,
+            currentDiamond: 1145,
+            currentPoint: null,
+            rechargeCount: null,
         },
         'social-data': {
-            bestTeammate: 'TeammateA',
-            mostTeammateName: 'TeammateA',
-            teammateGames: 92,
-            totalTeamGames: 350,
+            friendCount: null,
+            teamCount: null,
+            mostTeammateEcid: null,
+            mostTeammateName: null,
         },
         'ticket-stats': {
             totalTickets: 12,
@@ -582,31 +831,23 @@ const buildYearSummaryPayload = (ecid, year, type) => {
             unbanCount: 1,
         },
         'calculate-title': {
-            title: {
-                key: 'steady-player',
-                name: '稳健老玩家',
-                description: '你在一年中保持了稳定且高质量的活跃。',
-                prefix: '[稳健]',
-            },
-        },
-        'ai-evaluation': {
-            evaluation: '你是一位稳定输出、善于协作的玩家，期待你在新的一年继续发光。',
-            aiEvaluation: '你是一位稳定输出、善于协作的玩家，期待你在新的一年继续发光。',
+            title: null,
+            claimed: false,
+            unavailableReason: '年度称号所需事实暂不可用: teammateGames',
         },
     };
+    const aiEvaluation = '你是一位稳定输出、善于协作的玩家，期待你在新的一年继续发光。';
 
     if (!type || type === 'all') {
         return {
-            data: {
-                ...base,
-            },
-            aiEvaluation: base['ai-evaluation'].aiEvaluation,
+            sections,
+            aiEvaluation,
         };
     }
 
     return {
-        data: base[type] || {},
-        aiEvaluation: type === 'ai-evaluation' ? base['ai-evaluation'].aiEvaluation : undefined,
+        sections,
+        aiEvaluation: type === 'ai-evaluation' ? aiEvaluation : undefined,
     };
 };
 
@@ -616,12 +857,55 @@ app.get('/healthz', (_req, res) => {
     res.json(ok({ service: 'easecation-user-center-mock-backend', timestamp: nowIso() }));
 });
 
-app.get('/callback/sts', (_req, res) => {
+app.get('/api/app-manifest', (_req, res) => {
     res.json({
-        AccessKeyId: 'mock-access-key-id',
-        AccessKeySecret: 'mock-access-key-secret',
-        SecurityToken: 'mock-security-token',
-        Expiration: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+        version: '1.0.0-mock',
+        files: [
+            {
+                path: '/assets/app-mock.enc.js',
+                hash: 'sha256:0000000000000000000000000000000000000000000000000000000000000000',
+                key: '0000000000000000000000000000000000000000000000000000000000000000',
+                isEntry: true,
+            },
+        ],
+    });
+});
+
+app.get('/callback/sts', (_req, res) => {
+    res.status(410).json({
+        status: 'disabled',
+        message: 'Mock backend uses signed upload/read URLs instead of exposing STS credentials.',
+    });
+});
+
+app.post('/callback/oss/upload-url', (req, res) => {
+    const fileName = String(req.body?.fileName || '').trim();
+    const objectKey = `user-center-upload/${fileName}`;
+    const key = encodeURIComponent(objectKey);
+    res.json({
+        objectKey,
+        uploadUrl: `http://localhost:${PORT}/mock-oss/upload?key=${key}`,
+        publicUrl: `http://localhost:${PORT}/mock-oss/object?key=${key}`,
+        expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+        method: 'PUT',
+        headers: {
+            'Content-Type': req.body?.contentType || 'application/octet-stream',
+        },
+    });
+});
+
+app.get('/callback/oss/signed-url', (req, res) => {
+    const raw = String(req.query.url || req.query.key || '');
+    let objectKey = raw;
+    try {
+        objectKey = decodeURIComponent(new URL(raw).pathname.replace(/^\/+/, ''));
+    } catch {
+        objectKey = raw.replace(/^\/+/, '');
+    }
+    res.json({
+        objectKey,
+        url: `http://localhost:${PORT}/mock-oss/object?key=${encodeURIComponent(objectKey)}`,
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
     });
 });
 
@@ -629,6 +913,73 @@ app.get('/callback/wechat/login', (req, res) => {
     const returnTo = String(req.query.return_to || '/');
     const target = `${FRONTEND_USER_URL}/login/callback?token=${encodeURIComponent('mock-jwt-token')}&refresh_token=${encodeURIComponent('mock-refresh-token')}&return_to=${encodeURIComponent(returnTo)}`;
     res.redirect(target);
+});
+
+app.post('/callback/wechat/qr/start', (req, res) => {
+    const sessionId = `mock-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const state = Math.random().toString(36).slice(2);
+    const now = Date.now();
+    const returnTo =
+        typeof req.body?.return_to === 'string' && req.body.return_to.startsWith('/')
+            ? req.body.return_to
+            : '/';
+
+    mockWeChatQrSessions.set(sessionId, {
+        state,
+        returnTo,
+        expiresAt: now + MOCK_WECHAT_QR_TTL_MS,
+        readyAt: now + 3000,
+        completed: false,
+    });
+
+    const params = new URLSearchParams({
+        session_id: sessionId,
+        state,
+    });
+
+    res.json({
+        sessionId,
+        scanUrl: `http://localhost:${PORT}/callback/wechat/qr/authorize?${params.toString()}`,
+        expiresInSeconds: MOCK_WECHAT_QR_TTL_MS / 1000,
+    });
+});
+
+app.get('/callback/wechat/qr/authorize', (req, res) => {
+    const sessionId = String(req.query.session_id || '');
+    const state = String(req.query.state || '');
+    const session = mockWeChatQrSessions.get(sessionId);
+
+    if (!session || session.expiresAt <= Date.now() || session.state !== state) {
+        res.status(400).send('微信二维码已过期，请回到电脑端重新打开。');
+        return;
+    }
+
+    session.completed = true;
+    res.send('微信授权已完成，请回到电脑端继续登录。');
+});
+
+app.post('/callback/wechat/qr/poll', (req, res) => {
+    const sessionId = String(req.body?.sessionId || req.body?.session_id || '');
+    const session = mockWeChatQrSessions.get(sessionId);
+
+    if (!session || session.expiresAt <= Date.now()) {
+        mockWeChatQrSessions.delete(sessionId);
+        res.json({ status: 'expired' });
+        return;
+    }
+
+    if (!session.completed && Date.now() < session.readyAt) {
+        res.json({ status: 'pending' });
+        return;
+    }
+
+    mockWeChatQrSessions.delete(sessionId);
+    res.json({
+        status: 'completed',
+        token: 'mock-jwt-token',
+        refresh_token: 'mock-refresh-token',
+        return_to: session.returnTo,
+    });
 });
 
 app.get('/callback/qq/login', (req, res) => {
@@ -666,21 +1017,6 @@ app.get('/user/info', (_req, res) => {
 });
 
 app.post('/user/e2e/bootstrap-auth', (req, res) => {
-    const headerKey = String(req.headers['x-e2e-key'] || '').trim();
-    const bearerKey = String(req.headers.authorization || '').startsWith('Bearer ')
-        ? String(req.headers.authorization).slice('Bearer '.length).trim()
-        : '';
-    const providedKey = headerKey || bearerKey;
-
-    if (providedKey && providedKey !== MOCK_PLAYGROUND_E2E_KEY) {
-        res.status(401).json({
-            EPF_code: 8003,
-            EPF_description: 'Token无效',
-            message: 'E2E bootstrap key 无效',
-        });
-        return;
-    }
-
     const role = req.body?.role === 'admin' ? 'admin' : 'user';
     const base = role === 'admin' ? FRONTEND_ADMIN_URL : FRONTEND_USER_URL;
     const returnTo =
@@ -775,7 +1111,7 @@ app.get('/user/email-security', (req, res) => {
         ok({
             data: {
                 ecid: String(req.query.ecid),
-                email_enabled: String(req.query.ecid) == 'Shirova_' ? true : false,
+                email_enabled: String(req.query.ecid) === MOCK_PLAYER.ecid,
                 create_time: '2025-10-20T12:34:54.000Z',
                 update_time: '2026-02-27T18:25:22.000Z',
                 number: 5,
@@ -788,18 +1124,17 @@ app.post('/user/email-security', (_req, res) => {
     res.json(ok({ message: '安全邮箱设置成功(mock)' }));
 });
 
-app.get('/user/punishment', (_req, res) => {
+app.get('/user/punishment', (req, res) => {
+    const openid = String(req.query.openid || MOCK_USER.openid);
     res.json(
         ok({
-            records: [
-                {
-                    id: 1,
-                    type: 'freeze',
-                    status: 'inactive',
-                    reason: '历史记录示例',
-                    created_at: nowText(),
-                },
-            ],
+            openid,
+            is_frozen: state.frozenOpenids.includes(openid) ? 1 : 0,
+            is_muted: 0,
+            mute_expires_at: null,
+            experience: 0,
+            checkin_count: 0,
+            last_checkin_date: null,
         })
     );
 });
@@ -808,11 +1143,15 @@ app.post('/user/punishment', (_req, res) => {
     res.json(ok({ message: '处罚记录已更新(mock)' }));
 });
 
-app.post('/user/punishment/freeze', (_req, res) => {
+app.post('/user/punishment/freeze', (req, res) => {
+    const openid = String(req.body?.openid || MOCK_USER.openid);
+    if (!state.frozenOpenids.includes(openid)) state.frozenOpenids.push(openid);
     res.json(ok({ message: '冻结成功(mock)' }));
 });
 
-app.post('/user/punishment/unfreeze', (_req, res) => {
+app.post('/user/punishment/unfreeze', (req, res) => {
+    const openid = String(req.body?.openid || MOCK_USER.openid);
+    state.frozenOpenids = state.frozenOpenids.filter(item => item !== openid);
     res.json(ok({ message: '解冻成功(mock)' }));
 });
 
@@ -822,6 +1161,214 @@ app.post('/user/punishment/mute', (_req, res) => {
 
 app.post('/user/punishment/unmute', (_req, res) => {
     res.json(ok({ message: '解除禁言成功(mock)' }));
+});
+
+app.get('/user/openid-notes', (req, res) => {
+    const openid = String(req.query.openid || MOCK_USER.openid);
+    res.json(ok({ notes: clone(state.openidNotes[openid] || []) }));
+});
+
+app.post('/user/openid-notes', (req, res) => {
+    const openid = String(req.body?.openid || MOCK_USER.openid);
+    const note = String(req.body?.note || '').trim();
+    if (!note) {
+        res.status(400).json(permissionDenied('备注不能为空'));
+        return;
+    }
+    const notes = state.openidNotes[openid] || [];
+    notes.unshift({
+        note_id: Date.now(),
+        openid,
+        note_scope: 'openid',
+        note,
+        create_time: nowText(),
+    });
+    state.openidNotes[openid] = notes;
+    res.json(ok({ message: 'OPENID 备注添加成功(mock)' }));
+});
+
+// ---------------------------- 周报(weekly-report)相关 ----------------------------
+
+const MOCK_HEAD_ICON_PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64'
+);
+
+app.get('/ec/weekly-report/head-icon', (req, res) => {
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.status(200).send(MOCK_HEAD_ICON_PNG);
+});
+
+app.get('/ec/weekly-report/summary', (req, res) => {
+    if (!parseUtcPlus8TimeRange(req.query)) {
+        respondInvalidUtcPlus8TimeRange(res);
+        return;
+    }
+
+    res.json(
+        ok({
+            data: {
+                stats: {
+                    totalGames: 28,
+                    totalWins: 17,
+                    totalKills: 124,
+                    totalAssists: 36,
+                    totalDeaths: 11,
+                    winRate: 61,
+                    avgKills: 4.4,
+                    kda: 11.27,
+                    bestKills: 14,
+                    maxWinStreak: 6,
+                    topGame: 'bedwars',
+                    gameStats: [
+                        { game: 'bedwars', games: 18, wins: 12, kills: 86, wr: 67 },
+                        { game: 'skywars', games: 10, wins: 5, kills: 38, wr: 50 },
+                    ],
+                },
+                bestDay: {
+                    date: '2026-6-21',
+                    games: 9,
+                    wins: 7,
+                    kills: 48,
+                    assists: 12,
+                    beds: 5,
+                    topGame: 'bedwars',
+                },
+            },
+        })
+    );
+});
+
+app.get('/ec/weekly-report/player-data', (req, res) => {
+    const ecid = String(req.query.ecid || MOCK_PLAYER.ecid);
+    const found = EC_DETAIL_MOCKS.find(p => p.ecid === ecid) || MOCK_PLAYER;
+    res.json(ok({ data: { displayName: found.name, coin: found.coin, diamond: found.diamonds } }));
+});
+
+app.get('/ec/weekly-report/leaderboard-summary', (_req, res) => {
+    res.json(
+        ok({
+            data: {
+                rankedCount: 2,
+                validCount: 2,
+                best: { rank: 7, score: 124, total: 300, boardLabel: 'BedWars · 击杀' },
+                topRanks: [
+                    { rank: 7, boardLabel: 'BedWars · 击杀' },
+                    { rank: 18, boardLabel: 'BedWars · 胜场' },
+                ],
+            },
+        })
+    );
+});
+
+app.get('/ec/weekly-report/wallet-summary', (_req, res) => {
+    res.json(
+        ok({
+            data: {
+                creditBalance: 188,
+                freeCreditRemaining: 66,
+                soonestLot: { amount: 28, days: 3 },
+                lots: [
+                    {
+                        currency: 'free_credits',
+                        totalAmount: 40,
+                        remainingAmount: 28,
+                        expireAt: nowIso(),
+                    },
+                    {
+                        currency: 'free_credits',
+                        totalAmount: 38,
+                        remainingAmount: 38,
+                        expireAt: null,
+                    },
+                ],
+            },
+        })
+    );
+});
+
+app.get('/ec/weekly-report/teaming', (req, res) => {
+    if (!parseUtcPlus8TimeRange(req.query)) {
+        respondInvalidUtcPlus8TimeRange(res);
+        return;
+    }
+
+    res.json(
+        ok({
+            data: {
+                available: true,
+                logs: [
+                    { date: nowIso(), title: 'MockMate', members: ['mock_mate_1'] },
+                    { date: nowIso(), title: 'Builder', members: ['mock_mate_2'] },
+                ],
+                logCount: 2,
+                bestMate: { ecid: 'mock_mate_1', name: 'MockMate', count: 1 },
+            },
+        })
+    );
+});
+
+app.get('/ec/weekly-report/rank-summary', (_req, res) => {
+    res.json(
+        ok({
+            data: {
+                current: {
+                    casual: {
+                        currentScore: 1820,
+                        currentLevel: { levelName: '金', subLevel: 2, star: 3 },
+                        progress: { toNextStar: 40, toNextSubLevel: 180, toNextLevel: 460 },
+                    },
+                    versus: {
+                        currentScore: 2160,
+                        currentLevel: { levelName: '钻石', subLevel: 2, star: 3 },
+                        progress: { toNextStar: 40, toNextSubLevel: 180, toNextLevel: 460 },
+                    },
+                },
+                periodScoresByMode: {
+                    casual: [
+                        {
+                            period: 'WEEK',
+                            score: 240,
+                            rankLevel: { levelName: '金', subLevel: 1, star: 2 },
+                        },
+                        {
+                            period: 'FOREVER',
+                            score: 1820,
+                            rankLevel: { levelName: '金', subLevel: 2, star: 3 },
+                        },
+                    ],
+                    versus: [
+                        {
+                            period: 'WEEK',
+                            score: 320,
+                            rankLevel: { levelName: '金', subLevel: 1, star: 2 },
+                        },
+                        {
+                            period: 'FOREVER',
+                            score: 2160,
+                            rankLevel: { levelName: '钻石', subLevel: 2, star: 3 },
+                        },
+                    ],
+                },
+                historicalSeasons: [
+                    {
+                        season: 'SEASON_S10',
+                        dataCompleteness: 'full',
+                        casual: {
+                            score: 1820,
+                            rankLevel: { levelName: '金', subLevel: 1, star: 4 },
+                        },
+                        versus: {
+                            score: 2160,
+                            rankLevel: { levelName: '钻石', subLevel: 2, star: 2 },
+                        },
+                    },
+                ],
+                availablePeriods: ['WEEK', 'FOREVER'],
+            },
+        })
+    );
 });
 
 // ---------------------------- 玩家(ec)相关 ----------------------------
@@ -847,7 +1394,11 @@ app.get('/ec/basic', (req, res) => {
     const ecid = String(req.query.ecid || MOCK_PLAYER.ecid);
     const found = EC_DETAIL_MOCKS.find(p => p.ecid === ecid);
     const detail = found
-        ? { ...clone(found), ticket_notes: [], current_ban: [] }
+        ? {
+              ...clone(found),
+              ticket_notes: clone(state.playerNotes[ecid] || []),
+              current_ban: [],
+          }
         : {
               ecid,
               name: `Player-${ecid}`,
@@ -865,7 +1416,7 @@ app.get('/ec/basic', (req, res) => {
               bind_time: '',
               last_login: nowIso(),
               next_level: { need: 1000, current: 500, percentage: 50 },
-              ticket_notes: [],
+              ticket_notes: clone(state.playerNotes[ecid] || []),
               current_ban: [],
           };
     res.json(ok({ data: detail }));
@@ -926,8 +1477,8 @@ app.get('/ec/scoretop', (_req, res) => {
                 bedwars: {
                     normal: {
                         season: [
-                            { name: 'Shirova_', score: 9999, rank: 1 },
-                            { name: 'neteasefuhuahua', score: 8888, rank: 2 },
+                            { name: MOCK_PLAYER.name, score: 9999, rank: 1 },
+                            { name: MOCK_PLAYER2.name, score: 8888, rank: 2 },
                         ],
                     },
                 },
@@ -942,24 +1493,28 @@ app.get('/ec/binding-info', (req, res) => {
         ok({
             data: {
                 totalResults: 2,
-                inputType: 'international',
-                ecidToNetease: {
+                inputKind: 'ecid',
+                sourceType: null,
+                ecidToSourceAccounts: {
                     results: [
                         {
-                            name: 'MockBindingUser',
-                            neteaseId: 'netease_8899',
+                            displayName: 'MockBindingUser',
+                            accountEcid: 'netease8899abcd',
                             originalEcid: ecid,
-                            xuid: 'xuid-mock-001',
+                            xuid: '8899abcd',
+                            sourceType: 'netease',
                         },
                     ],
                 },
-                neteaseToEcid: {
+                sourceAccountToEcid: {
                     results: [
                         {
-                            internationalEcid: ecid,
-                            neteaseId: 'netease_8899',
-                            xuid: 'xuid-mock-001',
+                            boundEcid: ecid,
+                            accountEcid: 'netease8899abcd',
+                            displayName: 'MockBindingUser',
+                            xuid: '8899abcd',
                             originalInput: ecid,
+                            sourceType: 'netease',
                         },
                     ],
                 },
@@ -1036,7 +1591,18 @@ app.post('/ec/overwatch', (_req, res) => {
     res.json(ok({ message: '已提交 Overwatch 记录(mock)' }));
 });
 
-app.post('/ec/action', (_req, res) => {
+app.post('/ec/action', (req, res) => {
+    if (String(req.body?.action || '') === 'note') {
+        const ecid = String(req.body?.ecid || MOCK_PLAYER.ecid);
+        const note = String(req.body?.reason || '').trim();
+        if (!note) {
+            res.status(400).json(permissionDenied('备注不能为空'));
+            return;
+        }
+        const notes = state.playerNotes[ecid] || [];
+        notes.unshift({ note_id: Date.now(), ecid, note, create_time: nowText() });
+        state.playerNotes[ecid] = notes;
+    }
     res.json(ok({ message: '玩家操作执行成功(mock)' }));
 });
 
@@ -1127,28 +1693,35 @@ app.get('/ec/auth', (req, res) => {
 
 app.get('/ec/chat', (req, res) => {
     const ecid = String(req.query.ecid || MOCK_PLAYER.ecid);
+    const logSource = req.query.logSource === 'mysql' ? 'mysql' : 'mongodb';
     const inMock = EC_DETAIL_MOCKS.some(p => p.ecid === ecid);
     const data = inMock
         ? [
               {
-                  logid: 90001,
+                  logid: logSource === 'mongodb' ? 'mongo-mock-90001' : 90001,
                   time: nowIso(),
                   type: 'LOBBY',
                   posType: 'lobby',
                   posId: 1,
                   sourceNick: ecid,
                   sourceName: ecid,
-                  message: '[Mock] 大厅聊天示例消息',
+                  message:
+                      logSource === 'mongodb'
+                          ? '[Mock] MongoDB 大厅聊天示例消息'
+                          : '[Mock] MySQL 大厅聊天示例消息',
               },
               {
-                  logid: 90002,
+                  logid: logSource === 'mongodb' ? 'mongo-mock-90002' : 90002,
                   time: nowIso(),
                   type: 'STAGE',
                   posType: 'bedwars',
                   posId: 2,
                   sourceNick: ecid,
                   sourceName: ecid,
-                  message: '[Mock] 对局内聊天示例',
+                  message:
+                      logSource === 'mongodb'
+                          ? '[Mock] MongoDB 对局内聊天示例'
+                          : '[Mock] MySQL 对局内聊天示例',
               },
           ]
         : [];
@@ -1213,6 +1786,106 @@ app.get('/ec/recording', (req, res) => {
           ]
         : [];
     res.json(ok({ data }));
+});
+
+app.get('/ec/replays', (req, res) => {
+    const timeRange = parseUtcPlus8TimeRange(req.query);
+    if (!timeRange) {
+        respondInvalidUtcPlus8TimeRange(res);
+        return;
+    }
+    const current = Math.max(toInt(req.query.current, 1), 1);
+    const pageSize = Math.min(Math.max(toInt(req.query.pageSize, 5), 1), 50);
+    const gamePrefix = String(req.query.gamePrefix || '')
+        .trim()
+        .toLowerCase();
+    const records = [
+        {
+            recordId: 990001,
+            game: 'bedwars',
+            map: 'stagemaps/bedwars/mock',
+            mapNameZh: '模拟地图',
+            mapNameEn: 'Mock Map',
+            createTime: nowIso(),
+            uploadTime: nowIso(),
+            archiveAvailable: true,
+        },
+        {
+            recordId: 990002,
+            game: 'buhc',
+            map: 'stagemaps/buhc/mock',
+            mapNameZh: '模拟战场',
+            mapNameEn: 'Mock Arena',
+            createTime: nowIso(),
+            uploadTime: nowIso(),
+            archiveAvailable: true,
+        },
+    ].filter(record => !gamePrefix || record.game.startsWith(gamePrefix));
+    const start = (current - 1) * pageSize;
+
+    res.json(
+        ok({
+            data: {
+                data: records.slice(start, start + pageSize),
+                total: records.length,
+                current,
+                pageSize,
+                totalPages: Math.ceil(records.length / pageSize),
+            },
+        })
+    );
+});
+
+app.post('/ec/replays/shared-query', (req, res) => {
+    const rawEcids = Array.isArray(req.body?.ecids) ? req.body.ecids : [];
+    const ecids = Array.from(
+        new Set(rawEcids.map(value => String(value || '').trim()).filter(Boolean))
+    );
+    if (
+        rawEcids.length === 0 ||
+        rawEcids.length > 20 ||
+        rawEcids.some(value => typeof value !== 'string' || !value.trim())
+    ) {
+        res.status(400).json({
+            EPF_code: 4007,
+            EPF_description: 'ecids 必须为 1-20 个非空 ECID',
+        });
+        return;
+    }
+
+    const timeRange = parseUtcPlus8TimeRange(req.body);
+    if (!timeRange) {
+        respondInvalidUtcPlus8TimeRange(res);
+        return;
+    }
+
+    const game = String(req.body?.game || '').trim();
+    const record = {
+        recordId: 990003,
+        game: game || 'bedwars',
+        map: 'stagemaps/bedwars/shared-mock',
+        mapNameZh: '模拟共同回放地图',
+        mapNameEn: 'Mock Shared Replay Map',
+        createTime: new Date(timeRange.startTime.utcMs).toISOString(),
+        uploadTime: new Date(timeRange.startTime.utcMs + 60000).toISOString(),
+        archiveAvailable: true,
+        matchedEcids: ecids,
+    };
+
+    res.json(
+        ok({
+            data: {
+                startTime: timeRange.startTime.value,
+                endTime: timeRange.endTime.value,
+                game,
+                ecids,
+                count: 1,
+                replayIds: [record.recordId],
+                records: [record],
+                perEcid: ecids.map(ecid => ({ ecid, count: 1 })),
+            },
+        })
+    );
 });
 
 // Gamelog relay (admin): placeholder data only, no real business data
@@ -1397,8 +2070,29 @@ app.get('/public/sgmatchscore', (_req, res) => {
 
 // ---------------------------- 工单相关 ----------------------------
 
-app.get('/ticket/list', (_req, res) => {
-    res.json(clone(state.tickets));
+app.get('/ticket/list', (req, res) => {
+    const scope = String(req.query.scope || 'all');
+    const activeStatuses = new Set(['O', 'W', 'C', 'U']);
+    const tickets =
+        scope === 'active'
+            ? state.tickets.filter(ticket => activeStatuses.has(ticket.status))
+            : state.tickets;
+    const list = tickets.map(toMockPlayerTicketListItem);
+    const hasPagination = req.query.page != null || req.query.pageSize != null;
+    if (!hasPagination) {
+        res.json(list);
+        return;
+    }
+    const page = Math.max(1, toInt(req.query.page, 1));
+    const pageSize = Math.min(50, Math.max(1, toInt(req.query.pageSize, 10)));
+    const start = (page - 1) * pageSize;
+    res.json({
+        list: list.slice(start, start + pageSize),
+        total: list.length,
+        page,
+        pageSize,
+        hasMore: start + pageSize < list.length,
+    });
 });
 
 app.get('/ticket/count', (_req, res) => {
@@ -1452,15 +2146,296 @@ app.get('/ticket/detail', (req, res) => {
     const tid = toInt(req.query.tid, 1001);
     const ticket = findTicketByTid(tid);
     if (ticket) {
-        res.json(clone(ticket));
+        const detail = clone(ticket);
+        detail.related_report_warnings = buildRelatedReportWarnings(detail);
+        res.json(
+            isMockAdminRequest(req.headers, FRONTEND_ADMIN_URL)
+                ? toMockTicketForAdmin(detail)
+                : toMockTicketForPlayer(detail)
+        );
         return;
     }
-    res.json(buildTicket(tid, 'OT', `工单 #${tid}`, 'W'));
+    const detail = buildTicket(tid, 'OT', `工单 #${tid}`, 'W');
+    res.json(
+        isMockAdminRequest(req.headers, FRONTEND_ADMIN_URL)
+            ? toMockTicketForAdmin(detail)
+            : toMockTicketForPlayer(detail)
+    );
+});
+
+app.get('/ticket/detail/updates', (req, res) => {
+    const tid = toInt(req.query.tid, 1001);
+    const afterId = toInt(req.query.afterId, 0);
+    const ticket = findTicketByTid(tid) || buildTicket(tid, 'OT', `工单 #${tid}`, 'W');
+    const details = Array.isArray(ticket.details)
+        ? ticket.details.filter(detail => Number(detail.id) > afterId)
+        : [];
+    const visibleTicket = isMockAdminRequest(req.headers, FRONTEND_ADMIN_URL)
+        ? toMockTicketForAdmin({ details })
+        : toMockTicketForPlayer({ details });
+    const latestDetailId = Math.max(
+        afterId,
+        ...details.map(detail => Number(detail.id) || 0),
+        ...(Array.isArray(ticket.details) ? ticket.details.map(d => Number(d.id) || 0) : [0])
+    );
+    res.json(
+        ok({
+            status: ticket.status,
+            complete_time: ticket.complete_time,
+            details: visibleTicket.details,
+            latestDetailId,
+        })
+    );
+});
+
+app.get('/ticket-rating/tickets/:tid', (req, res) => {
+    const tid = toInt(req.params.tid);
+    res.json(ok({ rating: clone(state.ticketRatings[tid] || null) }));
+});
+
+app.get('/ticket-rating/admin/tickets/:tid', (req, res) => {
+    const tid = toInt(req.params.tid);
+    res.json(ok({ rating: clone(state.ticketRatings[tid] || null) }));
+});
+
+app.post('/ticket-rating/tickets/:tid', (req, res) => {
+    const tid = toInt(req.params.tid);
+    const ticket = findTicketByTid(tid);
+    if (!ticket || !['P', 'R', 'A', 'B'].includes(ticket.status)) {
+        res.status(400).json({ EPF_code: 4007, EPF_description: '工单结束后才能评分' });
+        return;
+    }
+    if (state.ticketRatings[tid]) {
+        res.status(400).json({ EPF_code: 4007, EPF_description: '该工单已经评分' });
+        return;
+    }
+    const rating = {
+        id: tid,
+        tid,
+        advisorUid: String(ticket.advisor_uid),
+        score: toInt(req.body?.score),
+        comment: String(req.body?.comment || '').trim() || null,
+        ratedAt: nowIso(),
+    };
+    state.ticketRatings[tid] = rating;
+    res.status(201).json(ok({ rating: clone(rating) }));
+});
+
+const normalizeMockExcludeTypes = value =>
+    Array.from(
+        new Set(
+            (Array.isArray(value) ? value : String(value || '').split(','))
+                .map(type => String(type).trim())
+                .filter(Boolean)
+        )
+    ).sort();
+
+const buildMockWorkloadSummary = (start, end, excludeTypes) => {
+    const summaries = new Map<string, any>();
+    for (const ticket of state.tickets.filter(item => {
+        const completeTime = String((item as any).complete_time || '');
+        return (
+            completeTime >= start &&
+            completeTime <= end &&
+            ['P', 'R', 'A', 'B', 'D'].includes(item.status) &&
+            !excludeTypes.includes(item.type)
+        );
+    })) {
+        const advisorUid = String(ticket.advisor_uid);
+        const summary = summaries.get(advisorUid) || {
+            advisor_uid: advisorUid,
+            ticket_count: 0,
+            workload_record_count: 0,
+            workload_types: [],
+        };
+        summary.ticket_count += 1;
+        const record = state.ticketWorkloads[ticket.tid];
+        if (record) {
+            summary.workload_record_count += 1;
+        }
+        const workloadItems = [
+            ...getMockAutomaticWorkloadCodes(ticket).map(code => ({ code, source: 'AUTO' })),
+            ...(record?.items || []).map(item => ({ code: item.code, source: 'MANUAL' })),
+        ];
+        for (const workload of workloadItems) {
+            const definition = MOCK_WORKLOAD_ITEMS.find(item => item.code === workload.code);
+            if (!definition) continue;
+            const existing = summary.workload_types.find(item => item.type === workload.code);
+            if (existing) {
+                existing.count += 1;
+            } else {
+                summary.workload_types.push({
+                    type: workload.code,
+                    label: definition.label,
+                    count: 1,
+                    source: workload.source,
+                });
+            }
+        }
+        summaries.set(advisorUid, summary);
+    }
+    return Array.from(summaries.values());
+};
+
+const isMockTicketSettled = ticket =>
+    Boolean(
+        ticket &&
+        state.workloadSettlements.some(
+            settlement =>
+                ticket.complete_time >= settlement.start &&
+                ticket.complete_time <= settlement.end &&
+                !settlement.excludeTypes.includes(ticket.type)
+        )
+    );
+
+app.get('/api/external/tickets/count-by-advisor', (req, res) => {
+    const start = String(req.query.start || '');
+    const end = String(req.query.end || '');
+    const excludeTypes = normalizeMockExcludeTypes(req.query.excludeTypes);
+    const exactSettlement = state.workloadSettlements.find(
+        settlement =>
+            settlement.start === start &&
+            settlement.end === end &&
+            JSON.stringify(settlement.excludeTypes) === JSON.stringify(excludeTypes)
+    );
+    if (String(req.query.output || 'ticket_count') === 'workload') {
+        if (exactSettlement) {
+            res.json(ok({ output_type: 'workload', data: clone(exactSettlement.data) }));
+            return;
+        }
+        res.json(
+            ok({
+                output_type: 'workload',
+                data: buildMockWorkloadSummary(start, end, excludeTypes),
+            })
+        );
+        return;
+    }
+    res.json(
+        ok({
+            output_type: 'ticket_count',
+            data: buildMockWorkloadSummary(start, end, excludeTypes).map(item => ({
+                advisor_uid: item.advisor_uid,
+                count: item.ticket_count,
+            })),
+        })
+    );
+});
+
+app.post('/api/external/tickets/workload-settlements', (req, res) => {
+    const start = String(req.body?.start || '');
+    const end = String(req.body?.end || '');
+    const excludeTypes = normalizeMockExcludeTypes(req.body?.excludeTypes);
+    const exactSettlement = state.workloadSettlements.find(
+        settlement =>
+            settlement.start === start &&
+            settlement.end === end &&
+            JSON.stringify(settlement.excludeTypes) === JSON.stringify(excludeTypes)
+    );
+    if (exactSettlement) {
+        res.status(201).json(ok({ settlement: clone(exactSettlement) }));
+        return;
+    }
+    if (
+        state.workloadSettlements.some(
+            settlement => settlement.start <= end && settlement.end >= start
+        )
+    ) {
+        res.status(400).json({ EPF_code: 4007, EPF_description: '该结算周期与已有结算周期重叠' });
+        return;
+    }
+    const settlement = {
+        id: state.workloadSettlements.length + 1,
+        start,
+        end,
+        excludeTypes,
+        lockedByApiKeyId: 'mock-hr-key',
+        lockedAt: nowIso(),
+        data: buildMockWorkloadSummary(start, end, excludeTypes),
+    };
+    state.workloadSettlements.push(settlement);
+    res.status(201).json(ok({ settlement: clone(settlement) }));
+});
+
+app.get('/ticket-workload/items', (_req, res) => {
+    res.json(ok({ items: clone(MOCK_WORKLOAD_ITEMS) }));
+});
+
+app.get('/ticket-workload/tickets/:tid', (req, res) => {
+    const tid = toInt(req.params.tid);
+    const ticket = findTicketByTid(tid);
+    const locked = isMockTicketSettled(ticket);
+    res.json(
+        ok({
+            record: state.ticketWorkloads[tid]
+                ? clone({ ...state.ticketWorkloads[tid], locked })
+                : null,
+            automaticItemCodes: getMockAutomaticWorkloadCodes(ticket),
+            locked,
+        })
+    );
+});
+
+app.put('/ticket-workload/tickets/:tid', (req, res) => {
+    const tid = toInt(req.params.tid);
+    const ticket = findTicketByTid(tid);
+    if (!ticket) {
+        res.status(404).json({ EPF_code: 8005, EPF_description: '工单不存在' });
+        return;
+    }
+    if (isMockTicketSettled(ticket)) {
+        res.status(403).json({
+            EPF_code: 4003,
+            EPF_description: '该工单已进入结算，工作量记录不能再修改',
+        });
+        return;
+    }
+    const selectedCodes = Array.isArray(req.body?.itemCodes) ? req.body.itemCodes.map(String) : [];
+    const automaticCodes = selectedCodes.filter(code =>
+        MOCK_WORKLOAD_ITEMS.some(item => item.code === code && item.captureMode === 'AUTO')
+    );
+    if (automaticCodes.length > 0) {
+        res.status(400).json({
+            EPF_code: 4007,
+            EPF_description: `自动统计项目不能手动提交: ${automaticCodes.join(', ')}`,
+        });
+        return;
+    }
+    const selectedItems = MOCK_WORKLOAD_ITEMS.filter(
+        item => item.captureMode === 'MANUAL' && selectedCodes.includes(item.code)
+    );
+    const timestamp = nowIso();
+    const record = {
+        id: tid,
+        tid,
+        advisorUid: String(ticket.advisor_uid),
+        note: String(req.body?.note || '').trim() || null,
+        items: selectedItems,
+        recordedAt: state.ticketWorkloads[tid]?.recordedAt || timestamp,
+        updatedAt: timestamp,
+        locked: false,
+    };
+    state.ticketWorkloads[tid] = record;
+    res.json(
+        ok({
+            record: clone(record),
+            automaticItemCodes: getMockAutomaticWorkloadCodes(ticket),
+            locked: false,
+        })
+    );
 });
 
 app.post('/ticket/new', (req, res) => {
     const type = String(req.body?.type || 'OT');
     const account = String(req.body?.account || '').trim();
+
+    if (type === 'AP' && !isAdminRecruitmentAgeEligible(req.body?.recruitmentBirthDate)) {
+        res.status(400).json({
+            EPF_code: 4007,
+            EPF_description: '招新申请人必须年满 16 周岁',
+        });
+        return;
+    }
 
     if (type === 'JY' && !account) {
         res.json({ EPF_code: 2001, message: '策划信箱工单必须选择一个已绑定的 ECID' });
@@ -1503,6 +2478,23 @@ app.post('/ticket/action', (_req, res) => {
 
 app.post('/ticket/admin', (_req, res) => {
     res.json(ok({ detail_id: Date.now() % 100000, message: '管理员操作成功(mock)' }));
+});
+
+app.post('/ticket/admin/mark-special-channel-abuse', (req, res) => {
+    const tid = toInt(req.body?.tid);
+    const ticket = findTicketByTid(tid);
+    const openid = String(ticket?.creator_openid || MOCK_USER.openid);
+    if (!state.frozenOpenids.includes(openid)) state.frozenOpenids.push(openid);
+    const notes = state.openidNotes[openid] || [];
+    notes.unshift({
+        note_id: Date.now(),
+        openid,
+        note_scope: 'openid',
+        note: '滥用通道，可拒绝服务',
+        create_time: nowText(),
+    });
+    state.openidNotes[openid] = notes;
+    res.json(ok({ openid, message: '已标记为滥用通道(mock)' }));
 });
 
 app.get('/ticket/admin', (_req, res) => {
@@ -1846,11 +2838,43 @@ type ShopProduct = {
     base_price: number;
     extra_config: {
         product_mode?: string;
+        shop_scope?: string;
         lottery?: ShopLotteryConfig;
+        spin_lottery?: {
+            chance_per_share?: number;
+            daily_share_limit?: number;
+            rewards?: Array<{
+                id?: string;
+                label?: string;
+                category?: string;
+                idItem?: string;
+                data?: number;
+                probability?: number;
+            }>;
+        } | null;
         [key: string]: unknown;
     } | null;
     spin_preview?: ShopSpinPreview;
 };
+
+const getShopScope = (product: ShopProduct) =>
+    product.extra_config?.shop_scope === 'feedback_draw' ? 'feedback_draw' : 'creator';
+
+const filterShopProductsByScope = (scope: string) =>
+    shopProducts.filter(product => getShopScope(product) === scope);
+
+let mockFeedbackDrawChances = 1;
+
+const withFeedbackDrawPreview = (product: ShopProduct): ShopProduct => ({
+    ...product,
+    spin_preview: {
+        remaining_chances: mockFeedbackDrawChances,
+        shared_today: 0,
+        daily_share_limit: Number(product.extra_config?.spin_lottery?.daily_share_limit || 1),
+        chance_per_share: Number(product.extra_config?.spin_lottery?.chance_per_share || 1),
+        rewards: clone(product.extra_config?.spin_lottery?.rewards || []),
+    },
+});
 
 const shopProducts: ShopProduct[] = [
     {
@@ -1891,9 +2915,46 @@ const shopProducts: ShopProduct[] = [
         base_price: 88,
         extra_config: {
             product_mode: 'lottery',
+            shop_scope: 'creator',
             lottery: {
                 draw_at: '2026-04-15T12:00:00.000Z',
                 winner_count: 2,
+            },
+        },
+    },
+    {
+        id: 103,
+        title: '土豆种子抽卡：惊喜补给',
+        json: '[{"category":"prefix","idItem":"open_source","data":1}]',
+        price: 20,
+        detail: '使用反馈中心土豆种子抽取创作者商城奖励。',
+        total_limit: 0,
+        monthly_limit: 0,
+        global_limit: 0,
+        permanent_limit: 0,
+        is_vip: 0,
+        is_hidden: 0,
+        sales_monthly: 0,
+        limit_sales: 0,
+        current_month_sales: 0,
+        sales: 0,
+        base_price: 20,
+        extra_config: {
+            product_mode: 'spin_lottery',
+            shop_scope: 'feedback_draw',
+            spin_lottery: {
+                chance_per_share: 1,
+                daily_share_limit: 1,
+                rewards: [
+                    {
+                        id: 'prefix:open_source:1',
+                        label: '称号：开源先锋',
+                        category: 'prefix',
+                        idItem: 'open_source',
+                        data: 1,
+                        probability: 100,
+                    },
+                ],
             },
         },
     },
@@ -1903,16 +2964,56 @@ app.get('/item/search', (req, res) => {
     const keyword = String(req.query.keyword || '')
         .trim()
         .toLowerCase();
+    const creatorProducts = filterShopProductsByScope('creator');
     const data = keyword
-        ? shopProducts.filter(item => item.title.toLowerCase().includes(keyword))
-        : shopProducts;
+        ? creatorProducts.filter(item => item.title.toLowerCase().includes(keyword))
+        : creatorProducts;
     res.json(ok({ data: clone(data) }));
 });
 
 app.get('/item/searchById', (req, res) => {
     const id = toInt(req.query.id, 101);
-    const found = shopProducts.find(item => item.id === id) || shopProducts[0];
+    const creatorProducts = filterShopProductsByScope('creator');
+    const found = creatorProducts.find(item => item.id === id) || creatorProducts[0];
     res.json(ok({ data: clone(found) }));
+});
+
+app.get('/item/feedback-draw/search', (_req, res) => {
+    const data = filterShopProductsByScope('feedback_draw').filter(
+        item =>
+            Number(item.is_hidden || 0) !== 1 && item.extra_config?.product_mode === 'spin_lottery'
+    );
+    res.json(ok({ data: clone(data.map(withFeedbackDrawPreview)) }));
+});
+
+app.get('/item/feedback-draw/searchById', (req, res) => {
+    const id = toInt(req.query.id, 103);
+    const found = filterShopProductsByScope('feedback_draw').find(item => item.id === id) || null;
+    const data = found ? withFeedbackDrawPreview(found) : null;
+    res.json(ok({ data: clone(data) }));
+});
+
+app.post('/item/feedback-draw/:ID/share', (_req, res) => {
+    mockFeedbackDrawChances += 1;
+    res.json(ok({ data: { remainingChances: mockFeedbackDrawChances } }));
+});
+
+app.post('/item/feedback-draw/:ID/draw', (req, res) => {
+    const id = toInt(req.params.ID, 103);
+    const product = filterShopProductsByScope('feedback_draw').find(item => item.id === id);
+    const rewards = product?.extra_config?.spin_lottery?.rewards || [];
+    const reward = rewards[0] || null;
+    mockFeedbackDrawChances = Math.max(0, mockFeedbackDrawChances - 1);
+    res.json(
+        ok({
+            data: {
+                reward,
+                seedBalance: 100,
+                remainingChances: mockFeedbackDrawChances,
+                ecid: MOCK_PLAYER.ecid,
+            },
+        })
+    );
 });
 
 app.post('/item/purchase', (req, res) => {
@@ -2035,9 +3136,11 @@ app.get('/item/manager/search', (req, res) => {
     const keyword = String(req.query.keyword || '')
         .trim()
         .toLowerCase();
+    const scope = String(req.query.scope || '') === 'feedback_draw' ? 'feedback_draw' : 'creator';
+    const scopedProducts = filterShopProductsByScope(scope);
     const data = keyword
-        ? shopProducts.filter(item => item.title.toLowerCase().includes(keyword))
-        : shopProducts;
+        ? scopedProducts.filter(item => item.title.toLowerCase().includes(keyword))
+        : scopedProducts;
     res.json(ok({ data: clone(data) }));
 });
 
@@ -2126,6 +3229,33 @@ app.get('/item/delete', (req, res) => {
         shopProducts.splice(idx, 1);
     }
     res.json(ok({ id }));
+});
+
+app.get('/item/types', (_req, res) => {
+    res.json(
+        ok({
+            data: {
+                ornament: [
+                    {
+                        category: 'ornament',
+                        processedId: 'wings.mock',
+                        originalId: 'ornament.wings.mock',
+                        name: '模拟翅膀',
+                        image: 'http://oss.easecation.net/ornament/wings.x-xky.png',
+                    },
+                ],
+                key: [
+                    {
+                        category: 'key',
+                        processedId: 'main.mock',
+                        originalId: 'key.main.mock',
+                        name: '模拟钥匙',
+                        image: 'http://oss.easecation.net/key/main.act_2024_panda.png',
+                    },
+                ],
+            },
+        })
+    );
 });
 
 // ---------------------------- 反馈相关 ----------------------------
@@ -2480,6 +3610,127 @@ app.get('/feedback/experience', (_req, res) => {
     res.json(ok({ experience: 120, canCheckinToday: true }));
 });
 
+app.get('/feedback/experience/leaderboard', (_req, res) => {
+    res.json(
+        ok({
+            data: [
+                { rank: 1, nickname: '土豆队长', experience: 320 },
+                { rank: 2, nickname: '红石设计师', experience: 260 },
+                { rank: 3, nickname: '方块旅人', experience: 210 },
+                { rank: 4, nickname: '匿名玩家', experience: 180 },
+            ],
+            total: [
+                { rank: 1, nickname: '土豆队长', experience: 320 },
+                { rank: 2, nickname: '红石设计师', experience: 260 },
+                { rank: 3, nickname: '方块旅人', experience: 210 },
+                { rank: 4, nickname: '匿名玩家', experience: 180 },
+            ],
+            weekly: [
+                { rank: 1, nickname: '建言新星', experience: 45 },
+                { rank: 2, nickname: '热心土豆', experience: 33 },
+                { rank: 3, nickname: '问题捕手', experience: 21 },
+            ],
+        })
+    );
+});
+
+app.get('/feedback/admin/seed-history', (req, res) => {
+    const identifier = String(req.query.identifier || 'NexaId_mock');
+    res.json(
+        ok({
+            data: {
+                openid: identifier.startsWith('NexaId_') ? identifier : 'NexaId_mock',
+                ecids: identifier.startsWith('NexaId_') ? ['mock_player'] : [identifier],
+                balance: 128,
+                total: 3,
+                page: Number(req.query.page || 1),
+                pageSize: Number(req.query.pageSize || 20),
+                logs: [
+                    {
+                        id: 1,
+                        source: 'system',
+                        changeType: 'grant',
+                        amount: 8,
+                        balanceAfter: 128,
+                        operatorOpenid: null,
+                        reason: '反馈进入处理流奖励',
+                        seedAction: 'feedback_progress',
+                        tid: 10001,
+                        detailId: null,
+                        itemTitle: null,
+                        rewardLabel: null,
+                        createdAt: new Date().toISOString(),
+                    },
+                    {
+                        id: 2,
+                        source: 'system',
+                        changeType: 'grant',
+                        amount: 3,
+                        balanceAfter: 120,
+                        operatorOpenid: null,
+                        reason: '有效评论奖励',
+                        seedAction: 'feedback_comment',
+                        tid: 10001,
+                        detailId: 50002,
+                        itemTitle: null,
+                        rewardLabel: null,
+                        createdAt: new Date(Date.now() - 3600 * 1000).toISOString(),
+                    },
+                    {
+                        id: 3,
+                        source: 'player',
+                        changeType: 'purchase',
+                        amount: -10,
+                        balanceAfter: 117,
+                        operatorOpenid: null,
+                        reason: '土豆种子抽卡',
+                        seedAction: 'draw_consume',
+                        tid: null,
+                        detailId: null,
+                        itemTitle: '反馈中心抽卡活动',
+                        rewardLabel: '示例奖励',
+                        createdAt: new Date(Date.now() - 7200 * 1000).toISOString(),
+                    },
+                ],
+            },
+        })
+    );
+});
+
+app.post('/feedback/admin/seed-adjust', (req, res) => {
+    const identifier = String(req.body?.identifier || 'NexaId_mock');
+    const amount = Number(req.body?.amount || 0);
+    res.json(
+        ok({
+            data: {
+                openid: identifier.startsWith('NexaId_') ? identifier : 'NexaId_mock',
+                ecids: identifier.startsWith('NexaId_') ? ['mock_player'] : [identifier],
+                balance: Math.max(0, 128 + amount),
+                total: 1,
+                page: 1,
+                pageSize: 20,
+                logs: [
+                    {
+                        id: 10,
+                        source: 'admin',
+                        changeType: 'adjust',
+                        amount,
+                        balanceAfter: Math.max(0, 128 + amount),
+                        operatorOpenid: 'NexaId_admin_mock',
+                        reason: req.body?.reason || '管理员调整土豆种子',
+                        seedAction: 'admin_adjust',
+                        tid: null,
+                        detailId: null,
+                        itemTitle: null,
+                        rewardLabel: null,
+                        createdAt: new Date().toISOString(),
+                    },
+                ],
+            },
+        })
+    );
+});
+
 app.post('/feedback/checkin', (_req, res) => {
     res.json(ok({ experience: 125, canCheckinToday: false, awarded: true }));
 });
@@ -2753,6 +4004,7 @@ app.post('/feedback/reply', (req, res) => {
             id: detailId,
             tid,
             displayTitle: MOCK_PLAYER.name,
+            vipLevel: 4,
             action: 'R',
             content: details,
             contentHtml: `<p>${details}</p>`,
@@ -2760,6 +4012,7 @@ app.post('/feedback/reply', (req, res) => {
             attachments: Array.isArray(req.body?.files) ? req.body.files : [],
             ip: '127.0.0.1',
             create_time: nowText(),
+            canRevokeUntil: new Date(Date.now() + 30000).toISOString(),
             isOfficial: false,
             parentDetailId: parentDetailId || undefined,
         });
@@ -2770,6 +4023,22 @@ app.post('/feedback/reply', (req, res) => {
     }
 
     res.json(ok({ detail_id: Date.now() % 1000000 }));
+});
+
+app.post('/feedback/reply/revoke', (req, res) => {
+    const tid = toInt(req.body?.tid, initialFeedback.tid);
+    const detailId = toInt(req.body?.detail_id, 0);
+    const ticket = state.feedbacks.find(item => item.tid === tid);
+    if (ticket) {
+        const detail = ticket.details.find(item => item.id === detailId);
+        if (detail && detail.action === 'R') {
+            detail.action = 'W';
+            ticket.details = ticket.details.filter(item => item.id !== detailId);
+            ticket.replyCount = Math.max(0, ticket.details.length - 1);
+            ticket.lastReplyTime = ticket.details[ticket.details.length - 1]?.create_time || null;
+        }
+    }
+    res.json(ok({ message: '回复已撤回' }));
 });
 
 app.post('/feedback/subscription', (req, res) => {
@@ -3036,16 +4305,29 @@ app.get('/year-summary', (req, res) => {
     const ecid = String(req.query.ecid || MOCK_PLAYER.ecid);
     const year = toInt(req.query.year, 2025);
     const type = String(req.query.type || 'all');
-
     const payload = buildYearSummaryPayload(ecid, year, type);
-    res.json(ok(payload));
+
+    if (type === 'all') {
+        res.json(ok({ summaryData: payload.sections, aiEvaluation: payload.aiEvaluation }));
+        return;
+    }
+    if (type === 'ai-evaluation') {
+        res.json(ok({ evaluation: payload.aiEvaluation }));
+        return;
+    }
+    if (!Object.prototype.hasOwnProperty.call(payload.sections, type)) {
+        res.status(400).json({ EPF_code: 4007, EPF_description: 'type参数无效' });
+        return;
+    }
+
+    res.json(ok(payload.sections[type]));
 });
 
 app.post('/year-summary/ai-evaluation', (req, res) => {
     const ecid = String(req.body?.ecid || MOCK_PLAYER.ecid);
     const year = toInt(req.body?.year, 2025);
     const text = `${ecid} 在 ${year} 年表现稳定，沟通积极，值得继续保持。`;
-    res.json(ok({ aiEvaluation: text, data: { aiEvaluation: text } }));
+    res.json(ok({ aiEvaluation: text }));
 });
 
 app.post('/year-summary/calculate-title', (req, res) => {
@@ -3065,16 +4347,21 @@ app.post('/year-summary/calculate-title', (req, res) => {
 app.post('/year-summary/share-link', (req, res) => {
     const ecid = String(req.body?.ecid || MOCK_PLAYER.ecid);
     const year = toInt(req.body?.year, 2025);
-    const types = Array.isArray(req.body?.types) ? req.body.types : ['basic-info'];
+    const types = Array.isArray(req.body?.types)
+        ? req.body.types
+        : typeof req.body?.type === 'string'
+          ? [req.body.type]
+          : ['basic-info'];
+    const validHours = toInt(req.body?.validHours, 168);
     const tokenPayload = {
         ecid,
         year,
-        types,
-        exp: Date.now() + Number(req.body?.validHours || 168) * 3600 * 1000,
+        type: types.join(','),
+        exp: Date.now() + validHours * 3600 * 1000,
     };
     const token = base64UrlEncode(JSON.stringify(tokenPayload));
     const shareLink = `${FRONTEND_USER_URL}/annual-report/share?token=${token}`;
-    res.json(ok({ data: { shareLink }, shareLink }));
+    res.json(ok({ shareLink, expiresInHours: validHours }));
 });
 
 app.get('/year-summary/share', (req, res) => {
@@ -3087,13 +4374,41 @@ app.get('/year-summary/share', (req, res) => {
         : null;
     const ecid = decoded?.ecid || MOCK_PLAYER.ecid;
     const year = decoded?.year || 2025;
-
+    const type = String(
+        decoded?.type || (Array.isArray(decoded?.types) ? decoded.types.join(',') : 'all')
+    );
+    const types = type
+        .split(',')
+        .map(item => item.trim())
+        .filter(Boolean);
     const summary = buildYearSummaryPayload(ecid, year, 'all');
+
+    if (types.length === 1 && types[0] === 'ai-evaluation') {
+        res.json(ok({ data: { year, aiEvaluation: summary.aiEvaluation } }));
+        return;
+    }
+
+    const selectedSections = types.includes('all')
+        ? summary.sections
+        : Object.fromEntries(
+              types
+                  .filter(section => section !== 'ai-evaluation')
+                  .filter(section =>
+                      Object.prototype.hasOwnProperty.call(summary.sections, section)
+                  )
+                  .map(section => [section, summary.sections[section]])
+          );
     res.json(
         ok({
-            data: summary.data,
-            aiEvaluation: summary.aiEvaluation,
-            type: Array.isArray(decoded?.types) ? decoded.types.join(',') : 'all',
+            data: {
+                data: selectedSections,
+                year,
+                aiEvaluation:
+                    types.includes('all') || types.includes('ai-evaluation')
+                        ? summary.aiEvaluation
+                        : undefined,
+                type,
+            },
         })
     );
 });
@@ -3333,20 +4648,19 @@ app.get('/staff/alias', (_req, res) => {
 
 app.put('/staff/alias', (req, res) => {
     const body = req.body || {};
-    const number = body.number != null ? String(body.number) : null;
-    if (number != null && number !== String(MOCK_USER.userid)) {
-        res.status(403).json({ EPF_code: 403, EPF_description: '无权限操作该员工别名' });
+    if (Object.prototype.hasOwnProperty.call(body, 'number')) {
+        res.status(400).json({ EPF_code: 1004, EPF_description: 'number参数已不再支持' });
         return;
     }
     const id = toInt(body.id, 0);
-    const name = String(body.name || 'Mock客服');
+    const name = formatMockStaffNickname(body.name);
     if (id > 0) {
         const idx = state.staffAliases.findIndex(item => item.id === id);
         if (idx >= 0) {
             const uid = state.staffAliases[idx].uid;
             state.staffAliases[idx] = {
                 ...state.staffAliases[idx],
-                alias: `${name} #${uid}`,
+                alias: formatMockStaffDisplayName(uid, name),
                 updated_at: nowText(),
                 updated_by: String(MOCK_USER.userid),
             };
@@ -3357,7 +4671,7 @@ app.put('/staff/alias', (req, res) => {
         state.staffAliases.unshift({
             id: nextId,
             uid,
-            alias: `${name} #${uid}`,
+            alias: formatMockStaffDisplayName(uid, name),
             is_default: false,
             in_random_pool: true,
             updated_at: nowText(),
@@ -3411,6 +4725,86 @@ app.put('/staff/alias/random-setting', (req, res) => {
         item.in_random_pool = state.staffRandomSetting.selected_alias_ids.includes(item.id);
     });
     res.json(ok({ data: clone(state.staffRandomSetting) }));
+});
+
+// ---------------------------- 公开演示模板库 ----------------------------
+
+app.get('/ticket-quality/templates/channels', (_req, res) => {
+    const channels = Array.from(
+        new Set(state.ticketTemplates.map(template => template.channel).filter(Boolean))
+    ).sort();
+    res.json(ok({ channels }));
+});
+
+app.get('/ticket-quality/templates', (req, res) => {
+    const keyword = String(req.query.keyword || '')
+        .trim()
+        .toLowerCase();
+    const channel = String(req.query.channel || '').trim();
+    const page = Math.max(1, toInt(req.query.page, 1));
+    const pageSize = Math.min(200, Math.max(1, toInt(req.query.pageSize, 50)));
+    const filtered = state.ticketTemplates.filter(template => {
+        if (channel && template.channel !== channel) return false;
+        if (!keyword) return true;
+        return [template.id, template.name, template.channel, template.scenario, template.body]
+            .filter(Boolean)
+            .some(value => String(value).toLowerCase().includes(keyword));
+    });
+    const start = (page - 1) * pageSize;
+    res.json(
+        ok({
+            templates: clone(filtered.slice(start, start + pageSize)),
+            total: filtered.length,
+            page,
+            pageSize,
+        })
+    );
+});
+
+app.post('/ticket-quality/templates', (req, res) => {
+    const body = req.body || {};
+    const id = String(body.id || '').trim();
+    const name = String(body.name || '').trim();
+    const channel = String(body.channel || '').trim();
+    const templateBody = String(body.body || '').trim();
+    if (!id || !name || !channel || !templateBody) {
+        res.status(400).json({
+            EPF_code: 4007,
+            EPF_description: 'id、name、channel 和 body 为必填项',
+        });
+        return;
+    }
+    const template = {
+        id,
+        channel,
+        groupName: body.groupName ? String(body.groupName) : channel,
+        scenario: body.scenario ? String(body.scenario) : null,
+        name,
+        difficulty: body.difficulty ? String(body.difficulty) : null,
+        outcome: body.outcome ? String(body.outcome) : null,
+        publicReply: body.publicReply !== false,
+        variables: Array.isArray(body.variables)
+            ? body.variables.map(value => String(value).trim()).filter(Boolean)
+            : [],
+        body: templateBody,
+        internalAction: body.internalAction ? String(body.internalAction) : null,
+        recommendedNextAction: body.recommendedNextAction
+            ? String(body.recommendedNextAction)
+            : null,
+        whenToUse: body.whenToUse ? String(body.whenToUse) : null,
+        raw: body.raw && typeof body.raw === 'object' ? clone(body.raw) : {},
+        sourceTitle: null,
+        sourceCreatedAt: null,
+        sourceMonth: null,
+        updatedAt: nowIso(),
+    };
+    const existingIndex = state.ticketTemplates.findIndex(item => item.id === id);
+    if (existingIndex >= 0) {
+        state.ticketTemplates[existingIndex] = template;
+    } else {
+        state.ticketTemplates.unshift(template);
+    }
+    res.json(ok({ template: clone(template) }));
 });
 
 // ---------------------------- 快捷语相关 ----------------------------
@@ -3569,6 +4963,47 @@ app.post('/wiki/admin/unbind', (req, res) => {
     res.json(ok({ message: '管理员解绑成功(mock)' }));
 });
 
+// ---------------------------- EC 小助手（QQ-RL-BOT）快捷绑定 ----------------------------
+
+// 内存态：code -> ecid（仅 mock 调试用，进程重启即清空，不含真实业务数据）
+const botBindCodes: Record<string, string> = {};
+
+app.get('/botbind/vercode', (req, res) => {
+    const ecid = String(req.query.ecid || MOCK_PLAYER.ecid);
+    const code = String(Math.floor(Math.random() * 900000) + 100000);
+    botBindCodes[code] = ecid;
+    res.json(
+        ok({
+            data: {
+                code: Number(code),
+                ecid,
+                expireTime: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+            },
+        })
+    );
+});
+
+app.post('/botbind/redeem', (req, res) => {
+    const code = String(req.body?.code || '');
+    const ecid = botBindCodes[code];
+    if (!ecid) {
+        res.json({
+            EPF_code: 1002,
+            EPF_description: '验证码错误或已被使用',
+            message: '验证码无效或已过期',
+        });
+        return;
+    }
+    delete botBindCodes[code];
+    res.json(ok({ data: { ecid } }));
+});
+
+app.get('/botbind/ecid-status', (req, res) => {
+    const ecid = String(req.query.ecid || '');
+    // mock：仅 MOCK_PLAYER.ecid 视为已绑定 UC（正常态），其余返回 false
+    res.json(ok({ data: { bound: ecid === MOCK_PLAYER.ecid } }));
+});
+
 // ---------------------------- 邮件验证 / 账号恢复 ----------------------------
 
 app.post('/email-verification/send', (_req, res) => {
@@ -3622,6 +5057,33 @@ app.get('/proxy/bilibili/video/:bv', (req, res) => {
             playCount: 12345,
             likeCount: 678,
             pubdate: nowText(),
+        })
+    );
+});
+
+app.get('/proxy/douyin/convert-link', (req, res) => {
+    const url = String(req.query.url || 'https://v.douyin.com/mock');
+    const awemeId = '7639301613173083435';
+    res.json(
+        ok({
+            url: `https://www.douyin.com/video/${awemeId}`,
+            awemeId,
+            source: url,
+        })
+    );
+});
+
+app.get('/proxy/douyin/video/:awemeId', (req, res) => {
+    const awemeId = String(req.params.awemeId || '7639301613173083435');
+    res.json(
+        ok({
+            awemeId,
+            title: 'Mock 抖音视频标题',
+            up: 'Mock抖音作者',
+            coverUrl: null,
+            videoUrl: `https://www.douyin.com/video/${awemeId}`,
+            pubdate: '',
+            playerUrl: `https://open.douyin.com/player/video?vid=${awemeId}&autoplay=0`,
         })
     );
 });
@@ -3807,6 +5269,153 @@ app.post('/tlgift/items/upload-csv', (_req, res) => {
     res.json(ok({ message: 'CSV 上传解析成功(mock)' }));
 });
 
+// ---------------------------- 游戏数据查询 ----------------------------
+
+app.get('/ec/gamedata/matches', (req, res) => {
+    const game = String(req.query.game || 'runelegend');
+    const page = parseInt(String(req.query.page || '1'));
+    const pageSize = parseInt(String(req.query.pageSize || '10'));
+
+    const mockMatches = Array.from({ length: 5 }, (_, i) => ({
+        _id: `match_${i}`,
+        sessionId: `session_${Date.now()}_${i}`,
+        gameType: `${game}_mode_${i % 3}`,
+        mapName: `$$${game}.map.${i}$$`,
+        gameMode: `${game}_mode_${i % 3}`,
+        startTime: new Date(Date.now() - i * 86400000).toISOString(),
+        endTime: new Date(Date.now() - i * 86400000 + 1800000).toISOString(),
+        totalPlayers: 4 + (i % 4),
+        win: i % 2 === 0,
+        difficulty: ['NORMAL', 'HARD', 'HELL'][i % 3],
+        levelPassed: 3 + (i % 5),
+        levelTotal: 6,
+    }));
+
+    res.json(
+        ok({
+            data: mockMatches.slice((page - 1) * pageSize, page * pageSize),
+            pagination: {
+                page,
+                pageSize,
+                total: mockMatches.length,
+            },
+        })
+    );
+});
+
+app.get('/ec/gamedata/match-detail', (req, res) => {
+    const sessionId = String(req.query.sessionId || '');
+    if (!sessionId) {
+        res.json({ EPF_code: 2001, EPF_description: '缺少参数' });
+        return;
+    }
+
+    const mockPlayers = [
+        {
+            ecId: 'player1',
+            playerAlias: 'MockPlayer1',
+            winTeam: true,
+            kills: 15,
+            fellDownTimes: 2,
+            totemTimes: 1,
+            totalAttack: 50,
+            totalDamaged: 30,
+            finalScore: 120,
+            addCoins: 50,
+        },
+        {
+            ecId: 'player2',
+            playerAlias: 'MockPlayer2',
+            winTeam: true,
+            kills: 12,
+            fellDownTimes: 1,
+            totemTimes: 0,
+            totalAttack: 45,
+            totalDamaged: 25,
+            finalScore: 100,
+            addCoins: 45,
+        },
+        {
+            ecId: 'player3',
+            playerAlias: 'MockPlayer3',
+            winTeam: false,
+            kills: 8,
+            fellDownTimes: 3,
+            totemTimes: 2,
+            totalAttack: 35,
+            totalDamaged: 40,
+            finalScore: 60,
+            addCoins: 20,
+        },
+    ];
+
+    res.json(
+        ok({
+            data: {
+                match: {
+                    _id: 'detail_match_1',
+                    sessionId,
+                    gameType: 'runelegend_mode_0',
+                    mapName: '$$runelegend.map.1$$',
+                    gameMode: 'runelegend_mode_0',
+                    startTime: new Date(Date.now() - 3600000).toISOString(),
+                    endTime: new Date().toISOString(),
+                    totalPlayers: 3,
+                    win: true,
+                    difficulty: 'HARD',
+                    levelPassed: 5,
+                    levelTotal: 6,
+                },
+                players: mockPlayers,
+            },
+        })
+    );
+});
+
+app.get('/ec/gamedata/stats', (req, res) => {
+    const ecid = String(req.query.ecid || '');
+    if (!ecid) {
+        res.json({ EPF_code: 2001, EPF_description: '缺少参数' });
+        return;
+    }
+    res.json(
+        ok({
+            data: {
+                bedwars: {
+                    coin: 50000,
+                    fragment: 1200,
+                    key: 45,
+                    destroyBed: 350,
+                    totalKill: 2800,
+                    totalWin: 180,
+                },
+                skywars: {
+                    coin: 30000,
+                    fragment: 800,
+                    key: 25,
+                },
+            },
+        })
+    );
+});
+
+app.get('/ec/gamedata/score', (req, res) => {
+    const ecid = String(req.query.ecid || '');
+    if (!ecid) {
+        res.json({ EPF_code: 2001, EPF_description: '缺少参数' });
+        return;
+    }
+    res.json(
+        ok({
+            data: {
+                weekly: 289,
+                monthly: 289,
+                forever: 10539,
+            },
+        })
+    );
+});
+
 // ---------------------------- 图片辅助接口 ----------------------------
 
 app.post('/utils/image/fetch-to-public', (_req, res) => {
@@ -3838,6 +5447,10 @@ app.use((req, res) => {
     );
 });
 
-app.listen(PORT, () => {
-    console.log(`[mock-backend] running at http://localhost:${PORT}`);
-});
+export { app };
+
+if (require.main === module) {
+    app.listen(PORT, HOST, () => {
+        console.log(`[mock-backend] running at http://${HOST}:${PORT}`);
+    });
+}

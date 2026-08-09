@@ -1,28 +1,24 @@
 // noinspection SpellCheckingInspection
 
-import React, { ReactNode, useEffect, useState, useMemo } from 'react';
-import dayjs from 'dayjs';
+import React, { ReactNode, useState, useMemo } from 'react';
 
 import {
+    App,
     Button,
     ConfigProvider,
     Descriptions,
     Flex,
-    Image,
     Skeleton,
     Space,
-    Spin,
     Statistic,
     Steps,
     Tag,
     Timeline,
     Tooltip,
     Typography,
-    Modal,
-    message,
+    Grid,
 } from 'antd';
 import { gLang } from '@common/language';
-import { VideoPlayerComponent } from '@common/components/Common';
 import { fetchData } from '@common/axiosConfig';
 import {
     ltransTicketDetailDotColor,
@@ -33,7 +29,6 @@ import {
     ltransTicketStatusForUser,
     ltransTicketType,
 } from '@common/languageTrans';
-import { generateTemporaryUrl } from '@common/utils/uploadUtils';
 import { HTMLComponent } from '@common/components/Common';
 import { ArrowUpOutlined, DeleteOutlined, TagOutlined } from '@ant-design/icons';
 import {
@@ -44,8 +39,36 @@ import {
     TicketPriority,
 } from '@ecuc/shared/types/ticket.types';
 import MonthlyLinkVideoModal from '../pages/media/components/media-ticket/MonthlyLinkVideoModal';
+// 抖音作品链接解析按钮（与 B 站 BV 预览同模式）
+import { extractDouyinAwemeId, extractDouyinUrlFromText } from '@common/utils/mediaVideoLink';
 import { SystemMessageDisplay } from '@common/components/SystemMessageDisplay';
+import { AttachmentPreview } from '@common/components/AttachmentPreview';
 import { getMessageStyleConfig } from '@ecuc/shared/constants/system-message.constants';
+import {
+    getSpecialTicketChannel,
+    isSpecialTicketChannel,
+    SPECIAL_TICKET_UI_COPY,
+} from '@ecuc/shared/constants/special-ticket-channel.constants';
+import { ResponsiveModal } from '@common/components/Overlay';
+import { sanitizeUserHtml } from '@common/utils/sanitizeUserHtml';
+
+type TicketDetailItem = NonNullable<Ticket['details']>[number];
+
+const REPUTATION_SYSTEM_NOTICE_MARKERS = [
+    gLang('ticketDetail.reputationNoticeMarkers.changed'),
+    gLang('ticketDetail.reputationNoticeMarkers.ticketReputation'),
+    gLang('ticketDetail.reputationNoticeMarkers.currentScore'),
+    gLang('ticketDetail.reputationNoticeMarkers.status'),
+    gLang('ticketDetail.reputationNoticeMarkers.legacyReputation'),
+    gLang('ticketDetail.reputationNoticeMarkers.legacyTitle'),
+    gLang('ticketDetail.reputationNoticeMarkers.legacyCurrentScore'),
+];
+
+const isReputationSystemNotice = (detail: TicketDetailItem): boolean =>
+    detail.action === TicketAction.Reply &&
+    detail.operator === 'SYSTEM' &&
+    typeof detail.content === 'string' &&
+    REPUTATION_SYSTEM_NOTICE_MARKERS.some(marker => detail.content.includes(marker));
 
 const TicketDetailComponent: React.FC<{
     ticket?: Ticket;
@@ -53,10 +76,14 @@ const TicketDetailComponent: React.FC<{
     onRefresh?: () => void;
     onApplyAIDraft?: (content: string) => void;
     onExecuteAIAction?: (actionJson: string) => void;
-}> = ({ ticket, isAdmin, onRefresh, onApplyAIDraft, onExecuteAIAction }) => {
+    /** 刚通过增量同步到达的消息 id，用于聊天式入场动画 */
+    freshDetailIds?: ReadonlySet<number>;
+}> = ({ ticket, isAdmin, onRefresh, onApplyAIDraft, onExecuteAIAction, freshDetailIds }) => {
     const { Paragraph, Text } = Typography;
+    const screens = Grid.useBreakpoint();
+    const isMobile = !screens.sm;
 
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
     const [revokeModalVisible, setRevokeModalVisible] = useState(false);
     const [revokeId, setRevokeId] = useState<number | null>(null);
 
@@ -91,6 +118,8 @@ const TicketDetailComponent: React.FC<{
     };
     const [modalOpen, setModalOpen] = useState(false);
     const [bv, setBv] = useState<string | null>(null);
+    const [awemeId, setAwemeId] = useState<string | null>(null);
+    const [douyinUrl, setDouyinUrl] = useState<string | null>(null);
 
     // 受控“确认执行AI操作建议”模态框，以继承 ConfigProvider 主题（暗黑模式）
     const [aiConfirmOpen, setAiConfirmOpen] = useState(false);
@@ -180,7 +209,10 @@ const TicketDetailComponent: React.FC<{
                     break;
                 case TicketStatus.AutoAccept:
                     steps.push({
-                        title: gLang('ticket.status.A'),
+                        title:
+                            ticket.type === TicketType.Suggestion
+                                ? gLang('ticket.suggestionAccepted')
+                                : gLang('ticket.status.A'),
                         description: ticket.complete_time,
                     });
                     current = 1;
@@ -212,7 +244,10 @@ const TicketDetailComponent: React.FC<{
                         description: ticket.assigned_time,
                     });
                     steps.push({
-                        title: gLang('ticket.status.P'),
+                        title:
+                            ticket.type === TicketType.Suggestion
+                                ? gLang('ticket.suggestionAccepted')
+                                : gLang('ticket.status.P'),
                         description: ticket.complete_time,
                     });
                     current = 2;
@@ -297,41 +332,83 @@ const TicketDetailComponent: React.FC<{
 
         // 不在此处插入内联链接，统一在后续拆分渲染阶段处理
 
-        const displayedContentPattern =
-            />(https?:\/\/www\.bilibili\.com\/video\/BV([a-zA-Z0-9]+))</g;
-        if (displayedContentPattern.test(processed)) {
-            const bvs = processed
-                .match(displayedContentPattern)
-                ?.map(match =>
-                    match.replace(/>|</g, '').replace(/https?:\/\/www\.bilibili\.com\/video\//, '')
+        const previewButtons: ReactNode[] = [];
+
+        const bilibiliPattern = />(https?:\/\/(?:www\.)?bilibili\.com\/video\/(BV[a-zA-Z0-9]+))</g;
+        const biliMatches = processed.match(bilibiliPattern);
+        if (biliMatches) {
+            const bvs = biliMatches.map(match =>
+                match.replace(/>|</g, '').replace(/https?:\/\/(?:www\.)?bilibili\.com\/video\//, '')
+            );
+            bvs.forEach(id => {
+                previewButtons.push(
+                    <span key={`bv_${id}`} style={{ display: 'inline-flex', alignItems: 'center' }}>
+                        <span
+                            style={{ marginLeft: 8, cursor: 'pointer' }}
+                            onClick={() => {
+                                setAwemeId(null);
+                                setBv(id);
+                                setModalOpen(true);
+                            }}
+                        >
+                            <svg width="30" height="30" viewBox="0 0 1024 1024" fill="currentColor">
+                                <path d="M512 128C300.3 128 128 300.3 128 512s172.3 384 384 384 384-172.3 384-384S723.7 128 512 128zm0 704c-176.7 0-320-143.3-320-320s143.3-320 320-320 320 143.3 320 320-143.3 320-320 320zm0-480c-88.4 0-160 71.6-160 160s71.6 160 160 160 160-71.6 160-160-71.6-160-160-160zm0 256c-53 0-96-43-96-96s43-96 96-96 96 43 96 96-43 96-96 96z" />
+                            </svg>
+                        </span>
+                    </span>
                 );
+            });
+        }
+
+        const douyinPattern = />(https?:\/\/(?:[\w.-]+\.)?(?:douyin\.com|iesdouyin\.com)[^<\s]*)/g;
+        const douyinMatches = processed.match(douyinPattern);
+        if (douyinMatches) {
+            const urls = Array.from(
+                new Set(
+                    douyinMatches
+                        .map(match => {
+                            const raw = match.replace(/>|</g, '');
+                            return extractDouyinUrlFromText(raw) || raw;
+                        })
+                        .filter(Boolean)
+                )
+            );
+            urls.forEach(url => {
+                const id = extractDouyinAwemeId(url);
+                previewButtons.push(
+                    <span
+                        key={`dy_${id || url}`}
+                        style={{ display: 'inline-flex', alignItems: 'center' }}
+                    >
+                        <span
+                            style={{ marginLeft: 8, cursor: 'pointer' }}
+                            onClick={() => {
+                                setBv(null);
+                                if (id) {
+                                    setAwemeId(id);
+                                    setDouyinUrl(null);
+                                } else {
+                                    setAwemeId(null);
+                                    setDouyinUrl(url);
+                                }
+                                setModalOpen(true);
+                            }}
+                        >
+                            <svg width="30" height="30" viewBox="0 0 1024 1024" fill="currentColor">
+                                <path d="M512 128C300.3 128 128 300.3 128 512s172.3 384 384 384 384-172.3 384-384S723.7 128 512 128zm0 704c-176.7 0-320-143.3-320-320s143.3-320 320-320 320 143.3 320 320-143.3 320-320 320zm0-480c-88.4 0-160 71.6-160 160s71.6 160 160 160 160-71.6 160-160-71.6-160-160-160zm0 256c-53 0-96-43-96-96s43-96 96-96 96 43 96 96-43 96-96 96z" />
+                            </svg>
+                        </span>
+                    </span>
+                );
+            });
+        }
+
+        if (previewButtons.length > 0) {
             return (
                 <Space direction="horizontal" size="small" align="center">
                     <HTMLComponent content={processed} />
                     <Space direction="horizontal" size="small">
-                        {bvs?.map(bv => (
-                            <span
-                                key={`bv_${bv}`}
-                                style={{ display: 'inline-flex', alignItems: 'center' }}
-                            >
-                                <span
-                                    style={{ marginLeft: 8, cursor: 'pointer' }}
-                                    onClick={() => {
-                                        setModalOpen(true);
-                                        setBv(bv);
-                                    }}
-                                >
-                                    <svg
-                                        width="30"
-                                        height="30"
-                                        viewBox="0 0 1024 1024"
-                                        fill="currentColor"
-                                    >
-                                        <path d="M512 128C300.3 128 128 300.3 128 512s172.3 384 384 384 384-172.3 384-384S723.7 128 512 128zm0 704c-176.7 0-320-143.3-320-320s143.3-320 320-320 320 143.3 320 320-143.3 320-320 320zm0-480c-88.4 0-160 71.6-160 160s71.6 160 160 160 160-71.6 160-160-71.6-160-160-160zm0 256c-53 0-96-43-96-96s43-96 96-96 96 43 96 96-43 96-96 96z" />
-                                    </svg>
-                                </span>
-                            </span>
-                        ))}
+                        {previewButtons}
                     </Space>
                 </Space>
             );
@@ -364,7 +441,10 @@ const TicketDetailComponent: React.FC<{
                             );
                         }
                         return (
-                            <span key={`txt_${idx}`} dangerouslySetInnerHTML={{ __html: part }} />
+                            <span
+                                key={`txt_${idx}`}
+                                dangerouslySetInnerHTML={{ __html: sanitizeUserHtml(part) }}
+                            />
                         );
                     })}
                 </span>
@@ -376,8 +456,8 @@ const TicketDetailComponent: React.FC<{
 
     return (
         <>
-            {contextHolder}
-            <Modal
+            <ResponsiveModal
+                size="compact"
                 title={gLang('ticketDetail.revokeConfirmTitle')}
                 open={revokeModalVisible}
                 onOk={handleRevoke}
@@ -390,10 +470,10 @@ const TicketDetailComponent: React.FC<{
                 okButtonProps={{ danger: true }}
             >
                 <p>{gLang('ticketDetail.revokeConfirm')}</p>
-            </Modal>
+            </ResponsiveModal>
             <Space direction="vertical" style={{ width: '100%' }}>
                 <Space size="small" wrap>
-                    <Tag color={ltransTicketStatusColor(ticket?.status)}>
+                    <Tag color={ltransTicketStatusColor(ticket?.status, ticket?.type)}>
                         {ticket
                             ? ltransTicketStatusForUser(
                                   ticket.status,
@@ -406,14 +486,24 @@ const TicketDetailComponent: React.FC<{
                     <Tag color={ltransTicketPriorityColor(ticket?.priority)}>
                         {ticket ? ltransTicketPriority(ticket.priority) : '...'}
                     </Tag>
+                    {ticket && isSpecialTicketChannel(ticket.type) && (
+                        <Tag color="red">{SPECIAL_TICKET_UI_COPY.specialTicketTag}</Tag>
+                    )}
                 </Space>
                 <Statistic
+                    role="heading"
+                    aria-level={isAdmin ? 2 : 1}
                     loading={!ticket}
                     title={
                         ticket ? (
                             // GU类型工单隐藏TID
                             ticket.type === TicketType.Feedback ? (
                                 ltransTicketType(ticket.type)
+                            ) : isSpecialTicketChannel(ticket.type) ? (
+                                gLang('ticket.TID') +
+                                ticket.tid +
+                                ' - ' +
+                                getSpecialTicketChannel(ticket.type)?.name
                             ) : (
                                 gLang('ticket.TID') +
                                 ticket.tid +
@@ -425,58 +515,93 @@ const TicketDetailComponent: React.FC<{
                         )
                     }
                     value={ticket ? (ticket.title ?? '') : 'Loading...'}
+                    valueStyle={{
+                        fontSize: isMobile ? 24 : 32,
+                        lineHeight: 1.32,
+                        overflowWrap: 'anywhere',
+                        wordBreak: 'break-word',
+                    }}
                     formatter={(val: any) => renderTextWithTidLinks(String(val), true)}
                 />
                 {ticket && (
-                    <Descriptions>
-                        {![TicketType.Consultation].includes(ticket.type) && (
-                            <Descriptions.Item label={gLang('ticketList.account.' + ticket.type)}>
-                                {ticket.initiator == '' ? 'N/A' : ticket.initiator}
+                    <Descriptions column={isMobile ? 1 : undefined}>
+                        {isSpecialTicketChannel(ticket.type) && ticket.initiator && (
+                            <Descriptions.Item label={gLang('ticketList.account.special')}>
+                                {ticket.initiator}
                             </Descriptions.Item>
                         )}
-                        {[
-                            TicketType.ReportPlayer,
-                            TicketType.ReportStaff,
-                            TicketType.Others,
-                            TicketType.MediaMonthlyReport,
-                            TicketType.MediaAudit,
-                        ].includes(ticket.type) && (
-                            <Descriptions.Item label={gLang('ticketList.target.' + ticket.type)}>
-                                {ticket.target == ''
-                                    ? 'N/A'
-                                    : renderTextWithTidLinks(ticket.target)}
+                        {isSpecialTicketChannel(ticket.type) && ticket.target && (
+                            <Descriptions.Item label={gLang('ticketList.target.special')}>
+                                {renderTextWithTidLinks(ticket.target)}
                             </Descriptions.Item>
                         )}
-                        {ticket.type === TicketType.WikiBinding && (
-                            <Descriptions.Item label={gLang('ticketList.target.' + ticket.type)}>
-                                {(() => {
-                                    const wikiUsername = ticket.target || 'N/A';
-                                    // 从工单详情中提取WIKI用户ID
-                                    let wikiUserid: number | null = null;
-                                    if (ticket.details && ticket.details.length > 0) {
-                                        const firstDetail = ticket.details[0];
-                                        if (firstDetail && firstDetail.content) {
-                                            const useridMatch =
-                                                firstDetail.content.match(/WIKI用户ID:\s*(\d+)/);
-                                            if (useridMatch && useridMatch[1]) {
-                                                wikiUserid = parseInt(useridMatch[1], 10);
+                        {!isSpecialTicketChannel(ticket.type) &&
+                            ![TicketType.Consultation].includes(ticket.type) && (
+                                <Descriptions.Item
+                                    label={gLang('ticketList.account.' + ticket.type)}
+                                >
+                                    {ticket.initiator == '' ? 'N/A' : ticket.initiator}
+                                </Descriptions.Item>
+                            )}
+                        {!isSpecialTicketChannel(ticket.type) &&
+                            [
+                                TicketType.ReportPlayer,
+                                TicketType.ReportStaff,
+                                TicketType.Others,
+                                TicketType.MediaMonthlyReport,
+                                TicketType.MediaAudit,
+                            ].includes(ticket.type) && (
+                                <Descriptions.Item
+                                    label={gLang('ticketList.target.' + ticket.type)}
+                                >
+                                    {ticket.target == ''
+                                        ? 'N/A'
+                                        : renderTextWithTidLinks(ticket.target)}
+                                </Descriptions.Item>
+                            )}
+                        {!isSpecialTicketChannel(ticket.type) &&
+                            ticket.type === TicketType.WikiBinding && (
+                                <Descriptions.Item
+                                    label={gLang('ticketList.target.' + ticket.type)}
+                                >
+                                    {(() => {
+                                        const wikiUsername = ticket.target || 'N/A';
+                                        // 从工单详情中提取WIKI用户ID
+                                        let wikiUserid: number | null = null;
+                                        if (ticket.details && ticket.details.length > 0) {
+                                            const firstDetail = ticket.details[0];
+                                            if (firstDetail && firstDetail.content) {
+                                                const useridMatch =
+                                                    firstDetail.content.match(
+                                                        /WIKI用户ID:\s*(\d+)/
+                                                    );
+                                                if (useridMatch && useridMatch[1]) {
+                                                    wikiUserid = parseInt(useridMatch[1], 10);
+                                                }
                                             }
                                         }
-                                    }
-                                    return wikiUserid
-                                        ? `${wikiUsername} (ID: ${wikiUserid})`
-                                        : wikiUsername;
-                                })()}
-                            </Descriptions.Item>
-                        )}
+                                        return wikiUserid
+                                            ? `${wikiUsername} (ID: ${wikiUserid})`
+                                            : wikiUsername;
+                                    })()}
+                                </Descriptions.Item>
+                            )}
                     </Descriptions>
                 )}
                 {/* GU类型工单不显示处理流程图，显示反馈状态 */}
                 {ticket?.type !== TicketType.Feedback && (
-                    <Steps current={current} status={status} items={steps} />
+                    <Steps
+                        current={current}
+                        status={status}
+                        items={steps}
+                        direction={isMobile ? 'vertical' : 'horizontal'}
+                    />
                 )}
                 {ticket?.type === TicketType.Feedback && (
-                    <Tag color={ltransTicketStatusColor(ticket.status)} style={{ marginTop: 16 }}>
+                    <Tag
+                        color={ltransTicketStatusColor(ticket.status, ticket.type)}
+                        style={{ marginTop: 16 }}
+                    >
                         {gLang('feedback.feedbackStatus')}:{' '}
                         {ltransTicketStatusForUser(
                             ticket.status,
@@ -501,62 +626,91 @@ const TicketDetailComponent: React.FC<{
                             key={'ticketList'}
                             style={{ marginTop: '10px' }}
                             items={[
-                                ...(ticket.details?.map((detail, index) => ({
-                                    key: index,
-                                    color: ltransTicketDetailDotColor(detail.action),
-                                    children: (
-                                        <Typography id={`feedback-detail-${detail.id}`}>
-                                            {(detail.action === TicketAction.Reply ||
-                                                detail.action === TicketAction.Withdraw ||
-                                                detail.action === TicketAction.Note) && (
-                                                <Paragraph
-                                                    style={{
-                                                        marginBottom: '8px',
-                                                        position: 'relative',
-                                                    }}
-                                                >
-                                                    {/* GU类型工单的官方回复标识 */}
-                                                    {ticket.type === TicketType.Feedback &&
-                                                        detail.operator && (
-                                                            <Button
-                                                                type="text"
-                                                                icon={<TagOutlined />}
-                                                                style={{
-                                                                    position: 'absolute',
-                                                                    right: 0,
-                                                                    top: 0,
-                                                                    color: '#1890ff',
-                                                                    fontSize: '16px',
-                                                                    padding: '0 4px',
-                                                                    height: 'auto',
-                                                                    lineHeight: 1,
-                                                                    zIndex: 10,
-                                                                }}
-                                                                onClick={() => {
-                                                                    // 滚动到该回复位置
-                                                                    const element =
-                                                                        document.getElementById(
-                                                                            `feedback-detail-${detail.id}`
-                                                                        );
-                                                                    if (element) {
-                                                                        element.scrollIntoView({
-                                                                            behavior: 'smooth',
-                                                                            block: 'center',
-                                                                        });
+                                ...(ticket.details
+                                    ?.filter(detail => isAdmin || !isReputationSystemNotice(detail))
+                                    .map(detail => {
+                                        const isFresh = Boolean(freshDetailIds?.has(detail.id));
+                                        return {
+                                            key: detail.id,
+                                            color: ltransTicketDetailDotColor(detail.action),
+                                            children: (
+                                            <Typography
+                                                id={`feedback-detail-${detail.id}`}
+                                                className={
+                                                    isFresh ? 'ec-ticket-detail-fresh' : undefined
+                                                }
+                                            >
+                                                {(detail.action === TicketAction.Reply ||
+                                                    detail.action === TicketAction.Withdraw ||
+                                                    detail.action === TicketAction.Note) && (
+                                                    <Paragraph
+                                                        style={{
+                                                            marginBottom: '8px',
+                                                            position: 'relative',
+                                                            overflowWrap: 'anywhere',
+                                                        }}
+                                                    >
+                                                        {/* GU类型工单的官方回复标识 */}
+                                                        {ticket.type === TicketType.Feedback &&
+                                                            detail.operator && (
+                                                                <Button
+                                                                    type="text"
+                                                                    icon={<TagOutlined />}
+                                                                    style={{
+                                                                        position: 'absolute',
+                                                                        right: 0,
+                                                                        top: 0,
+                                                                        color: '#1890ff',
+                                                                        fontSize:
+                                                                            'var(--ec-font-md)',
+                                                                        padding: '0 4px',
+                                                                        height: 'auto',
+                                                                        lineHeight: 1,
+                                                                        zIndex: 'var(--ec-z-raised)',
+                                                                    }}
+                                                                    onClick={() => {
+                                                                        // 滚动到该回复位置
+                                                                        const element =
+                                                                            document.getElementById(
+                                                                                `feedback-detail-${detail.id}`
+                                                                            );
+                                                                        if (element) {
+                                                                            element.scrollIntoView({
+                                                                                behavior: 'smooth',
+                                                                                block: 'center',
+                                                                            });
+                                                                        }
+                                                                    }}
+                                                                    title={
+                                                                        gLang(
+                                                                            'feedback.officialReply'
+                                                                        ) +
+                                                                        ' - ' +
+                                                                        gLang(
+                                                                            'feedback.jumpToReply'
+                                                                        )
                                                                     }
-                                                                }}
-                                                                title={
-                                                                    gLang(
-                                                                        'feedback.officialReply'
-                                                                    ) +
-                                                                    ' - ' +
-                                                                    gLang('feedback.jumpToReply')
-                                                                }
-                                                            />
-                                                        )}
-                                                    <Flex align="center" gap="small" wrap>
-                                                        {detail.operator ? (
-                                                            <Tooltip title={detail.operator}>
+                                                                />
+                                                            )}
+                                                        <Flex align="center" gap="small" wrap>
+                                                            {detail.operator ? (
+                                                                <Tooltip title={detail.operator}>
+                                                                    <span
+                                                                        style={{
+                                                                            fontWeight: 'bold',
+                                                                            color:
+                                                                                detail.action ===
+                                                                                    TicketAction.Withdraw ||
+                                                                                detail.action ===
+                                                                                    TicketAction.Note
+                                                                                    ? '#999'
+                                                                                    : 'inherit',
+                                                                        }}
+                                                                    >
+                                                                        {detail.displayTitle}
+                                                                    </span>
+                                                                </Tooltip>
+                                                            ) : (
                                                                 <span
                                                                     style={{
                                                                         fontWeight: 'bold',
@@ -571,193 +725,193 @@ const TicketDetailComponent: React.FC<{
                                                                 >
                                                                     {detail.displayTitle}
                                                                 </span>
-                                                            </Tooltip>
-                                                        ) : (
-                                                            <span
+                                                            )}
+                                                            {detail.action ===
+                                                                TicketAction.Withdraw && (
+                                                                <Tag
+                                                                    color="default"
+                                                                    style={{
+                                                                        fontSize: '10px',
+                                                                        color: '#999',
+                                                                    }}
+                                                                >
+                                                                    {gLang(
+                                                                        'ticketDetail.revokedMessage'
+                                                                    )}
+                                                                </Tag>
+                                                            )}
+                                                            {detail.action ===
+                                                                TicketAction.Note && (
+                                                                <Tag
+                                                                    color="default"
+                                                                    style={{
+                                                                        fontSize: '10px',
+                                                                        color: '#999',
+                                                                    }}
+                                                                >
+                                                                    {isAdmin
+                                                                        ? gLang(
+                                                                              'ticketDetail.internalNote'
+                                                                          )
+                                                                        : gLang(
+                                                                              'ticketDetail.noteLabel'
+                                                                          )}
+                                                                </Tag>
+                                                            )}
+                                                            <Text
+                                                                disabled
                                                                 style={{
-                                                                    fontWeight: 'bold',
-                                                                    color:
-                                                                        detail.action ===
-                                                                            TicketAction.Withdraw ||
-                                                                        detail.action ===
-                                                                            TicketAction.Note
-                                                                            ? '#999'
-                                                                            : 'inherit',
-                                                                }}
-                                                            >
-                                                                {detail.displayTitle}
-                                                            </span>
-                                                        )}
-                                                        {detail.action ===
-                                                            TicketAction.Withdraw && (
-                                                            <Tag
-                                                                color="default"
-                                                                style={{
-                                                                    fontSize: '10px',
+                                                                    fontSize: 'var(--ec-font-xs)',
                                                                     color: '#999',
                                                                 }}
                                                             >
-                                                                {gLang(
-                                                                    'ticketDetail.revokedMessage'
+                                                                @ {detail.create_time}/{ticket.tid}
+                                                            </Text>
+                                                            {isAdmin &&
+                                                                (detail.operator.startsWith(
+                                                                    'AUTH_UID_'
+                                                                ) ||
+                                                                    detail.operator ===
+                                                                        'AUTO_SOLVE' ||
+                                                                    detail.operator ===
+                                                                        'AUTO_SOLVER' ||
+                                                                    detail.operator === 'SYSTEM') &&
+                                                                detail.action ===
+                                                                    TicketAction.Reply && (
+                                                                    <Tooltip
+                                                                        title={gLang(
+                                                                            'ticketDetail.revoke'
+                                                                        )}
+                                                                    >
+                                                                        <Button
+                                                                            type="text"
+                                                                            size="small"
+                                                                            icon={
+                                                                                <DeleteOutlined />
+                                                                            }
+                                                                            style={{
+                                                                                padding: '2px 4px',
+                                                                                fontSize:
+                                                                                    'var(--ec-font-xs)',
+                                                                                height: '20px',
+                                                                                minWidth: '20px',
+                                                                                color: '#999',
+                                                                                flexShrink: 0,
+                                                                            }}
+                                                                            onClick={() =>
+                                                                                showRevokeModal(
+                                                                                    detail.id
+                                                                                )
+                                                                            }
+                                                                        />
+                                                                    </Tooltip>
                                                                 )}
-                                                            </Tag>
-                                                        )}
-                                                        {detail.action === TicketAction.Note && (
-                                                            <Tag
-                                                                color="default"
-                                                                style={{
-                                                                    fontSize: '10px',
-                                                                    color: '#999',
+                                                        </Flex>
+                                                    </Paragraph>
+                                                )}
+                                                {(() => {
+                                                    const messageStyle = detail.displayTitle
+                                                        ? getMessageStyleConfig(detail.displayTitle)
+                                                        : null;
+
+                                                    if (messageStyle) {
+                                                        return (
+                                                            <SystemMessageDisplay
+                                                                detail={detail}
+                                                                onApplyAIDraft={content => {
+                                                                    onApplyAIDraft?.(content);
+                                                                    messageApi.success(
+                                                                        gLang(
+                                                                            'ticketDetail.aiDraftApplied'
+                                                                        )
+                                                                    );
+                                                                    // 滚动到回复卡片
+                                                                    setTimeout(() => {
+                                                                        const replyCard =
+                                                                            document.querySelector(
+                                                                                '[data-testid="reply-card"]'
+                                                                            ) ||
+                                                                            document.querySelector(
+                                                                                `.ant-card .ant-card-head-title:contains("${gLang('ticketDetail.replyCardTitle')}")`
+                                                                            );
+                                                                        if (replyCard) {
+                                                                            replyCard.scrollIntoView(
+                                                                                {
+                                                                                    behavior:
+                                                                                        'smooth',
+                                                                                    block: 'start',
+                                                                                }
+                                                                            );
+                                                                        }
+                                                                    }, 100);
                                                                 }}
-                                                            >
-                                                                {isAdmin
-                                                                    ? gLang(
-                                                                          'ticketDetail.internalNote'
-                                                                      )
-                                                                    : gLang(
-                                                                          'ticketDetail.noteLabel'
-                                                                      )}
-                                                            </Tag>
-                                                        )}
-                                                        <Text
-                                                            disabled
+                                                                onExecuteAIAction={content => {
+                                                                    setAiConfirmContent(content);
+                                                                    setAiConfirmOpen(true);
+                                                                }}
+                                                                formatReplyContent={
+                                                                    formatReplyContent
+                                                                }
+                                                                ltransTicketDetailTextColor={
+                                                                    ltransTicketDetailTextColor
+                                                                }
+                                                            />
+                                                        );
+                                                    }
+
+                                                    // 默认显示逻辑
+                                                    return (
+                                                        <Paragraph
                                                             style={{
-                                                                fontSize: '12px',
-                                                                color: '#999',
+                                                                color: ltransTicketDetailTextColor(
+                                                                    detail.action
+                                                                ),
+                                                                overflowWrap: 'anywhere',
+                                                                wordBreak: 'break-word',
+                                                                fontWeight:
+                                                                    detail.action ===
+                                                                    TicketAction.Reply
+                                                                        ? 'bold'
+                                                                        : 'default',
+                                                                opacity:
+                                                                    detail.action ===
+                                                                        TicketAction.Withdraw ||
+                                                                    detail.action ===
+                                                                        TicketAction.Note
+                                                                        ? 0.6
+                                                                        : 1,
                                                             }}
                                                         >
-                                                            @ {detail.create_time}/{ticket.tid}
-                                                        </Text>
-                                                        {isAdmin &&
-                                                            (detail.operator.startsWith(
-                                                                'AUTH_UID_'
-                                                            ) ||
-                                                                detail.operator === 'AUTO_SOLVE' ||
-                                                                detail.operator === 'AUTO_SOLVER' ||
-                                                                detail.operator === 'SYSTEM') &&
-                                                            detail.action ===
-                                                                TicketAction.Reply && (
-                                                                <Tooltip
-                                                                    title={gLang(
-                                                                        'ticketDetail.revoke'
-                                                                    )}
-                                                                >
-                                                                    <Button
-                                                                        type="text"
-                                                                        size="small"
-                                                                        icon={<DeleteOutlined />}
-                                                                        style={{
-                                                                            padding: '2px 4px',
-                                                                            fontSize: '12px',
-                                                                            height: '20px',
-                                                                            minWidth: '20px',
-                                                                            color: '#999',
-                                                                            flexShrink: 0,
-                                                                        }}
-                                                                        onClick={() =>
-                                                                            showRevokeModal(
-                                                                                detail.id
-                                                                            )
-                                                                        }
-                                                                    />
-                                                                </Tooltip>
-                                                            )}
-                                                    </Flex>
-                                                </Paragraph>
-                                            )}
-                                            {(() => {
-                                                const messageStyle = detail.displayTitle
-                                                    ? getMessageStyleConfig(detail.displayTitle)
-                                                    : null;
-
-                                                if (messageStyle) {
-                                                    return (
-                                                        <SystemMessageDisplay
-                                                            detail={detail}
-                                                            onApplyAIDraft={content => {
-                                                                onApplyAIDraft?.(content);
-                                                                messageApi.success(
-                                                                    gLang(
-                                                                        'ticketDetail.aiDraftApplied'
-                                                                    )
-                                                                );
-                                                                // 滚动到回复卡片
-                                                                setTimeout(() => {
-                                                                    const replyCard =
-                                                                        document.querySelector(
-                                                                            '[data-testid="reply-card"]'
-                                                                        ) ||
-                                                                        document.querySelector(
-                                                                            `.ant-card .ant-card-head-title:contains("${gLang('ticketDetail.replyCardTitle')}")`
-                                                                        );
-                                                                    if (replyCard) {
-                                                                        replyCard.scrollIntoView({
-                                                                            behavior: 'smooth',
-                                                                            block: 'start',
-                                                                        });
-                                                                    }
-                                                                }, 100);
-                                                            }}
-                                                            onExecuteAIAction={content => {
-                                                                setAiConfirmContent(content);
-                                                                setAiConfirmOpen(true);
-                                                            }}
-                                                            formatReplyContent={formatReplyContent}
-                                                            ltransTicketDetailTextColor={
-                                                                ltransTicketDetailTextColor
-                                                            }
-                                                        />
+                                                            {detail.content
+                                                                .split('\n')
+                                                                .map((line, index) => (
+                                                                    <React.Fragment key={index}>
+                                                                        {formatReplyContent(line)}
+                                                                    </React.Fragment>
+                                                                ))}
+                                                        </Paragraph>
                                                     );
-                                                }
-
-                                                // 默认显示逻辑
-                                                return (
-                                                    <Paragraph
-                                                        style={{
-                                                            color: ltransTicketDetailTextColor(
-                                                                detail.action
-                                                            ),
-                                                            fontWeight:
-                                                                detail.action === TicketAction.Reply
-                                                                    ? 'bold'
-                                                                    : 'default',
-                                                            opacity:
-                                                                detail.action ===
-                                                                    TicketAction.Withdraw ||
-                                                                detail.action === TicketAction.Note
-                                                                    ? 0.6
-                                                                    : 1,
-                                                        }}
-                                                    >
-                                                        {detail.content
-                                                            .split('\n')
-                                                            .map((line, index) => (
-                                                                <React.Fragment key={index}>
-                                                                    {formatReplyContent(line)}
-                                                                </React.Fragment>
-                                                            ))}
-                                                    </Paragraph>
-                                                );
-                                            })()}
-                                            {/*ChatGPT写翻车了，所以做个兼容处理，过滤掉非string的字段*/}
-                                            <AttachmentPreview
-                                                attachments={
-                                                    detail.attachments
-                                                        ? detail.attachments.filter(e =>
-                                                              typeof (e as
-                                                                  | string
-                                                                  | {
-                                                                        uid: string;
-                                                                    }) === 'string'
-                                                                  ? e
-                                                                  : undefined
-                                                          )
-                                                        : []
-                                                }
-                                            />
-                                        </Typography>
-                                    ),
-                                })) || []),
+                                                })()}
+                                                {/*ChatGPT写翻车了，所以做个兼容处理，过滤掉非string的字段*/}
+                                                <AttachmentPreview
+                                                    attachments={
+                                                        detail.attachments
+                                                            ? detail.attachments.filter(e =>
+                                                                  typeof (e as
+                                                                      | string
+                                                                      | {
+                                                                            uid: string;
+                                                                        }) === 'string'
+                                                                      ? e
+                                                                      : undefined
+                                                              )
+                                                            : []
+                                                    }
+                                                />
+                                            </Typography>
+                                        ),
+                                    };
+                                    }) || []),
                                 ...(ticket.complete_time
                                     ? [
                                           {
@@ -773,9 +927,15 @@ const TicketDetailComponent: React.FC<{
                                                       <Paragraph>
                                                           {ticket.status === TicketStatus.Accept ||
                                                           ticket.status === TicketStatus.AutoAccept
-                                                              ? gLang('ticket.process', {
-                                                                    tid: ticket.tid,
-                                                                })
+                                                              ? gLang(
+                                                                    ticket.type ===
+                                                                        TicketType.Suggestion
+                                                                        ? 'ticket.suggestionProcess'
+                                                                        : 'ticket.process',
+                                                                    {
+                                                                        tid: ticket.tid,
+                                                                    }
+                                                                )
                                                               : (ticket.status ===
                                                                 TicketStatus.UserCancel
                                                                     ? gLang('ticket.revocation')
@@ -815,19 +975,24 @@ const TicketDetailComponent: React.FC<{
                     )}
                 </ConfigProvider>
 
-                {modalOpen && bv && (
+                {modalOpen && (bv || awemeId || douyinUrl) && (
                     <MonthlyLinkVideoModal
                         bv={bv}
+                        awemeId={awemeId}
+                        douyinUrl={douyinUrl}
                         open={modalOpen}
                         onCancel={() => {
                             setModalOpen(false);
                             setBv(null);
+                            setAwemeId(null);
+                            setDouyinUrl(null);
                         }}
                     />
                 )}
 
                 {/* 确认执行AI操作建议（受控 Modal，继承主题以适配暗黑模式） */}
-                <Modal
+                <ResponsiveModal
+                    size="compact"
                     title={gLang('ticketDetail.aiConfirmTitle')}
                     open={aiConfirmOpen}
                     onOk={() => {
@@ -845,95 +1010,9 @@ const TicketDetailComponent: React.FC<{
                     cancelText={gLang('common.cancel')}
                 >
                     {gLang('ticketDetail.aiConfirmContent')}
-                </Modal>
+                </ResponsiveModal>
             </Space>
         </>
-    );
-};
-
-const AttachmentPreview: React.FC<{ attachments: string[] }> = ({ attachments }) => {
-    const [urls, setUrls] = useState<{ [key: string]: string }>({});
-    const [loading, setLoading] = useState<boolean>(true);
-
-    useEffect(() => {
-        const fetchUrls = async () => {
-            const urlPromises =
-                attachments?.map(async attachment => {
-                    const fullUrl = `https://ec-user-center.oss-cn-hangzhou.aliyuncs.com/${attachment}`;
-                    const tempUrl = await generateTemporaryUrl(fullUrl);
-                    return { [attachment]: tempUrl };
-                }) || [];
-
-            const results = await Promise.all(urlPromises);
-            const urlMap = results.reduce((acc, urlObj) => ({ ...acc, ...urlObj }), {});
-            setUrls(urlMap);
-            setLoading(false);
-        };
-
-        fetchUrls();
-    }, [attachments]);
-
-    return (
-        <Flex wrap gap="small">
-            <Image.PreviewGroup>
-                {attachments?.map(attachment => {
-                    const lowerAttachment = attachment.toLowerCase();
-                    if (loading) {
-                        return <Spin key={attachment} />;
-                    } else if (lowerAttachment.match(/\.(mp4|mov|webm)$/)) {
-                        return (
-                            <VideoPlayerComponent
-                                key={attachment}
-                                src={urls[attachment] || ''}
-                                width={50}
-                                height={50}
-                            />
-                        );
-                    } else if (lowerAttachment.match(/\.(jpg|jpeg|png|gif|bmp|webp|svg)$/)) {
-                        return (
-                            <Image
-                                key={attachment}
-                                width={50}
-                                height={50}
-                                src={urls[attachment] || ''}
-                            />
-                        );
-                    } else {
-                        return (
-                            <Button
-                                type="dashed"
-                                key={attachment}
-                                style={{
-                                    whiteSpace: 'normal',
-                                    wordBreak: 'break-all',
-                                    height: 'auto',
-                                    lineHeight: 'normal',
-                                    padding: '8px',
-                                }}
-                                onClick={() => window.open(urls[attachment] || '', '_blank')}
-                            >
-                                {gLang('common.download')}{' '}
-                                {(() => {
-                                    const fileName = attachment.substring(
-                                        attachment.lastIndexOf('/') + 1
-                                    );
-                                    const pattern = /^(\d{14})_(.+)$/;
-                                    const match = fileName.match(pattern);
-                                    if (match) {
-                                        const dateTime = dayjs(match[1], 'YYYYMMDDHHmmss').format(
-                                            'YYYY-MM-DD HH:mm:ss'
-                                        );
-                                        return `[${dateTime}] ${match[2]}`;
-                                    } else {
-                                        return fileName;
-                                    }
-                                })()}
-                            </Button>
-                        );
-                    }
-                })}
-            </Image.PreviewGroup>
-        </Flex>
     );
 };
 

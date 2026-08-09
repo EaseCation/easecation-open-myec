@@ -1,18 +1,21 @@
 // 移动端反馈回复组件 - 简化版本，专为移动端设计
 
 import React, { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import useIsPC from '@common/hooks/useIsPC';
 import Form from 'antd/es/form';
 import Button from 'antd/es/button';
 import Input from 'antd/es/input';
 import Upload from 'antd/es/upload';
-import Drawer from 'antd/es/drawer';
 import { UploadOutlined, SendOutlined, CloseOutlined } from '@ant-design/icons';
 import { gLang } from '@common/language';
 import { Ticket, TicketStatus } from '@ecuc/shared/types/ticket.types';
 import { useTheme } from '@common/contexts/ThemeContext';
 import { useUploadProps } from '@common/utils/uploadUtils';
 import MarkdownEditor from '@common/components/MarkdownEditor/MarkdownEditor';
+import { buildEnterMotionStyle } from '@common/utils/motion';
+import { ResponsiveDrawer } from '@common/components/Overlay';
+import AttachmentUploadStatus from './AttachmentUploadStatus';
 
 interface FeedbackReplyMobileProps {
     ticket: Ticket;
@@ -24,6 +27,13 @@ interface FeedbackReplyMobileProps {
     cardIndex: React.MutableRefObject<number>;
     mainPost: any;
     replies: any[];
+    placeholder?: string;
+    submitLabel?: string;
+    composerExtra?: React.ReactNode;
+    validateBeforeSubmit?: (values: any, parent_detail_id?: number) => boolean;
+    detailsRequired?: boolean;
+    hideAttachments?: boolean;
+    hideDetails?: boolean;
 }
 
 const FeedbackReplyMobile: React.FC<FeedbackReplyMobileProps> = ({
@@ -36,21 +46,33 @@ const FeedbackReplyMobile: React.FC<FeedbackReplyMobileProps> = ({
     cardIndex,
     mainPost,
     replies,
+    placeholder,
+    submitLabel,
+    composerExtra,
+    validateBeforeSubmit,
+    detailsRequired = true,
+    hideAttachments = false,
+    hideDetails = false,
 }) => {
     const { getThemeColor } = useTheme();
     const isPC = useIsPC();
     const [uploadedFiles, setUploadedFiles] = useState<string[]>([]);
     const [isUploading, setIsUploading] = useState(false);
+    const [uploadProgress, setUploadProgress] = useState<{
+        fileName: string;
+        percent: number;
+    } | null>(null);
     const [drawerOpen, setDrawerOpen] = useState(false);
     const [quickReplyValue, setQuickReplyValue] = useState('');
     const replyFormRef = useRef<HTMLDivElement>(null);
     const [form] = Form.useForm();
 
-    const { uploadProps, contextHolder } = useUploadProps(
+    const { uploadProps } = useUploadProps(
         10,
         uploadedFiles,
         setUploadedFiles,
-        setIsUploading
+        setIsUploading,
+        setUploadProgress
     );
 
     const canReply = ticket.status !== TicketStatus.Accept && ticket.status !== TicketStatus.Reject;
@@ -67,7 +89,11 @@ const FeedbackReplyMobile: React.FC<FeedbackReplyMobileProps> = ({
             ...values,
             files: uploadedFiles,
         };
-        onReply(submitValues, replyingToDetailId || undefined);
+        const parentDetailId = replyingToDetailId || undefined;
+        if (validateBeforeSubmit && !validateBeforeSubmit(submitValues, parentDetailId)) {
+            return;
+        }
+        onReply(submitValues, parentDetailId);
         setUploadedFiles([]);
         form.resetFields();
         setDrawerOpen(false);
@@ -75,7 +101,12 @@ const FeedbackReplyMobile: React.FC<FeedbackReplyMobileProps> = ({
 
     const handleQuickReply = () => {
         if (quickReplyValue.trim()) {
-            onReply({ details: quickReplyValue }, replyingToDetailId || undefined);
+            const submitValues = { details: quickReplyValue, files: [] };
+            const parentDetailId = replyingToDetailId || undefined;
+            if (validateBeforeSubmit && !validateBeforeSubmit(submitValues, parentDetailId)) {
+                return;
+            }
+            onReply(submitValues, parentDetailId);
             setQuickReplyValue('');
         }
     };
@@ -93,138 +124,177 @@ const FeedbackReplyMobile: React.FC<FeedbackReplyMobileProps> = ({
 
     return (
         <>
-            {contextHolder}
             {/* 回复表单容器 - 移动端固定在底部 */}
             {canReply ? (
                 <>
-                    {/* 紧凑的回复输入框 */}
-                    <div
-                        style={{
-                            position: 'fixed',
-                            bottom: isPC ? 20 : 0,
-                            left: isPC ? '50%' : 0,
-                            right: isPC ? 'auto' : 0,
-                            transform: isPC ? 'translateX(-50%)' : 'none',
-                            width: isPC ? '80%' : '100%',
-                            maxWidth: isPC ? 800 : '100%',
-                            zIndex: 100,
-                            padding: '8px',
-                            background: getThemeColor({ light: '#ffffff', dark: '#141414' }),
-                            border: `1px solid ${getThemeColor({ light: '#f0f0f0', dark: '#303030' })}`,
-                            borderRadius: isPC ? 8 : 0,
-                            margin: 0,
-                            boxSizing: 'border-box',
-                            boxShadow: isPC ? '0 2px 8px rgba(0, 0, 0, 0.15)' : 'none',
-                        }}
-                    >
-                        <div
-                            ref={replyFormRef}
-                            style={{
-                                width: '100%',
-                                opacity: 0,
-                                animation: `fadeInUp 0.5s ease-in-out ${cardIndex.current++ * animationDelay}s forwards`,
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 8,
-                            }}
-                        >
-                            {/* 输入框和回复按钮组合 */}
-                            <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8 }}>
-                                {/* 包裹div，用于捕获点击事件 */}
+                    {/* 紧凑底栏 Portal 到 body，避免路由 transform 劫持 fixed 定位 */}
+                    {typeof document !== 'undefined' &&
+                        createPortal(
+                            <div
+                                className="ec-feedback-reply-composer is-fixed-mobile"
+                                style={{
+                                    position: 'fixed',
+                                    bottom: isPC ? 20 : 0,
+                                    left: isPC ? '50%' : 0,
+                                    right: isPC ? 'auto' : 0,
+                                    transform: isPC ? 'translateX(-50%)' : 'none',
+                                    width: isPC ? '80%' : '100%',
+                                    maxWidth: isPC ? 800 : '100%',
+                                    zIndex: 'var(--ec-z-sticky)',
+                                    padding: '8px',
+                                    background: getThemeColor({ light: '#ffffff', dark: '#141414' }),
+                                    border: `1px solid ${getThemeColor({ light: '#f0f0f0', dark: '#303030' })}`,
+                                    borderRadius: isPC ? 8 : 0,
+                                    margin: 0,
+                                    boxSizing: 'border-box',
+                                    boxShadow: isPC ? '0 2px 8px rgba(0, 0, 0, 0.15)' : 'none',
+                                }}
+                            >
                                 <div
+                                    ref={replyFormRef}
                                     style={{
-                                        flex: 1,
-                                        position: 'relative',
-                                        cursor: 'pointer',
-                                        borderRadius: 20,
-                                        overflow: 'hidden',
-                                        // 确保在PC端也能正确捕获点击事件
-                                        pointerEvents: 'auto',
-                                    }}
-                                    onClick={openReplyDrawer}
-                                    onMouseDown={e => {
-                                        e.preventDefault();
-                                        openReplyDrawer();
+                                        width: '100%',
+                                        ...buildEnterMotionStyle(cardIndex.current++, {
+                                            staggerVar: `${Math.round(animationDelay * 1000)}ms`,
+                                        }),
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: 8,
                                     }}
                                 >
-                                    <Input
-                                        placeholder={gLang('feedback.additionIntro')}
-                                        value={quickReplyValue}
-                                        onChange={e => setQuickReplyValue(e.target.value)}
-                                        onPressEnter={handleQuickReply}
-                                        disabled
-                                        onMouseDown={e => {
-                                            e.preventDefault();
-                                            openReplyDrawer();
-                                        }}
-                                        onTouchStart={openReplyDrawer}
+                                    <div
                                         style={{
-                                            width: '100%',
-                                            borderRadius: 20,
-                                            borderColor: getThemeColor({
-                                                light: '#e8e8e8',
-                                                dark: '#434343',
-                                            }),
-                                            height: 40,
-                                            maxHeight: 40,
-                                            overflow: 'hidden',
-                                            cursor: 'pointer',
-                                            userSelect: 'none',
-                                            // 确保在PC端也能正确显示
-                                            pointerEvents: 'none',
+                                            flex: 1,
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: 8,
                                         }}
-                                        suffix={
-                                            <div style={{ display: 'flex', alignItems: 'center' }}>
-                                                <UploadOutlined
+                                    >
+                                        {hideDetails ? (
+                                            <Button
+                                                onClick={openReplyDrawer}
+                                                style={{
+                                                    flex: 1,
+                                                    height: 40,
+                                                    borderRadius: 'var(--ec-radius-pill)',
+                                                    textAlign: 'left',
+                                                    justifyContent: 'flex-start',
+                                                    color: getThemeColor({
+                                                        light: '#999',
+                                                        dark: '#bbb',
+                                                    }),
+                                                }}
+                                            >
+                                                {placeholder || gLang('feedback.additionIntro')}
+                                            </Button>
+                                        ) : (
+                                            <div
+                                                style={{
+                                                    flex: 1,
+                                                    position: 'relative',
+                                                    cursor: 'pointer',
+                                                    borderRadius: 'var(--ec-radius-pill)',
+                                                    overflow: 'hidden',
+                                                    pointerEvents: 'auto',
+                                                }}
+                                                onClick={openReplyDrawer}
+                                                onMouseDown={e => {
+                                                    e.preventDefault();
+                                                    openReplyDrawer();
+                                                }}
+                                            >
+                                                <Input
+                                                    placeholder={
+                                                        placeholder ||
+                                                        gLang('feedback.additionIntro')
+                                                    }
+                                                    value={quickReplyValue}
+                                                    onChange={e =>
+                                                        setQuickReplyValue(e.target.value)
+                                                    }
+                                                    onPressEnter={handleQuickReply}
+                                                    disabled
+                                                    onMouseDown={e => {
+                                                        e.preventDefault();
+                                                        openReplyDrawer();
+                                                    }}
+                                                    onTouchStart={openReplyDrawer}
                                                     style={{
-                                                        color: getThemeColor({
-                                                            light: '#999',
-                                                            dark: '#666',
+                                                        width: '100%',
+                                                        borderRadius: 'var(--ec-radius-pill)',
+                                                        borderColor: getThemeColor({
+                                                            light: '#e8e8e8',
+                                                            dark: '#434343',
                                                         }),
+                                                        height: 40,
+                                                        maxHeight: 40,
+                                                        overflow: 'hidden',
                                                         cursor: 'pointer',
-                                                        marginRight: 8,
-                                                        // 确保在PC端也能正确捕获点击事件
-                                                        pointerEvents: 'auto',
+                                                        userSelect: 'none',
+                                                        pointerEvents: 'none',
                                                     }}
-                                                    onClick={e => {
-                                                        e.stopPropagation();
-                                                        e.preventDefault();
-                                                        openReplyDrawer();
-                                                    }}
-                                                />
-                                                <Button
-                                                    type="primary"
-                                                    icon={<SendOutlined />}
-                                                    size="small"
-                                                    style={{
-                                                        width: 32,
-                                                        height: 32,
-                                                        borderRadius: '50%',
-                                                        minWidth: 32,
-                                                        padding: 0,
-                                                    }}
-                                                    onClick={e => {
-                                                        e.stopPropagation();
-                                                        e.preventDefault();
-                                                        openReplyDrawer();
-                                                    }}
+                                                    suffix={
+                                                        <div
+                                                            style={{
+                                                                display: 'flex',
+                                                                alignItems: 'center',
+                                                            }}
+                                                        >
+                                                            {!hideAttachments && (
+                                                                <UploadOutlined
+                                                                    style={{
+                                                                        color: getThemeColor({
+                                                                            light: '#999',
+                                                                            dark: '#666',
+                                                                        }),
+                                                                        cursor: 'pointer',
+                                                                        marginRight: 8,
+                                                                        pointerEvents: 'auto',
+                                                                    }}
+                                                                    onClick={e => {
+                                                                        e.stopPropagation();
+                                                                        e.preventDefault();
+                                                                        openReplyDrawer();
+                                                                    }}
+                                                                />
+                                                            )}
+                                                            <Button
+                                                                type="primary"
+                                                                icon={<SendOutlined />}
+                                                                size="small"
+                                                                style={{
+                                                                    width: 32,
+                                                                    height: 32,
+                                                                    borderRadius: '50%',
+                                                                    minWidth: 32,
+                                                                    padding: 0,
+                                                                }}
+                                                                onClick={e => {
+                                                                    e.stopPropagation();
+                                                                    e.preventDefault();
+                                                                    openReplyDrawer();
+                                                                }}
+                                                            />
+                                                        </div>
+                                                    }
                                                 />
                                             </div>
-                                        }
-                                    />
+                                        )}
+                                    </div>
                                 </div>
-                            </div>
-                        </div>
-                    </div>
+                            </div>,
+                            document.body
+                        )}
 
                     {/* 回复抽屉 */}
-                    <Drawer
+                    <ResponsiveDrawer
+                        size="standard"
                         title={
                             replyingToDetailId != null ? (
                                 <div
                                     style={{
                                         marginBottom: 8,
-                                        fontSize: 12,
+                                        fontSize: 'var(--ec-font-xs)',
                                         color: getThemeColor({ light: '#666', dark: '#999' }),
                                         display: 'flex',
                                         justifyContent: 'space-between',
@@ -255,7 +325,7 @@ const FeedbackReplyMobile: React.FC<FeedbackReplyMobileProps> = ({
                                                 padding: 0,
                                                 height: 'auto',
                                                 verticalAlign: 'baseline',
-                                                fontSize: 12,
+                                                fontSize: 'var(--ec-font-xs)',
                                             }}
                                             onClick={handleCancelReply}
                                         >
@@ -267,11 +337,10 @@ const FeedbackReplyMobile: React.FC<FeedbackReplyMobileProps> = ({
                                 gLang('ticketDetail.submit')
                             )
                         }
-                        placement={isPC ? 'right' : 'bottom'}
+
                         onClose={() => setDrawerOpen(false)}
                         open={drawerOpen}
                         maskClosable={true}
-                        size={320}
                         closeIcon={false}
                         extra={
                             <Button
@@ -280,17 +349,6 @@ const FeedbackReplyMobile: React.FC<FeedbackReplyMobileProps> = ({
                                 onClick={() => setDrawerOpen(false)}
                             />
                         }
-                        style={{
-                            borderRadius: isPC ? 0 : '16px 16px 0 0',
-                        }}
-                        headerStyle={{
-                            borderBottom: 'none',
-                            padding: '16px 24px 0',
-                        }}
-                        bodyStyle={{
-                            padding: '0 24px 16px',
-                            margin: 0,
-                        }}
                     >
                         <Form
                             form={form}
@@ -299,23 +357,31 @@ const FeedbackReplyMobile: React.FC<FeedbackReplyMobileProps> = ({
                             autoComplete="off"
                             disabled={isFormDisabled}
                             style={{ marginBottom: 0 }}
+                            preserve={false}
                         >
-                            <Form.Item
-                                name="details"
-                                rules={[
-                                    {
-                                        required: true,
-                                        message: gLang('required'),
-                                    },
-                                ]}
-                            >
-                                <MarkdownEditor
-                                    placeholder={gLang('feedback.additionIntro')}
-                                    maxLength={2000}
-                                    minRows={4}
-                                    maxRows={6}
-                                />
-                            </Form.Item>
+                            {composerExtra}
+                            {!hideDetails && (
+                                <Form.Item
+                                    name="details"
+                                    rules={
+                                        detailsRequired
+                                            ? [
+                                                  {
+                                                      required: true,
+                                                      message: gLang('required'),
+                                                  },
+                                              ]
+                                            : undefined
+                                    }
+                                >
+                                    <MarkdownEditor
+                                        placeholder={placeholder || gLang('feedback.additionIntro')}
+                                        maxLength={2000}
+                                        minRows={4}
+                                        maxRows={6}
+                                    />
+                                </Form.Item>
+                            )}
 
                             <div
                                 style={{
@@ -328,42 +394,50 @@ const FeedbackReplyMobile: React.FC<FeedbackReplyMobileProps> = ({
                                     type="primary"
                                     htmlType="submit"
                                     disabled={isUploading || isFormDisabled}
-                                    size="small"
                                     icon={<SendOutlined />}
-                                    style={{
-                                        height: 32,
-                                        padding: '0 16px',
-                                        marginRight: 8,
-                                    }}
+                                    style={{ marginRight: 8 }}
                                 >
-                                    {gLang('feedback.sendReply')}
+                                    {submitLabel || gLang('feedback.sendReply')}
                                 </Button>
-                                <Form.Item
-                                    name="files"
-                                    valuePropName="fileList"
-                                    getValueFromEvent={e =>
-                                        Array.isArray(e) ? e : e?.fileList || []
-                                    }
-                                    noStyle
-                                    style={{ marginLeft: 8 }}
-                                >
-                                    <Upload {...uploadProps}>
-                                        <Button
-                                            icon={<UploadOutlined />}
-                                            size="small"
-                                            loading={isUploading}
-                                            disabled={isUploading}
-                                            style={{
-                                                height: 32,
-                                            }}
-                                        >
-                                            {gLang('feedback.attachment')}
-                                        </Button>
-                                    </Upload>
-                                </Form.Item>
+                                {!hideAttachments && (
+                                    <Form.Item
+                                        name="files"
+                                        valuePropName="fileList"
+                                        getValueFromEvent={e =>
+                                            Array.isArray(e) ? e : e?.fileList || []
+                                        }
+                                        noStyle
+                                        style={{ marginLeft: 8 }}
+                                    >
+                                        <Upload {...uploadProps} showUploadList={false}>
+                                            <Button
+                                                icon={<UploadOutlined />}
+                                                size="small"
+                                                loading={isUploading}
+                                                disabled={isUploading}
+                                                style={{
+                                                    height: 32,
+                                                }}
+                                            >
+                                                {gLang('feedback.attachment')}
+                                            </Button>
+                                        </Upload>
+                                    </Form.Item>
+                                )}
                             </div>
+                            {!hideAttachments && (
+                                <AttachmentUploadStatus
+                                    uploadedFiles={uploadedFiles}
+                                    uploadProgress={uploadProgress}
+                                    onRemove={file =>
+                                        setUploadedFiles(currentFiles =>
+                                            currentFiles.filter(currentFile => currentFile !== file)
+                                        )
+                                    }
+                                />
+                            )}
                         </Form>
-                    </Drawer>
+                    </ResponsiveDrawer>
                 </>
             ) : (
                 <div
@@ -372,8 +446,9 @@ const FeedbackReplyMobile: React.FC<FeedbackReplyMobileProps> = ({
                         border: `1px solid ${getThemeColor({ light: '#f0f0f0', dark: '#303030' })}`,
                         padding: '8px',
                         background: getThemeColor({ light: '#ffffff', dark: '#141414' }),
-                        opacity: 0,
-                        animation: `fadeInUp 0.5s ease-in-out ${cardIndex.current++ * animationDelay}s forwards`,
+                        ...buildEnterMotionStyle(cardIndex.current++, {
+                            staggerVar: `${Math.round(animationDelay * 1000)}ms`,
+                        }),
                     }}
                 >
                     <div

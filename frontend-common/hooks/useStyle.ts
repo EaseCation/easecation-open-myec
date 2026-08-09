@@ -20,7 +20,7 @@ export const useStyle = createStyles(({ prefixCls, css }: { prefixCls: string; c
                 position: absolute;
                 inset: 0;
                 opacity: 1;
-                transition: all 0.3s;
+                transition: opacity var(--motion-duration-normal) var(--motion-ease-standard);
                 border-radius: inherit;
             }
 

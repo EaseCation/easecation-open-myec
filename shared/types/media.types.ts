@@ -128,6 +128,32 @@ export type MediaAbleToChoose = {
     display: string;
 };
 
+/** 优质视频 / 外站链接解析平台 */
+export type FeaturedVideoPlatform =
+    | 'bilibili'
+    | 'douyin'
+    | 'xiaohongshu'
+    | 'kuaishou'
+    | 'other';
+
+/** 页内播放模式 */
+export type FeaturedVideoPlayMode = 'embed' | 'direct' | 'none';
+
+/** 外站视频元数据（解析结果） */
+export interface FeaturedVideoMeta {
+    platform: FeaturedVideoPlatform;
+    videoUrl: string;
+    canonicalUrl: string;
+    title: string | null;
+    author: string | null;
+    coverUrl: string | null;
+    embedId: string | null;
+    playUrl: string | null;
+    playable: boolean;
+    playMode: FeaturedVideoPlayMode;
+    parseNote?: string;
+}
+
 /**
  * 公告接口定义
  */

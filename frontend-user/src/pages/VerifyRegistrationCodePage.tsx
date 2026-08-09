@@ -1,22 +1,37 @@
 import React, { useEffect, useState } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router';
 import { Card, Result, Button, Spin, Typography, Space } from 'antd';
 import { CheckCircleOutlined, CloseCircleOutlined, LoadingOutlined } from '@ant-design/icons';
-import Wrapper from '@common/components/Wrapper/Wrapper';
+import { PageShell } from '@common/components/PageLayout';
 import { useTheme } from '@common/contexts/ThemeContext';
 import { gLang } from '@common/language';
 import { CUSTOM_THEME_PALETTES } from '@common/themes/customPalettes';
-import axiosInstance from '@common/axiosConfig';
+import { fetchData } from '@common/axiosConfig';
 
 const { Title, Text } = Typography;
 
 const verifyTokenAndGenerateCode = async (token: string) => {
-    const response = await axiosInstance.post('/openid-verification/verify-token', undefined, {
-        headers: {
-            'x-verification-token': token,
+    const response = await fetchData<{
+        data?: {
+            code: number;
+            email: string;
+            expireTime: string;
+            remainingAccounts: number;
+        };
+        code?: number;
+        email?: string;
+        expireTime?: string;
+        remainingAccounts?: number;
+    }>({
+        url: '/openid-verification/verify-token',
+        method: 'POST',
+        config: {
+            headers: {
+                'x-verification-token': token,
+            },
         },
     });
-    return (response.data?.data ?? response.data) as {
+    return (response.data ?? response) as {
         code: number;
         email: string;
         expireTime: string;
@@ -97,7 +112,7 @@ const VerifyRegistrationCodePage: React.FC = () => {
 
     if (loading) {
         return (
-            <Wrapper>
+            <PageShell variant="standard">
                 <Card style={cardStyle}>
                     <div style={{ textAlign: 'center', padding: '50px 0' }}>
                         <Spin
@@ -116,7 +131,7 @@ const VerifyRegistrationCodePage: React.FC = () => {
                             <Text
                                 style={{
                                     color: isBlackOrangeActive ? palette.textPrimary : '#000000',
-                                    fontSize: 16,
+                                    fontSize: 'var(--ec-font-md)',
                                 }}
                             >
                                 {gLang('registrationCodeVerification.verifying')}
@@ -124,13 +139,13 @@ const VerifyRegistrationCodePage: React.FC = () => {
                         </div>
                     </div>
                 </Card>
-            </Wrapper>
+            </PageShell>
         );
     }
 
     if (!result) {
         return (
-            <Wrapper>
+            <PageShell variant="standard">
                 <Card style={cardStyle}>
                     <Result
                         status="error"
@@ -138,12 +153,12 @@ const VerifyRegistrationCodePage: React.FC = () => {
                         subTitle={gLang('registrationCodeVerification.verificationError')}
                     />
                 </Card>
-            </Wrapper>
+            </PageShell>
         );
     }
 
     return (
-        <Wrapper>
+        <PageShell variant="standard">
             <Card style={cardStyle}>
                 {result.success && result.code ? (
                     <div style={{ maxWidth: 500, margin: '0 auto', padding: '20px 0' }}>
@@ -157,8 +172,10 @@ const VerifyRegistrationCodePage: React.FC = () => {
                             title={
                                 <Text
                                     style={{
-                                        color: isBlackOrangeActive ? palette.textPrimary : '#000000',
-                                        fontSize: 20,
+                                        color: isBlackOrangeActive
+                                            ? palette.textPrimary
+                                            : '#000000',
+                                        fontSize: 'var(--ec-font-lg)',
                                         fontWeight: 500,
                                     }}
                                 >
@@ -277,7 +294,7 @@ const VerifyRegistrationCodePage: React.FC = () => {
                             <Text
                                 style={{
                                     color: isBlackOrangeActive ? palette.textPrimary : '#000000',
-                                    fontSize: 20,
+                                    fontSize: 'var(--ec-font-lg)',
                                     fontWeight: 500,
                                 }}
                             >
@@ -305,7 +322,7 @@ const VerifyRegistrationCodePage: React.FC = () => {
                     />
                 )}
             </Card>
-        </Wrapper>
+        </PageShell>
     );
 };
 

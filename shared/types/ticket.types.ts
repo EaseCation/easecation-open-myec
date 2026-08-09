@@ -103,7 +103,7 @@ export enum TicketType {
     None = '',
     /** 误判申诉 */
     Argument = 'AG',
-    /** 管理员申请 */
+    /** 招新申请 */
     Application = 'AP',
     /** 举报玩家 */
     ReportPlayer = 'RP',
@@ -256,6 +256,62 @@ export type Ticket = {
     staff_alias?: string | Record<string, number>;
     /** 工单详情列表 */
     details?: TicketDetail[];
+    /** 管理端申诉页：同一账号近期已处理举报工单提醒 */
+    related_report_warnings?: RelatedReportTicketWarning[];
+    /** 普通申诉工单：认错确认机会 */
+    admission?: TicketAdmissionDto | null;
+    /** 裁决工单关联的公开裁议案件ID（列表查询时返回） */
+    judgementCaseId?: number;
+    /** 原举报工单关联公开裁议的出席状态 */
+    judgementAttendance?: TicketJudgementAttendanceDto;
+};
+
+export type TicketJudgementAttendanceDto = {
+    caseId: number;
+    status: 'PENDING' | 'CONSENTED' | 'DECLINED';
+    decidedAt?: string | null;
+    reportChannelRestricted: boolean;
+    reportChannelRestrictedUntil?: string | null;
+    reportChannelRestrictionExpired?: boolean;
+};
+
+export interface TicketAdmissionDto {
+    requested: boolean;
+    prompt?: string | null;
+    requireReflectionImage: boolean;
+    requestedAt?: string | null;
+    requestedBy?: string | null;
+    confirmedAt?: string | null;
+    statement?: string | null;
+    attachments: string[];
+}
+
+export interface RequestTicketAdmissionRequest {
+    prompt: string;
+    requireReflectionImage?: boolean;
+}
+
+export interface ConfirmTicketAdmissionRequest {
+    statement: string;
+    attachments?: string[];
+    pledgeAccepted: boolean;
+}
+
+export type RelatedReportTicketWarning = {
+    /** 关联举报工单ID */
+    tid: number;
+    /** 工单标题 */
+    title: string;
+    /** 举报方 */
+    initiator: string;
+    /** 被举报玩家 */
+    target: string;
+    /** 工单状态 */
+    status: TicketStatus;
+    /** 创建时间 */
+    create_time: string;
+    /** 完成时间 */
+    complete_time?: string;
 };
 
 /**
@@ -274,8 +330,19 @@ export type TicketSimple = {
     priority: TicketPriority;
     /** 创建时间 */
     create_time?: string;
+    /** 裁决工单关联的公开裁议案件ID */
+    judgementCaseId?: number;
     /** 工单详情列表（在public模式支持显示detail） */
     details?: TicketSimpleDetail[];
+};
+
+/** 用户侧工单列表分页响应 */
+export type TicketListPaginatedResponse = {
+    list: TicketSimple[];
+    total: number;
+    page: number;
+    pageSize: number;
+    hasMore: boolean;
 };
 
 /** 反馈列表项（/feedback/list 与 /feedback/subscriptions 统一返回格式） */
@@ -292,12 +359,16 @@ export type FeedbackListItemDto = {
     progressTag: FeedbackTagSummary | null;
     /** 建议/BUG，来自 feedback_meta.type */
     feedbackType: 'SUGGESTION' | 'BUG';
+    /** 是否附带公投功能 */
+    isPoll: boolean;
     /** 最近一条回复时间 */
     lastReplyTime: string | null;
     /** 回复总条数（含主帖后的回复） */
     replyCount: number;
     /** 完成/解决时间（仅 closed/ended 状态有值） */
     complete_time?: string | null;
+    /** 订阅人数 */
+    subscriptionCount: number;
 };
 
 /** 管理端反馈列表项 */
@@ -358,6 +429,8 @@ export type Feedback = {
     progressTag: FeedbackTagSummary | null;
     /** 建议/BUG，来自 feedback_meta.type */
     feedbackType: 'SUGGESTION' | 'BUG';
+    /** 是否附带公投功能 */
+    isPoll: boolean;
     /** 最近一条回复时间 */
     lastReplyTime: string | null;
     /** 回复总条数（含主帖后的回复） */
@@ -388,6 +461,8 @@ export type TicketDetailRaw = {
     tid: number;
     /** 显示标题 */
     displayTitle: string;
+    /** 反馈中心土豆种子排行榜称号 */
+    seedRankTitle?: string;
     /** 操作类型 */
     action: TicketAction;
     /** 操作者 */
@@ -414,6 +489,8 @@ export type TicketDetail = {
     tid: number;
     /** 显示标题 */
     displayTitle: string;
+    /** 反馈中心土豆种子排行榜称号 */
+    seedRankTitle?: string;
     /** 操作类型 */
     action: TicketAction;
     /** 操作者 */
@@ -432,10 +509,33 @@ export type TicketDetail = {
     create_time: string;
     /** 是否官方回复 */
     isOfficial?: boolean;
+    /** 普通工单的管理侧回复是否已被用户阅读，仅管理端返回。 */
+    userReadStatus?: 'READ' | 'UNREAD';
     /** 是否内部备注（仅管理端可见，action='N'） */
     isNote?: boolean;
     /** 楼中楼：被回复的 detail id（仅反馈工单、回复某条时存在） */
     parentDetailId?: number;
+    /** 反馈中心发言 ECID 的服内 VIP 等级（1-4） */
+    vipLevel?: number;
+    /** 反馈中心玩家侧可撤回截止时间，超时或非本人时为空 */
+    canRevokeUntil?: string | null;
+};
+
+/**
+ * 工单详情页增量同步响应（仅返回 afterId 之后的新消息）
+ */
+export type TicketLiveUpdatesDto = {
+    /** 当前工单状态 */
+    status: TicketStatus;
+    /** 完成时间（若有） */
+    complete_time?: string;
+    /** afterId 之后对新查看者可见的明细 */
+    details: TicketDetail[];
+    /**
+     * 客户端下次轮询应使用的游标。
+     * 基于原始明细 id（含对用户不可见的内部备注），避免重复拉取已过滤记录。
+     */
+    latestDetailId: number;
 };
 
 /**

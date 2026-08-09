@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, Space, Typography } from 'antd';
+import { Space, Typography } from 'antd';
+import { ResponsiveModal } from '@common/components/Overlay';
 import { fetchData } from '@common/axiosConfig';
 import FeedbackTagSelect from '@common/components/Feedback/FeedbackTagSelect';
 import { gLang } from '@common/language';
@@ -114,13 +115,13 @@ const FeedbackTagAssignModal: React.FC<FeedbackTagAssignModalProps> = ({
     };
 
     return (
-        <Modal
+        <ResponsiveModal
+            size="standard"
             title={gLang('feedback.editTag')}
             open={open}
             onCancel={onClose}
             confirmLoading={saving}
             onOk={handleSave}
-            destroyOnHidden
         >
             <Space direction="vertical" style={{ width: '100%' }} size="middle">
                 <div>
@@ -172,7 +173,7 @@ const FeedbackTagAssignModal: React.FC<FeedbackTagAssignModalProps> = ({
                     />
                 </div>
             </Space>
-        </Modal>
+        </ResponsiveModal>
     );
 };
 

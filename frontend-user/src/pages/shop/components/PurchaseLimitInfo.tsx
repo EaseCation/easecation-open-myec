@@ -37,7 +37,7 @@ export default function PurchaseLimitInfo({ product }: PurchaseLimitInfoProps) {
             const available = product.global_limit - product.limit_sales;
             cards.push({
                 key: 'global',
-                icon: <UserOutlined style={{ fontSize: 16 }} />,
+                icon: <UserOutlined style={{ fontSize: 'var(--ec-font-md)' }} />,
                 title: gLang('purchaseLimit.globalTitle'),
                 description: gLang('purchaseLimit.globalDesc', { count: product.global_limit }),
                 available,
@@ -53,7 +53,7 @@ export default function PurchaseLimitInfo({ product }: PurchaseLimitInfoProps) {
             const available = product.total_limit - product.sales_monthly;
             cards.push({
                 key: 'total',
-                icon: <GlobalOutlined style={{ fontSize: 16 }} />,
+                icon: <GlobalOutlined style={{ fontSize: 'var(--ec-font-md)' }} />,
                 title: gLang('purchaseLimit.totalTitle'),
                 description: gLang('purchaseLimit.totalDesc', { count: product.total_limit }),
                 available,
@@ -69,7 +69,7 @@ export default function PurchaseLimitInfo({ product }: PurchaseLimitInfoProps) {
             const available = product.monthly_limit - product.current_month_sales;
             cards.push({
                 key: 'monthly',
-                icon: <CalendarOutlined style={{ fontSize: 16 }} />,
+                icon: <CalendarOutlined style={{ fontSize: 'var(--ec-font-md)' }} />,
                 title: gLang('purchaseLimit.monthlyTitle'),
                 description: gLang('purchaseLimit.monthlyDesc', { count: product.monthly_limit }),
                 available,
@@ -85,7 +85,7 @@ export default function PurchaseLimitInfo({ product }: PurchaseLimitInfoProps) {
             const available = product.permanent_limit - product.sales;
             cards.push({
                 key: 'permanent',
-                icon: <ShoppingCartOutlined style={{ fontSize: 16 }} />,
+                icon: <ShoppingCartOutlined style={{ fontSize: 'var(--ec-font-md)' }} />,
                 title: gLang('purchaseLimit.permanentTitle'),
                 description: gLang('purchaseLimit.permanentDesc', {
                     count: product.permanent_limit,
@@ -166,7 +166,7 @@ export default function PurchaseLimitInfo({ product }: PurchaseLimitInfoProps) {
                                 <br />
                                 <Text
                                     style={{
-                                        fontSize: 12,
+                                        fontSize: 'var(--ec-font-xs)',
                                         color: isCurrentExhausted
                                             ? '#ff4d4f'
                                             : shouldShowRed

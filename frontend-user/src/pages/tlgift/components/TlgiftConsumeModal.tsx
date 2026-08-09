@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-    Modal,
+    App,
     Grid,
     Typography,
     Form,
@@ -8,21 +8,15 @@ import {
     InputNumber,
     Divider,
     Button,
-    message,
     Row,
     Col,
     Space,
     Card,
     Tag,
 } from 'antd';
-import {
-    ShoppingCartOutlined,
-    MinusOutlined,
-    PlusOutlined,
-    GlobalOutlined,
-    UserOutlined,
-} from '@ant-design/icons';
-import axiosInstance from '@common/axiosConfig';
+import { MinusOutlined, PlusOutlined, GlobalOutlined, UserOutlined } from '@ant-design/icons';
+import { ResponsiveModal } from '@common/components/Overlay';
+import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
 import type { TlgiftItem } from './TlgiftProductCard';
 
@@ -39,6 +33,12 @@ interface TlgiftConsumeModalProps {
     onAddToCart?: (itemId: string, quantity: number) => void;
 }
 
+type TlgiftResponse<T = unknown> = {
+    EPF_code?: number;
+    EPF_description?: string;
+    data?: T;
+};
+
 export default function TlgiftConsumeModal({
     product,
     balance,
@@ -50,7 +50,7 @@ export default function TlgiftConsumeModal({
     const screens = useBreakpoint();
     const [form] = Form.useForm();
     const [loading, setLoading] = useState(false);
-    const [messageApi, messageContextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
     const quantity = Form.useWatch('quantity', form) ?? 1;
     const ecid = Form.useWatch('ecid', form) ?? '';
     const [personRemaining, setPersonRemaining] = useState<number | null>(null);
@@ -96,11 +96,14 @@ export default function TlgiftConsumeModal({
         if (personFetchRef.current) clearTimeout(personFetchRef.current);
         personFetchRef.current = setTimeout(() => {
             setPersonLoading(true);
-            axiosInstance
-                .get(`/tlgift/items/${product.id}/person-remaining`, { params: { ecid: ecidStr } })
+            fetchData<TlgiftResponse<number>>({
+                url: `/tlgift/items/${product.id}/person-remaining`,
+                method: 'GET',
+                data: { ecid: ecidStr },
+            })
                 .then(res => {
-                    if (res.data?.EPF_code === 200 && res.data?.data != null) {
-                        setPersonRemaining(Number(res.data.data));
+                    if (res.EPF_code === 200 && res.data != null) {
+                        setPersonRemaining(Number(res.data));
                     } else {
                         setPersonRemaining(null);
                     }
@@ -119,17 +122,21 @@ export default function TlgiftConsumeModal({
         if (!product) return;
         setLoading(true);
         try {
-            const res = await axiosInstance.post('/tlgift/consume', {
-                itemId: product.id,
-                quantity: values.quantity,
-                ecid: String(values.ecid || '').trim(),
+            const res = await fetchData<TlgiftResponse>({
+                url: '/tlgift/consume',
+                method: 'POST',
+                data: {
+                    itemId: product.id,
+                    quantity: values.quantity,
+                    ecid: String(values.ecid || '').trim(),
+                },
             });
-            if (res.data?.EPF_code === 200) {
+            if (res.EPF_code === 200) {
                 messageApi.success(gLang('tlgift.consumeSuccess'));
                 onClose();
                 onSuccess?.();
             } else {
-                messageApi.error(res.data?.EPF_description || gLang('tlgift.consumeFailed'));
+                messageApi.error(res.EPF_description || gLang('tlgift.consumeFailed'));
             }
         } catch (e: any) {
             messageApi.error(e.response?.data?.EPF_description || gLang('tlgift.requestFailed'));
@@ -145,21 +152,33 @@ export default function TlgiftConsumeModal({
 
     return (
         <>
-            {messageContextHolder}
-            <Modal
+            <ResponsiveModal
+                size="standard"
                 title={gLang('tlgift.consumeTitle')}
                 open={!!product}
                 onCancel={onClose}
-                footer={null}
-                width={screens.md ? 520 : '90%'}
-                destroyOnClose
-                style={{ top: 20 }}
+                onOk={() => form.submit()}
+                okText={
+                    totalSoldOut
+                        ? gLang('tlgift.totalSoldOut')
+                        : userSoldOut
+                          ? gLang('tlgift.userSoldOut')
+                          : personSoldOut
+                            ? gLang('tlgift.personSoldOut')
+                            : insufficientBalance
+                              ? gLang('tlgift.insufficientBalance')
+                              : gLang('tlgift.confirmConsume')
+                }
+                cancelText={gLang('cancel')}
+                confirmLoading={loading}
+                okButtonProps={{ disabled: !!submitDisabled }}
             >
                 {product && (
                     <Form
                         form={form}
                         onFinish={handleSubmit}
                         initialValues={{ quantity: 1, ecid: '' }}
+                        preserve={false}
                     >
                         <Space direction="vertical" size={20} style={{ width: '100%' }}>
                             <Row gutter={16} align="middle">
@@ -209,7 +228,10 @@ export default function TlgiftConsumeModal({
                                         <Col flex="auto">
                                             <Text strong>{gLang('tlgift.totalLimit')}</Text>
                                             <br />
-                                            <Text type="secondary" style={{ fontSize: 12 }}>
+                                            <Text
+                                                type="secondary"
+                                                style={{ fontSize: 'var(--ec-font-xs)' }}
+                                            >
                                                 {gLang('tlgift.totalRemaining', {
                                                     remaining: String(
                                                         product.total_remaining ??
@@ -255,7 +277,10 @@ export default function TlgiftConsumeModal({
                                         <Col flex="auto">
                                             <Text strong>{gLang('tlgift.userLimit')}</Text>
                                             <br />
-                                            <Text type="secondary" style={{ fontSize: 12 }}>
+                                            <Text
+                                                type="secondary"
+                                                style={{ fontSize: 'var(--ec-font-xs)' }}
+                                            >
                                                 {gLang('tlgift.userRemaining', {
                                                     remaining: String(
                                                         product.user_remaining ?? product.user_limit
@@ -268,7 +293,7 @@ export default function TlgiftConsumeModal({
                                             {userSoldOut ? (
                                                 <Tag color="error">{gLang('tlgift.usedUp')}</Tag>
                                             ) : (
-                                                <Tag color="processing">
+                                                <Tag color="success">
                                                     {gLang('tlgift.remainingShort', {
                                                         remaining: String(
                                                             product.user_remaining ?? 0
@@ -300,7 +325,10 @@ export default function TlgiftConsumeModal({
                                         <Col flex="auto">
                                             <Text strong>{gLang('tlgift.personLimit')}</Text>
                                             <br />
-                                            <Text type="secondary" style={{ fontSize: 12 }}>
+                                            <Text
+                                                type="secondary"
+                                                style={{ fontSize: 'var(--ec-font-xs)' }}
+                                            >
                                                 {ecid?.trim()
                                                     ? personLoading
                                                         ? gLang('tlgift.querying')
@@ -322,7 +350,7 @@ export default function TlgiftConsumeModal({
                                                         {gLang('tlgift.usedUp')}
                                                     </Tag>
                                                 ) : (
-                                                    <Tag color="warning">
+                                                    <Tag color="success">
                                                         {gLang('tlgift.remainingShort', {
                                                             remaining: String(personRemaining),
                                                         })}
@@ -343,7 +371,7 @@ export default function TlgiftConsumeModal({
                                 label={gLang('tlgift.ecidLabel')}
                                 rules={[{ required: true, message: gLang('tlgift.ecidRequired') }]}
                             >
-                                <Input placeholder={gLang('tlgift.ecidPlaceholder')} size="large" />
+                                <Input placeholder={gLang('tlgift.ecidPlaceholder')} />
                             </Form.Item>
 
                             <Card
@@ -426,55 +454,23 @@ export default function TlgiftConsumeModal({
                                 </Col>
                             </Row>
 
-                            <Form.Item style={{ marginBottom: 0 }}>
-                                <Space direction="vertical" style={{ width: '100%' }} size="middle">
-                                    <Button
-                                        type="primary"
-                                        htmlType="submit"
-                                        size="large"
-                                        loading={loading}
-                                        disabled={!!submitDisabled}
-                                        icon={<ShoppingCartOutlined />}
-                                        style={{
-                                            width: '100%',
-                                            height: 48,
-                                            borderRadius: 8,
-                                            opacity: submitDisabled ? 0.7 : 1,
-                                        }}
-                                    >
-                                        {totalSoldOut
-                                            ? gLang('tlgift.totalSoldOut')
-                                            : userSoldOut
-                                              ? gLang('tlgift.userSoldOut')
-                                              : personSoldOut
-                                                ? gLang('tlgift.personSoldOut')
-                                                : insufficientBalance
-                                                  ? gLang('tlgift.insufficientBalance')
-                                                  : loading
-                                                    ? gLang('tlgift.submitting')
-                                                    : gLang('tlgift.confirmConsume')}
-                                    </Button>
-                                    {onAddToCart && (
-                                        <Button
-                                            size="large"
-                                            style={{ width: '100%', height: 40, borderRadius: 8 }}
-                                            onClick={() => {
-                                                if (product) {
-                                                    const q = Number(quantity) || 1;
-                                                    onAddToCart(product.id, q);
-                                                    messageApi.success(gLang('tlgift.addedToCart'));
-                                                }
-                                            }}
-                                        >
-                                            {gLang('tlgift.addToCartWithQty')}
-                                        </Button>
-                                    )}
-                                </Space>
-                            </Form.Item>
+                            {onAddToCart && (
+                                <Button
+                                    onClick={() => {
+                                        if (product) {
+                                            const q = Number(quantity) || 1;
+                                            onAddToCart(product.id, q);
+                                            messageApi.success(gLang('tlgift.addedToCart'));
+                                        }
+                                    }}
+                                >
+                                    {gLang('tlgift.addToCartWithQty')}
+                                </Button>
+                            )}
                         </Space>
                     </Form>
                 )}
-            </Modal>
+            </ResponsiveModal>
         </>
     );
 }

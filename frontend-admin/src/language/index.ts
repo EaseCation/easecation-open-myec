@@ -3,14 +3,6 @@ import { adminLanguageConfig } from './language.js';
 
 type LanguageConfig = { [key: string]: string | string[] | LanguageConfig };
 
-const privateLanguageModules = import.meta.glob('./language.private.ts', { eager: true }) as Record<
-    string,
-    { adminPrivateLanguageConfig?: LanguageConfig }
->;
-
-const adminPrivateLanguageConfig =
-    Object.values(privateLanguageModules)[0]?.adminPrivateLanguageConfig ?? {};
-
 function deepMerge(base: LanguageConfig, override: LanguageConfig): LanguageConfig {
     const result = { ...base };
     for (const key of Object.keys(override)) {
@@ -36,8 +28,8 @@ function deepMerge(base: LanguageConfig, override: LanguageConfig): LanguageConf
 }
 
 const merged = deepMerge(
-    deepMerge({ ...commonLanguageConfig } as LanguageConfig, adminLanguageConfig as LanguageConfig),
-    adminPrivateLanguageConfig as LanguageConfig
+    { ...commonLanguageConfig } as LanguageConfig,
+    adminLanguageConfig as LanguageConfig
 );
 // Promote adminMain to root so gLang('adminMain.*') resolves (adminMain lives under ticketMyAdmin in language.ts)
 if ((merged as any).ticketMyAdmin?.adminMain) {

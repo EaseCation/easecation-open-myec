@@ -1,0 +1,883 @@
+@import './JudgementTheme.css';
+
+.ec-judgement-discussion {
+    width: 100%;
+}
+
+.ec-judgement-discussion-card > .ant-card-head {
+    background: var(--ec-judgement-card-head-bg, var(--ec-judgement-paper-alt)) !important;
+    border-bottom: none;
+}
+
+.ec-judgement-discussion-card.ec-judgement-discussion-no-title > .ant-card-head {
+    display: none;
+}
+
+.ec-judgement-discussion-card.ec-judgement-discussion-no-title > .ant-card-body {
+    padding-top: 0 !important;
+}
+
+.ec-judgement-discussion-card > .ant-card-head .ant-card-extra {
+    font-size: var(--ec-font-xs);
+    color: var(--ec-judgement-text-secondary, rgba(0, 0, 0, 0.65));
+}
+
+.ec-judgement-discussion-unified > .ant-card-body {
+    padding: 16px 20px 20px !important;
+}
+
+.ec-judgement-discussion-nested > .ant-card-body {
+    padding: 0 !important;
+}
+
+.ec-judgement-discussion-nested .ec-judgement-discussion-tabs .ant-tabs-nav {
+    margin-bottom: 12px;
+}
+
+.ec-judgement-preview-tabs > .ant-tabs-nav,
+.ec-judgement-discussion-nested .ec-judgement-discussion-tabs > .ant-tabs-nav {
+    margin-inline: 0;
+}
+
+.ec-judgement-preview-tabs .ant-tabs-nav-wrap,
+.ec-judgement-discussion-nested .ec-judgement-discussion-tabs .ant-tabs-nav-wrap {
+    padding-inline: 0;
+}
+
+.ec-judgement-discussion-tabs .ant-tabs-nav {
+    margin-bottom: 16px;
+}
+
+.ec-judgement-discussion-tabs .ant-tabs-nav::before {
+    border-bottom-color: var(--ec-judgement-frame, #d9d9d9);
+}
+
+.ec-judgement-discussion-tabs .ant-tabs-tab {
+    padding: 8px 0;
+    font-size: var(--ec-font-sm);
+    color: var(--ec-judgement-text-secondary, rgba(0, 0, 0, 0.65));
+}
+
+.ec-judgement-discussion-tabs .ant-tabs-tab-active .ant-tabs-tab-btn {
+    color: var(--ec-judgement-primary, var(--ant-color-primary, #1677ff));
+    font-weight: 600;
+}
+
+.ec-judgement-discussion-tabs .ant-tabs-ink-bar {
+    background: var(--ec-judgement-primary, var(--ant-color-primary, #1677ff));
+}
+
+.ec-judgement-discussion-panel {
+    min-height: 80px;
+    padding: 4px 0 8px;
+}
+
+.ec-judgement-discussion-panel.is-records {
+    padding-top: 0;
+}
+
+.ec-judgement-discussion-empty {
+    margin: 8px 0 4px;
+}
+
+.ec-judgement-discussion-empty .ant-empty-description {
+    color: var(--ec-judgement-text-secondary, rgba(0, 0, 0, 0.65));
+}
+
+.ec-judgement-discussion-empty .ant-empty-image {
+    height: 40px;
+    margin-bottom: 4px;
+}
+
+.ec-judgement-discussion-composer-wrap {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--ec-judgement-frame, #d9d9d9);
+}
+
+/* 悬浮/移动端底栏回复框：Tab 内容区预留底部空间（对齐反馈中心） */
+.ec-judgement-discussion-unified.ec-judgement-discussion-has-fixed-composer
+    .ec-judgement-discussion-panel {
+    padding-bottom: 200px;
+}
+
+@media (max-width: 767px) {
+    .ec-judgement-discussion-unified.ec-judgement-discussion-has-fixed-composer
+        .ec-judgement-discussion-panel {
+        padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    }
+}
+
+.ec-judgement-discussion-composer-wrap.is-fixed-host {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+    height: 0;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.ec-judgement-discussion-composer-wrap.is-fixed-host > * {
+    pointer-events: auto;
+}
+
+/* 管理端：对齐反馈工单 — 内容卡片 + 下方独立回复卡片（文档流，不悬浮） */
+.ec-judgement-discussion-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+}
+
+.ec-judgement-discussion-card.ant-card {
+    border: none;
+    box-shadow: none;
+}
+
+.ec-judgement-discussion-admin-composer-card.ant-card {
+    border: none;
+    border-radius: 8px;
+    box-shadow: none !important;
+}
+
+.ec-judgement-discussion-admin-composer-card > .ant-card-head {
+    min-height: auto;
+    padding: 12px 16px;
+}
+
+.ec-judgement-discussion-admin-composer-card > .ant-card-body {
+    padding: 16px;
+}
+
+.ec-judgement-discussion-admin-composer-title {
+    font-size: var(--ec-font-sm);
+    font-weight: 600;
+}
+
+.ec-judgement-discussion-admin-reply-target {
+    font-size: var(--ec-font-xs);
+}
+
+.ec-judgement-discussion-admin-reply-target .ant-btn-link {
+    padding: 0 0 0 4px;
+    height: auto;
+    font-size: var(--ec-font-xs);
+    vertical-align: baseline;
+}
+
+.ec-judgement-discussion-composer-wrap.is-admin-inline {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+}
+
+.ec-judgement-discussion-composer-wrap.is-admin-inline .ec-feedback-reply-composer-panel {
+    border: none;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.ec-judgement-discussion-composer-wrap .ec-feedback-reply-composer.is-inline {
+    width: 100%;
+}
+
+.ec-judgement-discussion-composer-wrap .ec-feedback-reply-composer-panel {
+    border: none;
+    padding: 0;
+    background: transparent;
+}
+
+/* ========== 公开记录 · 时间轴 ========== */
+.ec-judgement-timeline {
+    padding: 8px 0 12px;
+}
+
+.ec-judgement-timeline-group + .ec-judgement-timeline-group {
+    margin-top: 16px;
+}
+
+.ec-judgement-timeline-date {
+    margin: 0 0 16px 28px;
+    font-size: var(--ec-font-sm);
+    font-weight: 600;
+    color: var(--ec-judgement-text-secondary, rgba(0, 0, 0, 0.65));
+}
+
+.ec-judgement-timeline-track {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+.ec-judgement-timeline-item {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 14px;
+    align-items: stretch;
+}
+
+.ec-judgement-timeline-axis {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 18px;
+}
+
+.ec-judgement-timeline-dot {
+    position: relative;
+    z-index: var(--ec-z-raised);
+    flex-shrink: 0;
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--ec-judgement-primary, var(--ant-color-primary, #1677ff));
+    border-radius: 50%;
+    background: var(--ec-judgement-paper, #ffffff);
+    box-shadow: 0 0 0 3px var(--ec-judgement-primary-soft, var(--ant-color-primary-bg, #e6f4ff));
+}
+
+.ec-judgement-timeline-line {
+    flex: 1;
+    width: 2px;
+    min-height: 12px;
+    margin-top: 4px;
+    background: var(--ec-judgement-frame, #d9d9d9);
+}
+
+.ec-judgement-timeline-item.type-statement .ec-judgement-timeline-dot {
+    border-color: #fa8c16;
+    box-shadow: 0 0 0 3px rgba(250, 140, 22, 0.15);
+}
+
+.ec-judgement-timeline-item.type-evidence .ec-judgement-timeline-dot {
+    border-color: var(--ec-judgement-primary, #1677ff);
+}
+
+.ec-judgement-timeline-card {
+    margin-bottom: 20px;
+    padding: 14px 18px;
+    border: none;
+    border-radius: var(--ec-judgement-card-radius-sm, 10px);
+    background: var(--ec-judgement-surface, #fafafa);
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.ec-judgement-timeline-item.is-pinned .ec-judgement-timeline-card,
+.ec-judgement-timeline-item.is-key-evidence .ec-judgement-timeline-card {
+    background: var(--ec-judgement-primary-soft, var(--ant-color-primary-bg, #e6f4ff));
+}
+
+.ec-judgement-timeline-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    margin-bottom: 4px;
+}
+
+.ec-judgement-timeline-meta-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px 12px;
+    min-width: 0;
+}
+
+.ec-judgement-timeline-meta-main > .ant-space {
+    flex: 1 1 180px;
+    min-width: 0;
+}
+
+.ec-judgement-timeline-meta-extra {
+    width: 100%;
+}
+
+.ec-judgement-timeline-meta-extra .ec-judgement-discussion-meta-tags {
+    width: 100%;
+}
+
+.ec-judgement-timeline-type-tag,
+.ec-judgement-message-type-tag {
+    margin: 0 !important;
+    font-size: var(--ec-font-xs);
+    font-weight: 600;
+    border: none;
+}
+
+.ec-judgement-timeline-type-tag {
+    color: var(--ec-judgement-evidence-tag-color, #0958d9) !important;
+    background: var(--ec-judgement-evidence-tag-bg, rgba(22, 119, 255, 0.12)) !important;
+}
+
+.ec-judgement-timeline-item.type-evidence .ec-judgement-timeline-type-tag,
+.ec-judgement-message-type-tag.type-evidence {
+    color: var(--ec-judgement-evidence-tag-color, #0958d9) !important;
+    background: var(--ec-judgement-evidence-tag-bg, rgba(22, 119, 255, 0.12)) !important;
+}
+
+.ec-judgement-timeline-item.type-statement .ec-judgement-timeline-type-tag,
+.ec-judgement-message-type-tag.type-statement {
+    color: #d46b08 !important;
+    background: rgba(250, 140, 22, 0.12) !important;
+}
+
+.ec-judgement-timeline-item.type-admin .ec-judgement-timeline-type-tag,
+.ec-judgement-message-type-tag.type-admin {
+    color: #531dab !important;
+    background: rgba(114, 46, 209, 0.1) !important;
+}
+
+.ec-judgement-timeline-item.type-replay .ec-judgement-timeline-type-tag,
+.ec-judgement-message-type-tag.type-replay {
+    color: var(--ec-judgement-text-secondary, rgba(0, 0, 0, 0.65)) !important;
+    background: var(--ec-judgement-paper-alt, #f5f5f5) !important;
+}
+
+.ec-judgement-timeline-item.type-comment .ec-judgement-timeline-type-tag,
+.ec-judgement-message-type-tag.type-comment {
+    color: var(--ec-judgement-text-secondary, rgba(0, 0, 0, 0.65)) !important;
+    background: var(--ec-judgement-paper-alt, #f5f5f5) !important;
+}
+
+.ec-judgement-timeline-author {
+    font-size: var(--ec-font-sm);
+    word-break: break-word;
+    overflow-wrap: anywhere;
+}
+
+.ec-judgement-timeline-time {
+    flex-shrink: 0;
+    font-size: var(--ec-font-xs);
+    white-space: nowrap;
+}
+
+.ec-judgement-timeline-content {
+    line-height: 1.55;
+    word-break: break-word;
+    color: var(--ec-judgement-text, rgba(0, 0, 0, 0.88));
+}
+
+.ec-judgement-timeline-attachments {
+    margin-top: 12px;
+}
+
+.ec-judgement-timeline-replay-content {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ec-judgement-timeline-replay-note {
+    line-height: 1.7;
+}
+
+.ec-judgement-timeline-replay-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    line-height: 1.7;
+}
+
+.ec-judgement-timeline-replay-id {
+    font-size: var(--ec-font-sm);
+}
+
+.ec-judgement-timeline-replay-tag {
+    margin: 0 !important;
+}
+
+.ec-judgement-timeline-replay-meta {
+    line-height: 1.7;
+}
+
+.ec-judgement-timeline-item.is-replay-fold-toggle .ec-judgement-timeline-dot {
+    width: 6px;
+    height: 6px;
+    border-color: var(--ec-judgement-frame, #d9d9d9);
+    box-shadow: none;
+    background: var(--ec-judgement-frame, #d9d9d9);
+}
+
+.ec-judgement-timeline-replay-fold-card {
+    margin-bottom: 12px;
+    padding: 6px 18px;
+    background: transparent;
+}
+
+.ec-judgement-timeline-replay-fold-card .ant-btn-link {
+    padding: 0;
+    height: auto;
+    font-size: var(--ec-font-sm);
+}
+
+.ec-judgement-timeline-actions {
+    margin-top: 12px;
+}
+
+.ec-judgement-timeline-actions .ant-btn-link {
+    padding: 0;
+    height: auto;
+    font-size: var(--ec-font-xs);
+}
+
+.ec-judgement-timeline-card .ec-judgement-discussion-reference {
+    margin-top: 0;
+    margin-bottom: 10px;
+}
+
+.ec-judgement-timeline-card:has(.ec-judgement-discussion-reference) .ec-judgement-timeline-meta {
+    margin-bottom: 6px;
+}
+
+/* ========== 举报方 / 被举报方角色色 ========== */
+.ec-judgement-theme-scope .ec-judgement-timeline-item.role-plaintiff .ec-judgement-timeline-card {
+    background: var(--ec-judgement-plaintiff-bg, rgba(37, 99, 235, 0.08));
+    border-left: 3px solid var(--ec-judgement-plaintiff-border, #60a5fa);
+}
+
+.ec-judgement-theme-scope .ec-judgement-timeline-item.role-defendant .ec-judgement-timeline-card {
+    background: var(--ec-judgement-defendant-bg, rgba(234, 179, 8, 0.1));
+    border-left: 3px solid var(--ec-judgement-defendant-border, #eab308);
+}
+
+.ec-judgement-theme-scope .ec-judgement-timeline-item.role-plaintiff .ec-judgement-timeline-dot {
+    border-color: var(--ec-judgement-plaintiff-border, #60a5fa);
+    box-shadow: 0 0 0 3px var(--ec-judgement-plaintiff-dot-glow, rgba(96, 165, 250, 0.2));
+}
+
+.ec-judgement-theme-scope .ec-judgement-timeline-item.role-defendant .ec-judgement-timeline-dot {
+    border-color: var(--ec-judgement-defendant-border, #eab308);
+    box-shadow: 0 0 0 3px var(--ec-judgement-defendant-dot-glow, rgba(234, 179, 8, 0.18));
+}
+
+.ec-judgement-theme-scope
+    .ec-judgement-timeline-item.role-plaintiff.is-pinned
+    .ec-judgement-timeline-card,
+.ec-judgement-theme-scope
+    .ec-judgement-timeline-item.role-plaintiff.is-key-evidence
+    .ec-judgement-timeline-card {
+    background: var(--ec-judgement-plaintiff-bg, rgba(37, 99, 235, 0.08));
+}
+
+.ec-judgement-theme-scope
+    .ec-judgement-timeline-item.role-defendant.is-pinned
+    .ec-judgement-timeline-card,
+.ec-judgement-theme-scope
+    .ec-judgement-timeline-item.role-defendant.is-key-evidence
+    .ec-judgement-timeline-card {
+    background: var(--ec-judgement-defendant-bg, rgba(234, 179, 8, 0.1));
+}
+
+.ec-judgement-theme-scope .ec-judgement-role-tag.role-plaintiff {
+    color: var(--ec-judgement-plaintiff-color, #3b82f6) !important;
+    border-color: var(--ec-judgement-plaintiff-border, #60a5fa) !important;
+    background: var(--ec-judgement-plaintiff-bg, rgba(37, 99, 235, 0.08)) !important;
+}
+
+.ec-judgement-theme-scope .ec-judgement-role-tag.role-defendant {
+    color: var(--ec-judgement-defendant-color, #ca8a04) !important;
+    border-color: var(--ec-judgement-defendant-border, #eab308) !important;
+    background: var(--ec-judgement-defendant-bg, rgba(234, 179, 8, 0.1)) !important;
+}
+
+.ec-judgement-theme-scope .ec-judgement-comment-item.role-plaintiff {
+    border-left: 3px solid var(--ec-judgement-plaintiff-border, #60a5fa);
+    padding-left: 12px !important;
+    margin-left: -3px;
+    background: var(--ec-judgement-plaintiff-bg, rgba(37, 99, 235, 0.08));
+    border-radius: 0 var(--ec-judgement-card-radius-sm, 8px) var(--ec-judgement-card-radius-sm, 8px)
+        0;
+}
+
+.ec-judgement-theme-scope .ec-judgement-comment-item.role-defendant {
+    border-left: 3px solid var(--ec-judgement-defendant-border, #eab308);
+    padding-left: 12px !important;
+    margin-left: -3px;
+    background: var(--ec-judgement-defendant-bg, rgba(234, 179, 8, 0.1));
+    border-radius: 0 var(--ec-judgement-card-radius-sm, 8px) var(--ec-judgement-card-radius-sm, 8px)
+        0;
+}
+
+/* ========== 管理员说明 · 固定紫色（深浅色模式一致） ========== */
+.ec-judgement-theme-scope .ec-judgement-timeline-item.type-admin .ec-judgement-timeline-card {
+    background: rgba(114, 46, 209, 0.12) !important;
+    border-left: 3px solid #9254de;
+}
+
+.ec-judgement-theme-scope
+    .ec-judgement-timeline-item.type-admin.is-pinned
+    .ec-judgement-timeline-card,
+.ec-judgement-theme-scope
+    .ec-judgement-timeline-item.type-admin.is-key-evidence
+    .ec-judgement-timeline-card {
+    background: rgba(114, 46, 209, 0.16) !important;
+}
+
+.ec-judgement-theme-scope .ec-judgement-timeline-item.type-admin .ec-judgement-timeline-dot {
+    border-color: #9254de;
+    box-shadow: 0 0 0 3px rgba(114, 46, 209, 0.18);
+}
+
+.ec-judgement-theme-scope
+    .ec-judgement-timeline-item.type-admin
+    .ec-judgement-discussion-reference {
+    background: rgba(114, 46, 209, 0.14) !important;
+    border-color: rgba(146, 84, 222, 0.32) !important;
+}
+
+.ec-judgement-theme-scope
+    .ec-judgement-timeline-item.type-admin
+    .ec-judgement-discussion-reference:hover {
+    border-color: #9254de !important;
+}
+
+/* 双方引用块：同色系减淡嵌套，避免默认黑白底 */
+.ec-judgement-theme-scope
+    .ec-judgement-timeline-item.role-plaintiff
+    .ec-judgement-discussion-reference,
+.ec-judgement-theme-scope
+    .ec-judgement-comment-item.role-plaintiff
+    .ec-judgement-discussion-reference {
+    background: var(--ec-judgement-plaintiff-reference-bg, rgba(37, 99, 235, 0.12));
+    border-color: var(--ec-judgement-plaintiff-reference-border, rgba(96, 165, 250, 0.32));
+}
+
+.ec-judgement-theme-scope
+    .ec-judgement-timeline-item.role-defendant
+    .ec-judgement-discussion-reference,
+.ec-judgement-theme-scope
+    .ec-judgement-comment-item.role-defendant
+    .ec-judgement-discussion-reference {
+    background: var(--ec-judgement-defendant-reference-bg, rgba(234, 179, 8, 0.14));
+    border-color: var(--ec-judgement-defendant-reference-border, rgba(234, 179, 8, 0.28));
+}
+
+.ec-judgement-theme-scope
+    .ec-judgement-timeline-item.role-plaintiff
+    .ec-judgement-discussion-reference:hover,
+.ec-judgement-theme-scope
+    .ec-judgement-comment-item.role-plaintiff
+    .ec-judgement-discussion-reference:hover {
+    border-color: var(--ec-judgement-plaintiff-border, #60a5fa);
+}
+
+.ec-judgement-theme-scope
+    .ec-judgement-timeline-item.role-defendant
+    .ec-judgement-discussion-reference:hover,
+.ec-judgement-theme-scope
+    .ec-judgement-comment-item.role-defendant
+    .ec-judgement-discussion-reference:hover {
+    border-color: var(--ec-judgement-defendant-border, #eab308);
+}
+
+/* ========== 评论区 · 对齐反馈中心 ReplyCard ========== */
+.ec-judgement-comments-reply-card > .ant-card {
+    border: none !important;
+    border-radius: var(--ec-judgement-card-radius-sm, 10px);
+    box-shadow: none !important;
+}
+
+.ec-judgement-comments-reply-card > .ant-card > .ant-card-body {
+    padding: 20px !important;
+}
+
+.ec-judgement-discussion-panel.is-comments .feedback-reply-content [id^='feedback-floor-'] {
+    padding-top: 18px !important;
+    padding-bottom: 18px !important;
+}
+
+.ec-judgement-discussion-panel.is-comments .feedback-reply-content .ant-divider {
+    margin: 8px 0 !important;
+}
+
+.ec-judgement-discussion-panel.is-comments .feedback-reply-content .ant-typography {
+    line-height: 1.6;
+}
+
+.ec-judgement-discussion-panel.is-comments .ec-judgement-discussion-reference {
+    margin-top: 0;
+    margin-bottom: 12px;
+    padding: 12px 14px;
+}
+
+.ec-judgement-discussion-meta-tags {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.ec-judgement-discussion-type-tag {
+    color: var(--judgement-floor-accent);
+    border-color: transparent;
+    background: var(--ec-judgement-paper-alt, #f5f5f5);
+}
+
+.ec-judgement-discussion-reference {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    margin: 12px 0 0;
+    padding: 12px 14px;
+    text-align: left;
+    color: var(--ec-judgement-text, rgba(0, 0, 0, 0.88));
+    background: var(--ec-judgement-paper, #ffffff);
+    border: 1px solid var(--ec-judgement-frame, #d9d9d9);
+    border-radius: var(--ec-judgement-card-radius-sm, 8px);
+    cursor: pointer;
+    transition: border-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.ec-judgement-discussion-reference:hover {
+    border-color: var(--ec-judgement-primary-border, #91caff);
+}
+
+.ec-judgement-discussion-reference-label {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    font-size: var(--ec-font-xs);
+    color: var(--ec-judgement-text-secondary, rgba(0, 0, 0, 0.65));
+}
+
+.ec-judgement-discussion-reference-preview {
+    line-height: 1.55;
+    color: var(--ec-judgement-text, rgba(0, 0, 0, 0.88));
+}
+
+.ec-judgement-discussion-composer-extra {
+    width: 100%;
+    margin-bottom: 10px;
+}
+
+.ec-judgement-discussion-replay-extra {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.ec-judgement-discussion-tools {
+    width: 100%;
+}
+
+.ec-judgement-discussion-reference-select {
+    min-width: min(360px, 100%);
+    flex: 1;
+}
+
+.ec-judgement-discussion-guard-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 72px;
+    padding: 12px;
+    text-align: center;
+    color: var(--ec-judgement-text-secondary, rgba(0, 0, 0, 0.65));
+    border: 1px dashed var(--ec-judgement-frame, #d9d9d9);
+    border-radius: var(--ec-judgement-card-radius-sm, 8px);
+    background: var(--ec-judgement-surface, #fafafa);
+}
+
+@media (max-width: 767px) {
+    .ec-judgement-discussion-unified > .ant-card-body {
+        padding: 12px !important;
+    }
+
+    .ec-judgement-discussion-nested > .ant-card-body {
+        padding: 0 !important;
+    }
+
+    .ec-judgement-discussion-panel.is-records,
+    .ec-judgement-discussion-panel.is-comments {
+        padding-left: 0;
+        padding-right: 0;
+    }
+
+    .ec-judgement-discussion-tabs .ant-tabs-tab {
+        font-size: var(--ec-font-sm);
+    }
+
+    .ec-judgement-timeline {
+        padding: 4px 0 8px;
+    }
+
+    .ec-judgement-timeline-date {
+        margin: 0 0 12px;
+    }
+
+    .ec-judgement-timeline-item {
+        display: block;
+    }
+
+    .ec-judgement-timeline-axis {
+        display: none;
+    }
+
+    .ec-judgement-timeline-card {
+        margin-bottom: 12px;
+        padding: 12px;
+    }
+
+    .ec-judgement-timeline-meta-main {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+    }
+
+    .ec-judgement-timeline-meta-main > .ant-space {
+        flex: 1 1 auto;
+        width: 100%;
+    }
+
+    .ec-judgement-timeline-time {
+        align-self: flex-start;
+        white-space: normal;
+    }
+
+    .ec-judgement-timeline-content,
+    .ec-judgement-timeline-replay-note,
+    .ec-judgement-timeline-replay-meta,
+    .ec-judgement-discussion-reference-preview {
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
+
+    .ec-judgement-theme-scope
+        .ec-judgement-timeline-item.role-plaintiff
+        .ec-judgement-timeline-card,
+    .ec-judgement-theme-scope
+        .ec-judgement-timeline-item.role-defendant
+        .ec-judgement-timeline-card {
+        border-left: none;
+        border-top: 3px solid var(--ec-judgement-plaintiff-border, #60a5fa);
+    }
+
+    .ec-judgement-theme-scope
+        .ec-judgement-timeline-item.role-defendant
+        .ec-judgement-timeline-card {
+        border-top-color: var(--ec-judgement-defendant-border, #eab308);
+    }
+
+    .ec-judgement-theme-scope .ec-judgement-comment-item.role-plaintiff,
+    .ec-judgement-theme-scope .ec-judgement-comment-item.role-defendant {
+        margin-left: 0;
+        padding-left: 10px !important;
+    }
+
+    .ec-judgement-discussion-reference-select {
+        width: 100%;
+        min-width: 0;
+    }
+}
+
+@media (max-width: 575px) {
+    .ec-judgement-discussion-card > .ant-card-body {
+        padding: 8px !important;
+    }
+
+    .ec-judgement-comments-reply-card > .ant-card > .ant-card-body {
+        padding: 10px !important;
+    }
+
+    .ec-judgement-discussion-panel.is-comments .feedback-reply-content [id^='feedback-floor-'] {
+        padding-top: 10px !important;
+        padding-bottom: 10px !important;
+    }
+
+    .ec-judgement-discussion-tabs .ant-tabs-nav {
+        margin-bottom: 10px;
+    }
+
+    .ec-judgement-timeline-card {
+        margin-bottom: 10px;
+        padding: 10px;
+    }
+
+    .ec-judgement-timeline-meta {
+        gap: 6px;
+        margin-bottom: 8px;
+    }
+
+    .ec-judgement-timeline-card:has(.ec-judgement-discussion-reference)
+        .ec-judgement-timeline-meta {
+        margin-bottom: 4px;
+    }
+
+    .ec-judgement-discussion-reference {
+        gap: 6px;
+        margin-top: 8px;
+        padding: 8px 10px;
+    }
+}
+
+/* 深色模式：时间轴类型色与 Ant Typography 次级文字 */
+html[data-theme='dark']
+    .ec-judgement-theme-scope
+    .ec-judgement-timeline-item.type-statement
+    .ec-judgement-timeline-dot {
+    box-shadow: 0 0 0 3px rgba(250, 140, 22, 0.22);
+}
+
+html[data-theme='dark']
+    .ec-judgement-theme-scope
+    .ec-judgement-timeline-item.type-admin
+    .ec-judgement-timeline-dot {
+    box-shadow: 0 0 0 3px rgba(114, 46, 209, 0.22);
+}
+
+html[data-theme='dark']
+    .ec-judgement-theme-scope
+    .ec-judgement-timeline-item.type-statement
+    .ec-judgement-timeline-type-tag,
+html[data-theme='dark'] .ec-judgement-theme-scope .ec-judgement-message-type-tag.type-statement {
+    color: #ffa940 !important;
+    background: rgba(250, 140, 22, 0.18) !important;
+}
+
+html[data-theme='dark']
+    .ec-judgement-theme-scope
+    .ec-judgement-timeline-item.type-evidence
+    .ec-judgement-timeline-type-tag,
+html[data-theme='dark'] .ec-judgement-theme-scope .ec-judgement-message-type-tag.type-evidence,
+html[data-theme='dark'] .ec-judgement-theme-scope .ec-judgement-timeline-type-tag {
+    color: var(--ec-judgement-evidence-tag-color, #91caff) !important;
+    background: var(--ec-judgement-evidence-tag-bg, rgba(105, 177, 255, 0.2)) !important;
+}
+
+html[data-theme='dark']
+    .ec-judgement-theme-scope
+    .ec-judgement-timeline-item.type-admin
+    .ec-judgement-timeline-type-tag,
+html[data-theme='dark'] .ec-judgement-theme-scope .ec-judgement-message-type-tag.type-admin {
+    color: #b37feb !important;
+    background: rgba(114, 46, 209, 0.2) !important;
+}
+
+html[data-theme='dark']
+    .ec-judgement-theme-scope
+    .ec-judgement-timeline-item.type-comment
+    .ec-judgement-timeline-type-tag,
+html[data-theme='dark'] .ec-judgement-theme-scope .ec-judgement-message-type-tag.type-comment {
+    color: var(--ec-judgement-text, rgba(255, 255, 255, 0.85)) !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+}
+
+html[data-theme='dark'] .ec-judgement-theme-scope .ec-judgement-timeline-author.ant-typography,
+html[data-theme='dark'] .ec-judgement-theme-scope .ec-judgement-timeline-time.ant-typography {
+    color: var(--ec-judgement-text-secondary);
+}
+
+html[data-theme='dark']
+    .ec-judgement-theme-scope
+    .ec-judgement-timeline-author.ant-typography
+    strong,
+html[data-theme='dark'] .ec-judgement-theme-scope .ec-judgement-timeline-author.ant-typography {
+    color: var(--ec-judgement-text);
+}

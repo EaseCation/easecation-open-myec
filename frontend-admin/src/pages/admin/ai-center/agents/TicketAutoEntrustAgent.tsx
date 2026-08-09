@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button, Col, Form, Input, Row, Select, Space, Switch, Typography, message } from 'antd';
-import Wrapper from '@common/components/Wrapper/Wrapper';
-import PageTitle from '@common/components/PageTitle/PageTitle';
+import { App, Button, Col, Form, Input, Row, Select, Space, Switch, Typography } from 'antd';
+import { AdminPage } from '@common/components/PageLayout';
 import usePageTitle from '@common/hooks/usePageTitle';
-import axiosInstance from '@common/axiosConfig';
+import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
 import {
     AI_CENTER_CONFIG_KEYS,
@@ -11,25 +10,14 @@ import {
     AiCenterEntrustRule,
 } from '@ecuc/shared/types/ai-center.types';
 import { TICKET_TYPE_NAME_MAP } from '@ecuc/shared/constants/ticket.constants';
+import { TICKET_AI_MODEL } from '@ecuc/shared/constants/ai.constants';
 
 const { TextArea } = Input;
-const { Paragraph, Text } = Typography;
-
-const MODEL_OPTIONS = [
-    { value: 'qwen-turbo', label: 'qwen-turbo' },
-    { value: 'qwen-plus', label: 'qwen-plus' },
-    { value: 'qwen-max', label: 'qwen-max' },
-    { value: 'qwen-flash', label: 'qwen-flash' },
-    { value: 'qwen-long', label: 'qwen-long' },
-    { value: 'qwen-coder-turbo', label: 'qwen-coder-turbo' },
-    { value: 'qwen-coder-plus', label: 'qwen-coder-plus' },
-    { value: 'qwen-math-turbo', label: 'qwen-math-turbo' },
-    { value: 'qwen-math-plus', label: 'qwen-math-plus' },
-];
+const { Text } = Typography;
 
 const TicketAutoEntrustAgent: React.FC = () => {
     usePageTitle();
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
     const [form] = Form.useForm();
     const [saving, setSaving] = useState(false);
     const [config, setConfig] = useState<AiCenterConfig | null>(null);
@@ -64,10 +52,14 @@ const TicketAutoEntrustAgent: React.FC = () => {
 
     const loadConfig = useCallback(async () => {
         try {
-            const resp = await axiosInstance.get(
-                `/ai-center/configs/${AI_CENTER_CONFIG_KEYS.TicketAutoEntrust}`
-            );
-            const payload = resp.data?.config ?? resp.data?.data?.config;
+            const resp = await fetchData<{
+                config?: AiCenterConfig;
+                data?: { config?: AiCenterConfig };
+            }>({
+                url: `/ai-center/configs/${AI_CENTER_CONFIG_KEYS.TicketAutoEntrust}`,
+                method: 'GET',
+            });
+            const payload = resp.config ?? resp.data?.config;
             if (!payload) {
                 return;
             }
@@ -76,7 +68,6 @@ const TicketAutoEntrustAgent: React.FC = () => {
             form.setFieldsValue({
                 enabled: payload.enabled,
                 prompt: payload.prompt,
-                model: rawConfig.model || undefined,
                 rules: normalizeRules(rawConfig.rules),
             });
         } catch {
@@ -96,16 +87,17 @@ const TicketAutoEntrustAgent: React.FC = () => {
             const nextConfig = {
                 ...currentConfig,
                 rules: values.rules ?? [],
-                model: values.model ? String(values.model).trim() : '',
+                model: TICKET_AI_MODEL,
             };
-            await axiosInstance.put(
-                `/ai-center/configs/${AI_CENTER_CONFIG_KEYS.TicketAutoEntrust}`,
-                {
+            await fetchData({
+                url: `/ai-center/configs/${AI_CENTER_CONFIG_KEYS.TicketAutoEntrust}`,
+                method: 'PUT',
+                data: {
                     enabled: values.enabled,
                     prompt: values.prompt ?? '',
                     config: nextConfig,
-                }
-            );
+                },
+            });
             messageApi.success(gLang('aiCenter.autoEntrust.saveSuccess'));
             await loadConfig();
         } catch {
@@ -116,11 +108,12 @@ const TicketAutoEntrustAgent: React.FC = () => {
     };
 
     return (
-        <Wrapper>
-            {contextHolder}
-            <PageTitle title={gLang('aiCenter.autoEntrust.title')} />
+        <AdminPage
+            variant="wide"
+            title={gLang('aiCenter.autoEntrust.title')}
+            description={gLang('aiCenter.autoEntrust.intro')}
+        >
             <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-                <Paragraph type="secondary">{gLang('aiCenter.autoEntrust.intro')}</Paragraph>
                 <Form
                     form={form}
                     layout="vertical"
@@ -135,12 +128,11 @@ const TicketAutoEntrustAgent: React.FC = () => {
                     >
                         <Switch />
                     </Form.Item>
-                    <Form.Item label={gLang('aiCenter.autoEntrust.model')} name="model">
-                        <Select
-                            allowClear
-                            options={MODEL_OPTIONS}
-                            placeholder={gLang('aiCenter.autoEntrust.modelPlaceholder')}
-                        />
+                    <Form.Item
+                        label={gLang('aiCenter.autoEntrust.model')}
+                        extra={gLang('aiCenter.autoEntrust.modelFixedHint')}
+                    >
+                        <Input value={TICKET_AI_MODEL} readOnly />
                     </Form.Item>
                     <Form.Item label={gLang('aiCenter.autoEntrust.prompt')} name="prompt">
                         <TextArea
@@ -462,7 +454,7 @@ const TicketAutoEntrustAgent: React.FC = () => {
                     {gLang('aiCenter.autoEntrust.saveButton')}
                 </Button>
             </Space>
-        </Wrapper>
+        </AdminPage>
     );
 };
 

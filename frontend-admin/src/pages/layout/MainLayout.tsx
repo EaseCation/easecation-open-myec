@@ -1,45 +1,30 @@
 import React from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { gLang, languageConfig } from '@common/language';
 import MainLayoutComponent from './components/MainLayoutComponent';
 import { useAuth } from '@common/contexts/AuthContext';
-import { message } from 'antd';
-import { toggleUglyFlashByUserId } from '@common/utils/uglyFlash.util';
-import { UGLY_FLASH_USER_IDS } from '@ecuc/shared/constants/media.constants';
-import { applyLocalStorageFromUrl } from '@common/utils/localStorageFromUrl';
-import axiosInstance from '@common/axiosConfig';
+import { App } from 'antd';
+import { fetchData } from '@common/axiosConfig';
+import AdminPCSidebar from '../admin/admin-dashboard/components/AdminPCSidebar';
+import MediaPCSidebar from '../admin/media/media-dashboard/MediaPCSidebar';
+import FeedbackPCSidebar from '../admin/feedback/FeedbackPCSidebar';
 
 // set timezone to Shanghai
 Intl.DateTimeFormat().resolvedOptions().timeZone = 'Asia/Shanghai';
 
 const MainLayout = () => {
-    // 从 URL 参数中解析并设置 localStorage
-    React.useEffect(() => {
-        applyLocalStorageFromUrl();
-    }, []);
     const breadcrumbNameMap: { [key: string]: string } = languageConfig['pageTitle'] as {
         [key: string]: string;
     };
     const { user, setUser } = useAuth();
     const navigate = useNavigate();
-    const [messageApi, messageContextHolder] = message.useMessage();
-
-    React.useEffect(() => {
-        const cleanup = toggleUglyFlashByUserId(user?.userid, UGLY_FLASH_USER_IDS);
-        return () => {
-            if (cleanup) {
-                cleanup();
-            }
-        };
-    }, [user?.userid]);
+    const { message: messageApi } = App.useApp();
+    const hasAdminPermission = Boolean(user?.permission?.includes('authorize.normal'));
 
     const location = useLocation();
     const pathSnippets = location.pathname.split('/').filter(i => i);
 
-    // Check if user has authorize.normal permission
-    const hasAdminPermission = user?.permission?.includes('authorize.normal');
-
-    // 获取面包屑显示名称的函数
+    // 获取面包屑显示名称的函数（仅移动端展示，PC 端由侧边导航承担寻路）
     const getBreadcrumbDisplayName = (url: string, pathSegment: string, _index: number) => {
         // 首先尝试直接匹配
         if (breadcrumbNameMap[url]) {
@@ -49,7 +34,7 @@ const MainLayout = () => {
         // 尝试匹配动态路径模式
         const patterns = Object.keys(breadcrumbNameMap);
         for (const pattern of patterns) {
-            // 检查是否匹配动态路径模式（包含:ecid、:id等参数）
+            // 检查动态路径模式（包含:ecid、:id等参数）
             if (pattern.includes(':')) {
                 const patternSegments = pattern.split('/').filter(i => i);
                 const urlSegments = url.split('/').filter(i => i);
@@ -85,8 +70,6 @@ const MainLayout = () => {
         return pathSegment;
     };
 
-    // 跨子域切换到用户端主页
-
     const breadcrumbItems = [
         {
             key: '/',
@@ -113,8 +96,12 @@ const MainLayout = () => {
                 };
             })
             .filter((item, index, array) => {
+                // 媒体工单详情由创作者中心承载，/media/ticket 只是内部路由层级，
+                // 不应作为用户可见的面包屑节点。
+                if (item.key === '/media/ticket') {
+                    return false;
+                }
                 // Remove duplicate items: if the current URL is the same as the last item's URL, skip it
-                // This handles the case where /admin is replaced with /admin/utility-tools
                 const lastItem = array[array.length - 1];
                 if (item.key === lastItem.key && index !== array.length - 1) {
                     return false;
@@ -128,7 +115,11 @@ const MainLayout = () => {
         try {
             const refreshToken = localStorage.getItem('jwt_refresh');
             if (refreshToken) {
-                await axiosInstance.post('/user/logout', { refresh_token: refreshToken });
+                await fetchData({
+                    url: '/user/logout',
+                    method: 'POST',
+                    data: { refresh_token: refreshToken },
+                });
             }
 
             // 清除 JWT 令牌
@@ -155,11 +146,28 @@ const MainLayout = () => {
         }
     };
 
+    // 根据路由判断应该渲染哪个侧边栏
+    const isMediaRoute =
+        location.pathname.startsWith('/media') && !location.pathname.startsWith('/media/shop');
+    const isFeedbackSidebarActive =
+        location.pathname.startsWith('/feedback') ||
+        (location.pathname.startsWith('/ticket') &&
+            sessionStorage.getItem('admin_sidebar_source') === 'feedback');
+
+    const sidebar = isMediaRoute ? (
+        <MediaPCSidebar />
+    ) : isFeedbackSidebarActive ? (
+        <FeedbackPCSidebar />
+    ) : (
+        <AdminPCSidebar />
+    );
+
     return (
-        <>
-            {messageContextHolder}
-            {MainLayoutComponent({ breadcrumbItems, onLogout: handleLogout })}
-        </>
+        <MainLayoutComponent
+            breadcrumbItems={breadcrumbItems}
+            onLogout={handleLogout}
+            sidebar={sidebar}
+        />
     );
 };
 

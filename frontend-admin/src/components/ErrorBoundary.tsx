@@ -21,7 +21,7 @@ class ErrorBoundary extends Component<{ children: React.ReactNode }> {
         if (this.state.hasError) {
             return (
                 <Alert
-                    message={<strong style={{ fontSize: 18 }}>Error</strong>}
+                    message={<strong style={{ fontSize: 'var(--ec-font-lg)' }}>Error</strong>}
                     description={
                         <div>
                             <p>

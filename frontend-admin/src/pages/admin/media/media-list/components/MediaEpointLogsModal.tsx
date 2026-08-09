@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-    Modal,
+    App,
     Table,
     Tag,
     Typography,
-    message,
     Row,
     Col,
     Select,
@@ -18,6 +17,7 @@ import { gLang } from '@common/language';
 import { fetchData } from '@common/axiosConfig';
 import { TimeConverter } from '@common/components/TimeConverter';
 import { MediaEpointChangeLog } from '@ecuc/shared/types/media.types';
+import { ResponsiveDrawer } from '@common/components/Overlay';
 
 const { useBreakpoint } = Grid;
 
@@ -42,7 +42,7 @@ const getAmountTagColor = (amount: number) => {
 const MediaEpointLogsModal: React.FC<Props> = ({ open, onClose, mediaId }) => {
     const screens = useBreakpoint();
     const isPC = screens.md ?? false;
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
     const [loading, setLoading] = useState(false);
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(isPC ? 10 : 5);
@@ -343,18 +343,18 @@ const MediaEpointLogsModal: React.FC<Props> = ({ open, onClose, mediaId }) => {
                         <Tag>{changeTypeLabel}</Tag>
                     </div>
                     <div>
-                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                        <Typography.Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                             {gLang('mediaPanel.epointLogs.columns.time')}:{' '}
                         </Typography.Text>
-                        <Typography.Text style={{ fontSize: 12 }}>
+                        <Typography.Text style={{ fontSize: 'var(--ec-font-xs)' }}>
                             <TimeConverter utcTime={record.created_at} />
                         </Typography.Text>
                     </div>
                     <div>
-                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                        <Typography.Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                             {gLang('mediaPanel.epointLogs.columns.balanceAfter')}:{' '}
                         </Typography.Text>
-                        <Typography.Text style={{ fontSize: 12 }}>
+                        <Typography.Text style={{ fontSize: 'var(--ec-font-xs)' }}>
                             {record.balance_after}
                         </Typography.Text>
                     </div>
@@ -366,7 +366,7 @@ const MediaEpointLogsModal: React.FC<Props> = ({ open, onClose, mediaId }) => {
                                         new CustomEvent('openTidFromDetail', { detail: { tid } })
                                     )
                                 }
-                                style={{ fontSize: 12 }}
+                                style={{ fontSize: 'var(--ec-font-xs)' }}
                             >
                                 TID #{tid}
                             </Typography.Link>
@@ -374,20 +374,26 @@ const MediaEpointLogsModal: React.FC<Props> = ({ open, onClose, mediaId }) => {
                     )}
                     {reasonText && reasonText !== `TID #${tid}` && (
                         <div>
-                            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                            <Typography.Text
+                                type="secondary"
+                                style={{ fontSize: 'var(--ec-font-xs)' }}
+                            >
                                 {gLang('mediaPanel.epointLogs.columns.reason')}:{' '}
                             </Typography.Text>
-                            <Typography.Text style={{ fontSize: 12 }} ellipsis>
+                            <Typography.Text style={{ fontSize: 'var(--ec-font-xs)' }} ellipsis>
                                 {reasonText}
                             </Typography.Text>
                         </div>
                     )}
                     {record.operator && (
                         <div>
-                            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                            <Typography.Text
+                                type="secondary"
+                                style={{ fontSize: 'var(--ec-font-xs)' }}
+                            >
                                 {gLang('mediaPanel.epointLogs.columns.operator')}:{' '}
                             </Typography.Text>
-                            <Typography.Text style={{ fontSize: 12 }} ellipsis>
+                            <Typography.Text style={{ fontSize: 'var(--ec-font-xs)' }} ellipsis>
                                 {record.operator}
                             </Typography.Text>
                         </div>
@@ -399,14 +405,12 @@ const MediaEpointLogsModal: React.FC<Props> = ({ open, onClose, mediaId }) => {
 
     return (
         <>
-            {contextHolder}
-            <Modal
+            <ResponsiveDrawer
+                size="large"
                 open={open}
-                onCancel={onClose}
+                onClose={onClose}
                 footer={null}
                 title={gLang('mediaPanel.epointLogs.title')}
-                width={isPC ? 960 : '95%'}
-                style={{ top: isPC ? 50 : 20 }}
             >
                 {/* Filters toolbar - client-side filtering of current page */}
                 <div style={{ marginBottom: 12 }}>
@@ -599,7 +603,7 @@ const MediaEpointLogsModal: React.FC<Props> = ({ open, onClose, mediaId }) => {
                         )}
                     </>
                 )}
-            </Modal>
+            </ResponsiveDrawer>
         </>
     );
 };

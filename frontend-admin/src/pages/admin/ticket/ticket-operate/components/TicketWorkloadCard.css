@@ -1,0 +1,220 @@
+.ticket-workload-summary-card .ant-card-body {
+    padding: 12px 14px;
+}
+
+.ticket-workload-summary-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.ticket-workload-summary-main {
+    min-width: 0;
+}
+
+.ticket-workload-summary-title,
+.ticket-workload-summary-meta,
+.ticket-workload-auto-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+}
+
+.ticket-workload-summary-meta {
+    margin-top: 4px;
+    font-size: var(--ec-font-sm);
+}
+
+.ticket-workload-detected-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.ticket-workload-detected-items .ant-tag {
+    max-width: 100%;
+    margin-inline-end: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.ticket-workload-summary-action {
+    flex: none;
+    touch-action: manipulation;
+}
+
+.ticket-workload-summary-loading,
+.ticket-workload-modal-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+}
+
+.ticket-workload-intro {
+    margin-bottom: 12px !important;
+    overflow-wrap: anywhere;
+}
+
+.ticket-workload-auto-panel {
+    padding: 9px 10px;
+    border-radius: 8px;
+    background: var(--ant-color-fill-quaternary);
+}
+
+.ticket-workload-auto-row {
+    justify-content: space-between;
+}
+
+.ticket-workload-auto-row .ant-btn {
+    min-height: 32px;
+    padding-inline: 4px;
+    touch-action: manipulation;
+}
+
+.ticket-workload-auto-details {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.ticket-workload-auto-details .ant-tag {
+    max-width: 100%;
+    margin-inline-end: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.ticket-workload-manual-groups {
+    margin-top: 16px;
+}
+
+.ticket-workload-manual-section + .ticket-workload-manual-section {
+    margin-top: 12px;
+}
+
+.ticket-workload-manual-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 12px;
+    margin-top: 5px;
+}
+
+.ticket-workload-option {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr);
+    column-gap: 8px;
+    min-width: 0;
+    min-height: 32px;
+    margin-inline-start: 0 !important;
+    padding: 4px 6px;
+    align-items: start;
+    border-radius: 6px;
+    touch-action: manipulation;
+}
+
+.ticket-workload-option:hover {
+    background: var(--ant-color-fill-tertiary);
+}
+
+.ticket-workload-option::after {
+    display: none;
+    content: none;
+}
+
+.ticket-workload-option .ant-checkbox {
+    align-self: start;
+    margin-top: 2px;
+}
+
+.ticket-workload-option > span:last-child {
+    display: block;
+    min-width: 0;
+    padding-inline-start: 0;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+}
+
+.ticket-workload-note-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-top: 16px;
+}
+
+@media (max-width: 767px) {
+    .ticket-workload-summary-card .ant-card-body {
+        padding: 10px 12px;
+    }
+
+    .ticket-workload-summary-row {
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    .ticket-workload-summary-meta {
+        gap: 2px 8px;
+    }
+
+    .ticket-workload-summary-action {
+        min-height: 40px;
+    }
+
+    .ticket-workload-modal {
+        max-width: calc(100vw - 16px);
+        margin: 8px auto;
+    }
+
+    .ticket-workload-modal .ant-modal-content {
+        padding: 16px 14px 12px;
+    }
+
+    .ticket-workload-modal .ant-modal-header {
+        margin-bottom: 12px;
+    }
+
+    .ticket-workload-modal .ant-modal-body {
+        max-height: calc(100dvh - 170px) !important;
+    }
+
+    .ticket-workload-auto-panel {
+        padding: 8px;
+    }
+
+    .ticket-workload-manual-groups,
+    .ticket-workload-note-field {
+        margin-top: 10px;
+    }
+
+    .ticket-workload-manual-section + .ticket-workload-manual-section {
+        margin-top: 10px;
+    }
+
+    .ticket-workload-manual-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+    }
+
+    .ticket-workload-option {
+        min-height: 36px;
+        padding: 5px 4px;
+    }
+
+    .ticket-workload-modal .ant-modal-footer {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-top: 14px;
+    }
+
+    .ticket-workload-modal .ant-modal-footer .ant-btn {
+        width: 100%;
+        min-height: 42px;
+        margin-inline-start: 0;
+        touch-action: manipulation;
+    }
+}

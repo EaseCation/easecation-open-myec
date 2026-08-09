@@ -5,6 +5,7 @@ import {
     TicketType,
     TicketPriority,
 } from '@ecuc/shared/types/ticket.types';
+import { getSpecialTicketChannel } from '@ecuc/shared/constants/special-ticket-channel.constants';
 
 export const ltransTicketDetailTextColor = (type: string) => {
     switch (type) {
@@ -105,7 +106,14 @@ export const ltransTicketPriorityColor = (status?: string | number) => {
     }
 };
 
-export const ltransTicketStatusColor = (status?: string) => {
+export const ltransTicketStatusColor = (status?: string, ticketType?: TicketType) => {
+    if (
+        ticketType === TicketType.Suggestion &&
+        (status === TicketStatus.Accept || status === TicketStatus.AutoAccept)
+    ) {
+        return '#9acd32';
+    }
+
     switch (status) {
         case TicketStatus.WaitingAssign:
             return 'blue';
@@ -196,6 +204,13 @@ export const ltransTicketStatusForUser = (
         return ltransFeedbackStatus(status);
     }
 
+    if (
+        ticketType === TicketType.Suggestion &&
+        (status === TicketStatus.Accept || status === TicketStatus.AutoAccept)
+    ) {
+        return gLang('ticket.suggestionAccepted');
+    }
+
     // If admin or priority is not 15, use normal status display
     if (isAdmin || priority !== TicketPriority.Upgrade) {
         return ltransTicketStatus(status);
@@ -219,6 +234,11 @@ export const ltransTicketStatusForUser = (
 };
 
 export const ltransTicketType = (typeCode: string | TicketType) => {
+    const specialTicketChannel = getSpecialTicketChannel(typeCode);
+    if (specialTicketChannel) {
+        return specialTicketChannel.name;
+    }
+
     switch (typeCode) {
         case TicketType.Application:
             return gLang('ticket.type.AP');

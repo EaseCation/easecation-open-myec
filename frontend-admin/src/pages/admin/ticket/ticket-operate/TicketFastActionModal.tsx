@@ -1,10 +1,15 @@
 //工单快捷操作的模态框组件
 
 import React, { useState, useCallback, useEffect } from 'react';
-import { Modal, Form, Input, InputNumber, Button, message, Select, Alert, Checkbox } from 'antd';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { App, Form, Input, InputNumber, Select, Alert, Checkbox } from 'antd';
+import { useNavigate, useLocation } from 'react-router';
 import { gLang } from '@common/language';
 import { fetchData } from '@common/axiosConfig';
+import {
+    buildFastActionContext,
+    saveTicketActionContext,
+} from './ticket-templates/ticketActionContext';
+import { ResponsiveModal } from '@common/components/Overlay';
 
 interface GiftSendStats {
     report: { last24h: number };
@@ -34,7 +39,7 @@ const FastActionModal: React.FC<FastActionModalProps> = ({
     onRefresh,
     updateTicketDetail,
 }) => {
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
     const [form] = Form.useForm();
     const [loading, setLoading] = useState(false);
     const [punishType, setPunishType] = useState<string>('hack');
@@ -70,11 +75,19 @@ const FastActionModal: React.FC<FastActionModalProps> = ({
     // 已发满 5 个时提示，即第 6 个及以后弹出（last24h >= 5）
     const giftOverThreshold = typeof giftLast24h === 'number' && giftLast24h >= GIFT_THRESHOLD;
     const GIFT_COOLDOWN_SEC = 3;
-    const requiresReason = action === 'punish' || action === 'unban' || action === 'unmute' || action === 'unfreeze_score_top' || action === 'unrestrict_nick';
+    const requiresReason =
+        action === 'punish' ||
+        action === 'unban' ||
+        action === 'unmute' ||
+        action === 'unfreeze_score_top' ||
+        action === 'unrestrict_nick';
     const showsValueInput =
         action === 'report' ||
         action === 'feedback' ||
-        (action === 'punish' && punishType !== 'warn' && punishType !== 'overwatch' && punishType !== 'restrict_nick');
+        (action === 'punish' &&
+            punishType !== 'warn' &&
+            punishType !== 'overwatch' &&
+            punishType !== 'restrict_nick');
     const canToggleDisplayToPlayer =
         action === 'unban' || action === 'unmute' || action === 'transfer_to_hack';
 
@@ -263,12 +276,12 @@ const FastActionModal: React.FC<FastActionModalProps> = ({
                         : action === 'unban' || action === 'unmute'
                           ? {
                                 reason: values.reason,
-                                                                display_to_player: values.display_to_player,
+                                display_to_player: values.display_to_player,
                             }
                           : action === 'transfer_to_hack'
-                                                        ? {
-                                                                    display_to_player: values.display_to_player,
-                                                            }
+                            ? {
+                                  display_to_player: values.display_to_player,
+                              }
                             : {
                                   value: values.value,
                               }),
@@ -276,6 +289,14 @@ const FastActionModal: React.FC<FastActionModalProps> = ({
                     tid: tid,
                 },
                 setData: () => {
+                    saveTicketActionContext(
+                        buildFastActionContext({
+                            tid,
+                            action,
+                            ecid: values.ecid,
+                            values,
+                        })
+                    );
                     messageApi.success(gLang('ticketShortcut.operationSuccess'));
                 },
             });
@@ -317,28 +338,20 @@ const FastActionModal: React.FC<FastActionModalProps> = ({
 
     return (
         <>
-            {contextHolder}
-            <Modal
+            <ResponsiveModal
+                size="standard"
                 title={gLang('ticketShortcut.shortcut')}
                 open={visible}
                 onCancel={onClose}
-                footer={[
-                    <Button key="cancel" onClick={onClose}>
-                        {gLang('cancel')}
-                    </Button>,
-                    <Button
-                        key="submit"
-                        type="primary"
-                        loading={loading}
-                        onClick={handleSubmit}
-                        disabled={giftOverThreshold && giftConfirmCooldown > 0}
-                    >
-                        {giftOverThreshold && giftConfirmCooldown > 0
-                            ? `${gLang('confirm')} (${giftConfirmCooldown}s)`
-                            : gLang('confirm')}
-                    </Button>,
-                ]}
-                width={500}
+                onOk={handleSubmit}
+                okText={
+                    giftOverThreshold && giftConfirmCooldown > 0
+                        ? `${gLang('confirm')} (${giftConfirmCooldown}s)`
+                        : gLang('confirm')
+                }
+                cancelText={gLang('cancel')}
+                confirmLoading={loading}
+                okButtonProps={{ disabled: giftOverThreshold && giftConfirmCooldown > 0 }}
             >
                 {(action === 'report' || action === 'feedback') &&
                     ecid?.trim() &&
@@ -370,6 +383,7 @@ const FastActionModal: React.FC<FastActionModalProps> = ({
                 <Form
                     form={form}
                     layout="vertical"
+                    preserve={false}
                     initialValues={{
                         ecid: ecid || '',
                         action: action || '',
@@ -517,7 +531,7 @@ const FastActionModal: React.FC<FastActionModalProps> = ({
                         </Form.Item>
                     )}
                 </Form>
-            </Modal>
+            </ResponsiveModal>
         </>
     );
 };

@@ -10,13 +10,23 @@ import {
     TeamOutlined,
     TrophyOutlined,
     UnlockOutlined,
+    WarningOutlined,
 } from '@ant-design/icons';
 import clsx from 'clsx';
 import { TicketType } from '@ecuc/shared/types/ticket.types';
-import styles from './TicketForm.module.css';
+import { buildEnterMotionStyle } from '@common/utils/motion';
+import styles from './TicketTypeSelector.module.css';
+import {
+    buildSpecialTicketChannelDescription,
+    SPECIAL_TICKET_CHANNELS,
+    SPECIAL_TICKET_UI_COPY,
+    SpecialTicketChannelCode,
+} from '@ecuc/shared/constants/special-ticket-channel.constants';
+
+export type SelectableTicketType = TicketType | SpecialTicketChannelCode;
 
 export interface TicketTypeItem {
-    type: TicketType;
+    type: SelectableTicketType;
     label: string;
     summary: string;
     icon: React.ReactNode;
@@ -32,11 +42,10 @@ export interface TicketTypeGroup {
 }
 
 interface TicketTypeSelectorProps {
-    value?: TicketType;
-    onChange?: (value: TicketType) => void;
-    onTypeSelect?: (value: TicketType) => void;
+    value?: SelectableTicketType;
+    onChange?: (value: SelectableTicketType) => void;
+    onTypeSelect?: (value: SelectableTicketType) => void;
     groups: TicketTypeGroup[];
-    isDark: boolean;
 }
 
 export const TicketTypeSelector: React.FC<TicketTypeSelectorProps> = ({
@@ -44,9 +53,8 @@ export const TicketTypeSelector: React.FC<TicketTypeSelectorProps> = ({
     onChange,
     onTypeSelect,
     groups,
-    isDark,
 }) => {
-    const handleSelect = (type: TicketType) => {
+    const handleSelect = (type: SelectableTicketType) => {
         onChange?.(type);
         onTypeSelect?.(type);
     };
@@ -54,39 +62,21 @@ export const TicketTypeSelector: React.FC<TicketTypeSelectorProps> = ({
     return (
         <div className={styles.typeSelector}>
             {groups.map((group, groupIndex) => {
-                const groupDelay = groupIndex * 0.15;
                 return (
                     <section
                         key={group.key}
                         className={styles.typeGroup}
-                        style={{
-                            opacity: 0,
-                            transform: 'translateY(10px)',
-                            animation: `fadeInUp 0.5s ease-in-out ${groupDelay}s forwards`,
-                        }}
+                        style={buildEnterMotionStyle(groupIndex, {
+                            staggerVar: '150ms',
+                        })}
                     >
                         <header className={styles.typeGroupHeader}>
-                            <h3
-                                className={clsx(
-                                    styles.typeGroupTitle,
-                                    isDark && styles.typeGroupTitleDark
-                                )}
-                            >
-                                {group.title}
-                            </h3>
-                            <p
-                                className={clsx(
-                                    styles.typeGroupDesc,
-                                    isDark && styles.typeGroupDescDark
-                                )}
-                            >
-                                {group.description}
-                            </p>
+                            <h3 className={styles.typeGroupTitle}>{group.title}</h3>
+                            <p className={styles.typeGroupDesc}>{group.description}</p>
                         </header>
                         <div className={styles.typeGrid}>
                             {group.items.map((item, itemIndex) => {
                                 const isSelected = value === item.type;
-                                const cardDelay = groupDelay + 0.1 + itemIndex * 0.05;
                                 return (
                                     <button
                                         type="button"
@@ -95,29 +85,21 @@ export const TicketTypeSelector: React.FC<TicketTypeSelectorProps> = ({
                                         aria-pressed={isSelected}
                                         className={clsx(
                                             styles.typeCard,
-                                            isSelected && styles.typeCardSelected,
-                                            isDark && styles.typeCardDark
+                                            isSelected && styles.typeCardSelected
                                         )}
                                         style={
                                             {
                                                 '--ticket-accent': item.accent,
                                                 '--ticket-shadow': item.shadow,
-                                                opacity: 0,
-                                                transform: 'translateY(10px)',
-                                                animation: `fadeInUp 0.5s ease-in-out ${cardDelay}s forwards`,
+                                                ...buildEnterMotionStyle(itemIndex + 1, {
+                                                    delayMs: groupIndex * 150 + 100,
+                                                }),
                                             } as React.CSSProperties
                                         }
                                     >
                                         <span className={styles.typeIcon}>{item.icon}</span>
                                         <span className={styles.typeName}>{item.label}</span>
-                                        <span
-                                            className={clsx(
-                                                styles.typeDesc,
-                                                isDark && styles.typeDescDark
-                                            )}
-                                        >
-                                            {item.summary}
-                                        </span>
+                                        <span className={styles.typeDesc}>{item.summary}</span>
                                     </button>
                                 );
                             })}
@@ -231,10 +213,23 @@ export const getTicketTypeGroups = (translate: (key: string) => string): TicketT
             },
         ],
     },
+    {
+        key: 'special',
+        title: SPECIAL_TICKET_UI_COPY.specialGroupTitle,
+        description: SPECIAL_TICKET_UI_COPY.specialGroupDescription,
+        items: SPECIAL_TICKET_CHANNELS.map(channel => ({
+            type: channel.code,
+            label: channel.name,
+            summary: buildSpecialTicketChannelDescription(channel),
+            icon: <WarningOutlined />,
+            accent: '#cf1322',
+            shadow: 'rgba(207, 19, 34, 0.32)',
+        })),
+    },
 ];
 
 /** 与新建工单页卡片一致的可选类型（用于 /ticket/new 深度链接校验） */
-export const getTicketTypesOnNewTicketPage = (): TicketType[] =>
+export const getTicketTypesOnNewTicketPage = (): SelectableTicketType[] =>
     getTicketTypeGroups(() => '').flatMap(group => group.items.map(item => item.type));
 
 export default TicketTypeSelector;

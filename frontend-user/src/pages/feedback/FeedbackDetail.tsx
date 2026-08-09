@@ -1,12 +1,13 @@
-// 反馈详情页面 - 社区讨论风格
+// 反馈详情页面 - 社区讨论风格。
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Button, Card, Result, Space, Typography, message, Grid, Skeleton } from 'antd';
-import axiosInstance, { submitData } from '@common/axiosConfig';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { App, Button, Card, Result, Space, Typography, Grid, Skeleton } from 'antd';
+import { fetchData, submitData } from '@common/axiosConfig';
+import { useNavigate, useParams, useSearchParams, useMatch } from 'react-router';
 import { gLang } from '@common/language';
-import Wrapper from '@common/components/Wrapper/Wrapper';
+import { PageShell } from '@common/components/PageLayout';
 import { Feedback, TicketStatus, TicketDetail } from '@ecuc/shared/types/ticket.types';
+import { isFeedbackInJavaZone } from '@ecuc/shared/constants/feedback-java.constants';
 import usePageTitle from '@common/hooks/usePageTitle';
 import { useTheme } from '@common/contexts/ThemeContext';
 import FeedbackContent from '@common/components/Feedback/FeedbackContent';
@@ -15,28 +16,7 @@ import { useFeedbackEligibility } from '../../contexts/FeedbackEligibilityContex
 import FeedbackSettingsModal from './components/FeedbackSettingsModal';
 import SourceTicketActionCard from './components/SourceTicketActionCard';
 import { useAuth } from '@common/contexts/AuthContext';
-
-// 淡入动画
-const fadeInUpAnimation = `
-@keyframes fadeInUp {
-    from {
-        opacity: 0;
-        transform: translateY(10px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-`;
-
-// 添加动画样式到文档头部
-if (typeof document !== 'undefined' && !document.getElementById('fadeInUpAnimation')) {
-    const style = document.createElement('style');
-    style.id = 'fadeInUpAnimation';
-    style.innerHTML = fadeInUpAnimation;
-    document.head.appendChild(style);
-}
+import PollWidget from '../poll/PollWidget';
 
 const { useBreakpoint } = Grid;
 const { Text } = Typography;
@@ -45,6 +25,11 @@ const FeedbackDetail: React.FC = () => {
     usePageTitle();
     const { tid } = useParams();
     const navigate = useNavigate();
+    const isJavaZone = Boolean(useMatch('/feedback/java/:tid'));
+    const listPath = isJavaZone ? '/feedback/java' : '/feedback';
+    const backToListLabel = isJavaZone
+        ? gLang('feedback.javaZone.backToList')
+        : gLang('feedback.backToFeedbackList');
     const screens = useBreakpoint();
     const isMobile = !screens.md;
     const [ticket, setTicket] = useState<Feedback | undefined>();
@@ -58,7 +43,7 @@ const FeedbackDetail: React.FC = () => {
     const { getThemeColor } = useTheme();
     const { eligibility, loading: eligibilityLoading } = useFeedbackEligibility();
     const [settingsModalOpen, setSettingsModalOpen] = useState(false);
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
     const { user } = useAuth();
     const [searchParams] = useSearchParams();
 
@@ -75,12 +60,24 @@ const FeedbackDetail: React.FC = () => {
         setIsSpinning(true);
         setDetailError(null);
         try {
-            const response = await axiosInstance.get('/feedback/detail', {
-                params: { tid },
+            const responseData = await fetchData<
+                Feedback & {
+                    EPF_code?: number;
+                    subscribed?: Record<string, boolean>;
+                }
+            >({
+                url: '/feedback/detail',
+                method: 'GET',
+                data: { tid },
             });
-            const responseData = response.data;
 
             if (responseData?.EPF_code === 200) {
+                if (isJavaZone && !isFeedbackInJavaZone(responseData.tid)) {
+                    setTicket(undefined);
+                    setSubscribed(undefined);
+                    setDetailError('notFound');
+                    return;
+                }
                 setTicket(responseData);
                 setSubscribed((responseData as any).subscribed ?? {});
                 return;
@@ -103,8 +100,20 @@ const FeedbackDetail: React.FC = () => {
     };
 
     useEffect(() => {
+        cardIndex.current = 0;
         loadDetail();
     }, [tid]);
+
+    // 路由切换与详情异步加载完成后回到页面顶部，避免继承列表滚动位置或布局抖动后偏离标题区
+    useLayoutEffect(() => {
+        window.scrollTo({ top: 0, left: 0 });
+    }, [tid]);
+
+    useLayoutEffect(() => {
+        if (!isSpinning && ticket) {
+            window.scrollTo({ top: 0, left: 0 });
+        }
+    }, [isSpinning, ticket, tid]);
 
     const { mainPost, replies, detailIdToFloor } = useMemo((): {
         mainPost: TicketDetail | null;
@@ -125,17 +134,6 @@ const FeedbackDetail: React.FC = () => {
         });
         return { mainPost, replies, detailIdToFloor: map };
     }, [ticket?.details]);
-
-    // 如果没有主帖，显示提示
-    if (!mainPost && ticket && !isSpinning) {
-        return (
-            <Wrapper>
-                <Card style={{ textAlign: 'center', borderRadius: 8 }}>
-                    <Text type="secondary">{gLang('feedback.noContent')}</Text>
-                </Card>
-            </Wrapper>
-        );
-    }
 
     // 官方回复列表（用于锚点）
     const officialReplies = useMemo(() => {
@@ -181,6 +179,17 @@ const FeedbackDetail: React.FC = () => {
             floor: number;
         }>;
     }, [replies, detailIdToFloor, mainPost]);
+
+    // 如果没有主帖，显示提示
+    if (!mainPost && ticket && !isSpinning) {
+        return (
+            <PageShell variant="standard">
+                <Card style={{ textAlign: 'center', borderRadius: 8 }}>
+                    <Text type="secondary">{gLang('feedback.noContent')}</Text>
+                </Card>
+            </PageShell>
+        );
+    }
 
     const handleReplyTo = (detailId: number) => {
         setReplyingToDetailId(detailId);
@@ -234,6 +243,28 @@ const FeedbackDetail: React.FC = () => {
         }
     };
 
+    const handleRevokeReply = async (detailId: number) => {
+        if (!tid) return;
+        try {
+            const response = await fetchData<{ EPF_code?: number; message?: string }>({
+                url: '/feedback/reply/revoke',
+                method: 'POST',
+                data: {
+                    tid: Number(tid),
+                    detail_id: detailId,
+                },
+            });
+            if (response.EPF_code && response.EPF_code !== 200) {
+                messageApi.error(response.message || gLang('feedback.revokeReplyFailed'));
+                return;
+            }
+            messageApi.success(gLang('feedback.revokeReplySuccess'));
+            await loadDetail();
+        } catch {
+            messageApi.error(gLang('feedback.revokeReplyFailed'));
+        }
+    };
+
     // 处理订阅状态切换（可指定 openid，如主账号或绑定的 EC 账号）
     const handleSubscriptionChange = async (openid: string, checked: boolean) => {
         if (!tid) return;
@@ -268,68 +299,66 @@ const FeedbackDetail: React.FC = () => {
 
     if (isSpinning && !ticket) {
         return (
-            <Wrapper>
+            <PageShell variant="standard">
                 <Skeleton active paragraph={{ rows: 3 }} title={false} />
-            </Wrapper>
+            </PageShell>
         );
     }
 
     if (detailError === 'notFound') {
         return (
-            <Wrapper>
+            <PageShell variant="standard">
                 <Result
                     status="404"
                     title="404"
                     subTitle={gLang('feedback.detailNotFound')}
                     extra={
-                        <Button type="primary" onClick={() => navigate('/feedback')}>
-                            {gLang('feedback.backToFeedbackList')}
+                        <Button type="primary" onClick={() => navigate(listPath)}>
+                            {backToListLabel}
                         </Button>
                     }
                 />
-            </Wrapper>
+            </PageShell>
         );
     }
 
     if (detailError === 'loadFailed') {
         return (
-            <Wrapper>
+            <PageShell variant="standard">
                 <Result
                     status="warning"
                     title={gLang('feedback.detailLoadFailedTitle')}
                     subTitle={gLang('feedback.detailLoadFailed')}
                     extra={
                         <Space>
-                            <Button onClick={() => navigate('/feedback')}>
-                                {gLang('feedback.backToFeedbackList')}
-                            </Button>
+                            <Button onClick={() => navigate(listPath)}>{backToListLabel}</Button>
                             <Button type="primary" onClick={() => loadDetail()}>
                                 {gLang('feedback.retryLoadDetail')}
                             </Button>
                         </Space>
                     }
                 />
-            </Wrapper>
+            </PageShell>
         );
     }
 
     if (!ticket && !isSpinning) {
         return (
-            <Wrapper>
+            <PageShell variant="standard">
                 <div style={{ padding: '20px', textAlign: 'center' }}>
                     <p>{gLang('feedback.noFeedback')}</p>
                     {tid && (
                         <p
                             style={{
                                 color: getThemeColor({ light: '#999', dark: '#666' }),
-                                fontSize: '12px',
+                                fontSize: 'var(--ec-font-xs)',
                             }}
                         >
                             TID: {tid}
                         </p>
                     )}
                 </div>
-            </Wrapper>
+            </PageShell>
         );
     }
 
@@ -391,19 +420,26 @@ const FeedbackDetail: React.FC = () => {
     })();
 
     return (
-        <Wrapper>
-            {contextHolder}
-
+        <PageShell
+            variant="standard"
+            style={{
+                minWidth: 0,
+                overflowX: 'clip',
+            }}
+        >
             <div
                 style={{
                     display: 'flex',
                     gap: isMobile ? 0 : 16,
                     flexDirection: isMobile ? 'column' : 'row',
+                    alignItems: 'flex-start',
+                    minWidth: 0,
+                    maxWidth: '100%',
                 }}
             >
                 {/* 主内容区 */}
-                <div style={{ flex: 1, minWidth: 0 }}>
-                    <Space direction="vertical" style={{ width: '100%' }} size={8}>
+                <div style={{ flex: 1, minWidth: 0, maxWidth: '100%', overflowX: 'clip' }}>
+                    <Space direction="vertical" style={{ width: '100%', minWidth: 0 }} size={8}>
                         {/* 推荐并入：来源工单操作卡 */}
                         {hasRecommendationContext && isLoggedIn && (
                             <SourceTicketActionCard
@@ -423,6 +459,7 @@ const FeedbackDetail: React.FC = () => {
                             canReply={canReply}
                             onReplyTo={handleReplyTo}
                             onReply={handleReply}
+                            onRevokeDetail={handleRevokeReply}
                             onCancelReply={() => setReplyingToDetailId(null)}
                             replyingToDetailId={replyingToDetailId}
                             isFormDisabled={isFormDisabled}
@@ -433,6 +470,14 @@ const FeedbackDetail: React.FC = () => {
                             isUpdatingSubscription={isUpdatingSubscription}
                             onSubscriptionChange={handleSubscriptionChange}
                             replyGuard={replyGuard}
+                            afterMainPost={
+                                ticket.isPoll ? (
+                                    <PollWidget
+                                        feedbackTid={ticket.tid}
+                                        onOpenFeedbackSettings={() => setSettingsModalOpen(true)}
+                                    />
+                                ) : null
+                            }
                         />
                     </Space>
                 </div>
@@ -450,7 +495,7 @@ const FeedbackDetail: React.FC = () => {
                 open={settingsModalOpen}
                 onClose={() => setSettingsModalOpen(false)}
             />
-        </Wrapper>
+        </PageShell>
     );
 };
 

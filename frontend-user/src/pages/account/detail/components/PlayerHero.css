@@ -1,0 +1,139 @@
+/* 权限到期滚动展示 */
+.player-hero-perm-ticker {
+    position: relative;
+    height: 20px;
+    overflow: hidden;
+    max-width: min(240px, 42vw);
+    cursor: pointer;
+    flex-shrink: 1;
+    min-width: 0;
+    isolation: isolate;
+}
+
+.player-hero-perm-ticker-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 20px;
+    font-size: var(--ec-font-xs);
+    line-height: 20px;
+    white-space: nowrap;
+    overflow: hidden;
+    transition: opacity var(--motion-duration-normal) var(--motion-ease-standard);
+}
+
+.player-hero-perm-ticker-item--hidden {
+    opacity: 0;
+}
+
+.player-hero-perm-ticker-badge {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 18px;
+    line-height: 1;
+    font-size: 10px;
+    font-weight: 600;
+    color: #fff;
+    padding: 0 7px;
+    border-radius: 4px;
+    box-sizing: border-box;
+}
+
+.player-hero-perm-ticker-expiry {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    line-height: 20px;
+}
+
+.player-hero,
+.player-hero-loading {
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--ec-border);
+    border-radius: var(--ec-radius-lg);
+    background: var(--ec-surface-alt);
+}
+
+.player-hero-loading {
+    padding: var(--ec-space-5) var(--ec-space-6);
+}
+
+.player-hero-main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+    gap: var(--ec-space-5);
+    padding: var(--ec-space-5) var(--ec-space-6);
+}
+
+.player-hero-level {
+    flex-shrink: 0;
+    min-width: 176px;
+    padding-left: var(--ec-space-6);
+    border-left: 1px solid var(--ec-border);
+}
+
+.player-hero-status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+    gap: var(--ec-space-4);
+    padding: var(--ec-space-3) var(--ec-space-6);
+    border-top: 1px solid var(--ec-border);
+    background: var(--ec-surface);
+}
+
+.player-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--ec-space-2);
+}
+
+@media (max-width: 575px) {
+    .player-hero-loading {
+        padding: var(--ec-space-4);
+    }
+
+    .player-hero-main {
+        align-items: stretch;
+        flex-direction: column;
+        gap: var(--ec-space-4);
+        padding: var(--ec-space-4);
+    }
+
+    .player-hero-level {
+        width: 100%;
+        min-width: 0;
+        padding: var(--ec-space-4) 0 0;
+        border-top: 1px solid var(--ec-border);
+        border-left: 0;
+    }
+
+    .player-hero-status {
+        align-items: stretch;
+        flex-direction: column;
+        gap: var(--ec-space-3);
+        padding: var(--ec-space-3) var(--ec-space-4);
+    }
+
+    .player-hero-actions {
+        justify-content: stretch;
+    }
+
+    .player-hero-actions > button {
+        flex: 1 1 auto;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .player-hero-perm-ticker-item {
+        transition: none;
+    }
+}

@@ -1,4 +1,4 @@
-import axiosInstance from '@common/axiosConfig';
+import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
 import { getGlobalMessageApi } from '@common/utils/messageApiHolder';
 
@@ -37,13 +37,20 @@ export const switchDomain = async ({ type, path }: SwitchDomainParams): Promise<
             return;
         }
 
-        const response = await axiosInstance.post('/user/cross-domain-switch?json=true', {
+        const responseData = await fetchData<{
+            EPF_code?: number;
+            EPF_description?: string;
+            redirectUrl?: string;
+        }>({
+            url: '/user/cross-domain-switch?json=true',
+            method: 'POST',
+            data: {
             type,
             path,
             refresh_token: localStorage.getItem('jwt_refresh') || undefined,
+            },
         });
 
-        const responseData = response.data;
         if (responseData.EPF_code === 200 && responseData.redirectUrl) {
             window.location.href = responseData.redirectUrl;
             return;

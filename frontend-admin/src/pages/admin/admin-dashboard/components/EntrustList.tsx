@@ -2,19 +2,7 @@
 // TODO refactor
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-    Alert,
-    Button,
-    Checkbox,
-    Empty,
-    List,
-    message,
-    Modal,
-    Skeleton,
-    Space,
-    Tag,
-    Typography,
-} from 'antd';
+import { App, Alert, Button, Checkbox, Empty, List, Skeleton, Space, Tag, Typography } from 'antd';
 import {
     CheckCircleOutlined,
     ClockCircleOutlined,
@@ -25,11 +13,13 @@ import {
 import { gLang } from '@common/language';
 import { fetchData } from '@common/axiosConfig';
 import { TicketEntrust, TicketEntrustStatus } from '@ecuc/shared/types/ticket.types';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { notifyTicketCountUpdate } from '@common/hooks/useTicketStatusUpdate';
+import { useLocation, useNavigate } from 'react-router';
 import useDarkMode from '@common/hooks/useDarkMode';
 import useIsPC from '@common/hooks/useIsPC';
 import TidJumpComponent from '../../../../components/TidJumpComponent';
 import { TimeConverter } from '@common/components/TimeConverter';
+import { ResponsiveModal } from '@common/components/Overlay';
 
 const { Text, Title } = Typography;
 
@@ -47,7 +37,7 @@ const EntrustList: React.FC = () => {
     const [selectedEntrusts, setSelectedEntrusts] = useState<number[]>([]);
     // 是否全选
     const [selectAll, setSelectAll] = useState(false);
-    const [messageApi, messageContextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
 
     // 暗黑模式样式配置
     const styles = {
@@ -73,7 +63,8 @@ const EntrustList: React.FC = () => {
             borderRadius: '8px',
             border: `1px solid ${isDarkMode ? '#303030' : '#f0f0f0'}`,
             marginBottom: '16px',
-            transition: 'all 0.3s ease',
+            transition:
+                'background-color var(--motion-duration-fast) var(--motion-ease-standard), border-color var(--motion-duration-fast) var(--motion-ease-standard), box-shadow var(--motion-duration-fast) var(--motion-ease-standard)',
             background: isDarkMode ? '#1f1f1f' : '#fff',
             boxShadow: '0 1px 2px rgba(0, 0, 0, 0.03)',
         },
@@ -130,31 +121,37 @@ const EntrustList: React.FC = () => {
     };
 
     // 获取委托数据
-    const loadEntrusts = useCallback(async () => {
-        setLoading(true);
-        try {
-            await fetchData({
-                url: '/entrust/my',
-                method: 'GET',
-                data: { type: 'target' },
-                setData: value => {
-                    const list = Array.isArray(value.data) ? value.data : [];
-                    setEntrusts(list);
-                    if (list.length > 0) {
-                        // 用受控 Modal 替换 Modal.confirm，并支持“今日不再提醒”
-                        const dismissed = localStorage.getItem(DO_NOT_REMIND_KEY);
-                        if (dismissed !== getTodayDateString()) {
-                            setNewEntrustModalOpen(true);
+    const loadEntrusts = useCallback(
+        async (options?: { showReminder?: boolean }) => {
+            const showReminder = options?.showReminder ?? true;
+            setLoading(true);
+            try {
+                await fetchData({
+                    url: '/entrust/my',
+                    method: 'GET',
+                    data: { type: 'target' },
+                    setData: value => {
+                        const list = Array.isArray(value.data) ? value.data : [];
+                        setEntrusts(list);
+                        setSelectedEntrusts([]);
+                        setSelectAll(false);
+                        if (showReminder && list.length > 0) {
+                            // 用受控 Modal 替换 Modal.confirm，并支持“今日不再提醒”
+                            const dismissed = localStorage.getItem(DO_NOT_REMIND_KEY);
+                            if (dismissed !== getTodayDateString()) {
+                                setNewEntrustModalOpen(true);
+                            }
                         }
-                    }
-                },
-            });
-        } catch {
-            messageApi.error(gLang('admin.entrustFetchError'));
-        } finally {
-            setLoading(false);
-        }
-    }, [messageApi]);
+                    },
+                });
+            } catch {
+                messageApi.error(gLang('admin.entrustFetchError'));
+            } finally {
+                setLoading(false);
+            }
+        },
+        [messageApi]
+    );
 
     useEffect(() => {
         void loadEntrusts();
@@ -173,31 +170,23 @@ const EntrustList: React.FC = () => {
     const handleStatusChange = async (id: number, status: TicketEntrustStatus) => {
         try {
             setLoading(true);
+            let updated = false;
             await fetchData({
                 url: `/entrust/${id}/status`,
                 method: 'POST',
                 data: { status },
                 setData: () => {
-                    void (async () => {
-                        await fetchData({
-                            url: '/entrust/my',
-                            method: 'GET',
-                            data: { type: 'target' },
-                            setData: value => {
-                                setEntrusts(Array.isArray(value.data) ? value.data : []);
-                                // 清空选中状态
-                                setSelectedEntrusts([]);
-                                setSelectAll(false);
-                            },
-                        });
-                        messageApi.success(
-                            status === TicketEntrustStatus.Approved
-                                ? gLang('entrust.approveSuccess')
-                                : gLang('entrust.rejectSuccess')
-                        );
-                    })();
+                    updated = true;
                 },
             });
+            if (!updated) return;
+            await loadEntrusts({ showReminder: false });
+            notifyTicketCountUpdate();
+            messageApi.success(
+                status === TicketEntrustStatus.Approved
+                    ? gLang('entrust.approveSuccess')
+                    : gLang('entrust.rejectSuccess')
+            );
         } catch (err) {
             const error = err as any;
             messageApi.error(
@@ -213,32 +202,24 @@ const EntrustList: React.FC = () => {
         try {
             setLoading(true);
             const ids = selectedEntrusts;
+            let updated = false;
 
             await fetchData({
                 url: '/entrust/batch-status',
                 method: 'POST',
                 data: { ids, status },
                 setData: () => {
-                    void (async () => {
-                        await fetchData({
-                            url: '/entrust/my',
-                            method: 'GET',
-                            data: { type: 'target' },
-                            setData: value => {
-                                setEntrusts(Array.isArray(value.data) ? value.data : []);
-                                // 清空选中状态
-                                setSelectedEntrusts([]);
-                                setSelectAll(false);
-                            },
-                        });
-                        messageApi.success(
-                            status === TicketEntrustStatus.Approved
-                                ? gLang('entrust.batchApproveSuccess')
-                                : gLang('entrust.batchRejectSuccess')
-                        );
-                    })();
+                    updated = true;
                 },
             });
+            if (!updated) return;
+            await loadEntrusts({ showReminder: false });
+            notifyTicketCountUpdate();
+            messageApi.success(
+                status === TicketEntrustStatus.Approved
+                    ? gLang('entrust.batchApproveSuccess')
+                    : gLang('entrust.batchRejectSuccess')
+            );
         } catch (err) {
             const error = err as any;
             messageApi.error(
@@ -466,9 +447,9 @@ const EntrustList: React.FC = () => {
 
     return (
         <div style={styles.container} ref={entrustListRef}>
-            {messageContextHolder}
             {/* 新委托提醒 Modal */}
-            <Modal
+            <ResponsiveModal
+                size="compact"
                 open={newEntrustModalOpen}
                 title={gLang('entrust.newEntrustTitle')}
                 onCancel={() => setNewEntrustModalOpen(false)}
@@ -478,7 +459,6 @@ const EntrustList: React.FC = () => {
                 }}
                 okText={gLang('entrust.viewNow')}
                 cancelText={gLang('entrust.viewLater')}
-                centered
             >
                 <div>
                     {gLang('entrust.newEntrustContent')}
@@ -488,9 +468,10 @@ const EntrustList: React.FC = () => {
                         </Button>
                     </div>
                 </div>
-            </Modal>
+            </ResponsiveModal>
             {/* 状态确认 Modal */}
-            <Modal
+            <ResponsiveModal
+                size="compact"
                 open={statusConfirmModal.open}
                 title={
                     statusConfirmModal.status === TicketEntrustStatus.Approved
@@ -517,15 +498,15 @@ const EntrustList: React.FC = () => {
                             ? 'primary'
                             : 'default',
                 }}
-                centered
             >
                 {statusConfirmModal.status === TicketEntrustStatus.Approved
                     ? gLang('entrust.approveConfirmText')
                     : gLang('entrust.rejectConfirmText')}
-            </Modal>
+            </ResponsiveModal>
 
             {/* 批量操作确认 Modal */}
-            <Modal
+            <ResponsiveModal
+                size="compact"
                 open={batchConfirmModal.open}
                 title={
                     batchConfirmModal.status === TicketEntrustStatus.Approved
@@ -552,10 +533,9 @@ const EntrustList: React.FC = () => {
                             ? 'primary'
                             : 'default',
                 }}
-                centered
             >
                 {getBatchConfirmText()}
-            </Modal>
+            </ResponsiveModal>
 
             <Title level={4} style={styles.title}>
                 {gLang('entrust.title')}

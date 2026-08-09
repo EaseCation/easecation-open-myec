@@ -2,6 +2,7 @@ export const AI_CENTER_CONFIG_KEYS = {
     SystemRiskControl: 'system_risk_control',
     TicketAutoEntrust: 'ticket_auto_entrust',
     ChannelLimit: 'channel_limit',
+    RecruitmentInterview: 'recruitment_interview',
 } as const;
 
 export type AiCenterConfigKey =
@@ -17,6 +18,32 @@ export type AiCenterConfig = {
     config?: Record<string, any> | null;
     updatedAt?: string;
     updatedBy?: string;
+    systemRestrictions?: AiCenterChannelRestrictionDto[];
+};
+
+export type AiCenterChannelRestrictionDto = {
+    id: number;
+    openid: string;
+    ticketType: string;
+    sourceType: string;
+    sourceRef: string;
+    reason: string;
+    createdBy: string;
+    createdAt: string;
+    expiresAt: string;
+};
+
+export type CreateAiCenterChannelRestrictionsRequest = {
+    openid: string;
+    ticketTypes: string[];
+    days: number;
+    reason?: string;
+    sourceTid?: number;
+};
+
+export type CreateAiCenterChannelRestrictionsResult = {
+    restrictedCount: number;
+    expiresAt: string;
 };
 
 export type AiCenterConfigUpdate = {

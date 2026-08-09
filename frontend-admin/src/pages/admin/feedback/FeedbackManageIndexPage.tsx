@@ -37,14 +37,14 @@ const FeedbackManageIndexPage: React.FC = () => {
             >
                 <MessageOutlined
                     style={{
-                        fontSize: 28,
+                        fontSize: 'var(--ec-font-xl)',
                         color: isDarkMode ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.2)',
                     }}
                 />
             </div>
             <Text
                 style={{
-                    fontSize: 13,
+                    fontSize: 'var(--ec-font-sm)',
                     color: isDarkMode ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.25)',
                 }}
             >

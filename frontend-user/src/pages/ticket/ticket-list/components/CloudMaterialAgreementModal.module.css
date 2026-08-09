@@ -1,0 +1,160 @@
+.agreementBody {
+    max-height: 420px;
+    overflow-y: auto;
+    padding: 16px 18px;
+    border-radius: 12px;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    background: rgba(0, 0, 0, 0.02);
+    line-height: 1.75;
+    font-size: var(--ec-font-sm);
+    color: rgba(0, 0, 0, 0.75);
+    word-break: break-word;
+}
+
+.agreementContent :global(.ant-typography) {
+    margin-bottom: 8px;
+    color: inherit;
+}
+
+.updateNotice {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(250, 173, 20, 0.12);
+    border: 1px solid rgba(250, 173, 20, 0.35);
+    color: rgba(0, 0, 0, 0.75);
+}
+
+.updateNoticeDark {
+    background: rgba(250, 173, 20, 0.16);
+    border-color: rgba(250, 173, 20, 0.4);
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.sectionTitle {
+    margin: 16px 0 8px !important;
+    font-size: var(--ec-font-md) !important;
+    font-weight: 600 !important;
+    color: rgba(0, 0, 0, 0.88) !important;
+}
+
+.sectionTitleDark {
+    color: rgba(255, 255, 255, 0.92) !important;
+}
+
+.subSectionTitle {
+    margin: 12px 0 8px !important;
+    font-weight: 600;
+}
+
+.agreementLink {
+    font-weight: 600;
+}
+
+.warningText {
+    color: #ff4d4f !important;
+    font-weight: 600 !important;
+}
+
+.warningTextDark {
+    color: #ff7875 !important;
+}
+
+.agreementBodyDark {
+    border-color: rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.statusBar {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(22, 119, 255, 0.08);
+    color: #1677ff;
+    font-size: var(--ec-font-sm);
+    line-height: 1.6;
+}
+
+.statusBarDark {
+    background: rgba(64, 169, 255, 0.16);
+    color: #7cc4ff;
+}
+
+.statusItem {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.statusItem + .statusItem {
+    margin-top: 4px;
+}
+
+.statusDone {
+    color: #52c41a;
+}
+
+.statusDoneDark {
+    color: #95de64;
+}
+
+.checkboxWrap {
+    margin-top: 16px;
+}
+
+.inputWrap {
+    margin-top: 16px;
+}
+
+.inputRow {
+    width: 100%;
+}
+
+.inputRow :global(.ant-input) {
+    flex: 1;
+}
+
+.inputHint {
+    margin-bottom: 8px;
+    font-size: var(--ec-font-sm);
+    line-height: 1.65;
+    color: rgba(0, 0, 0, 0.65);
+}
+
+.inputHintSecondary {
+    margin-top: 8px;
+    font-size: var(--ec-font-xs);
+    color: rgba(0, 0, 0, 0.45);
+}
+
+.inputHintDark {
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.inputError {
+    margin-top: 8px;
+    font-size: var(--ec-font-xs);
+    color: #ff4d4f;
+}
+
+.agreementFooter {
+    margin-top: 24px;
+    text-align: right;
+    line-height: 1.7;
+    font-size: var(--ec-font-sm);
+    color: rgba(0, 0, 0, 0.65);
+}
+
+.agreementFooterDark {
+    color: rgba(255, 255, 255, 0.65);
+}
+
+.checkboxHint {
+    margin-top: 8px;
+    font-size: var(--ec-font-xs);
+    color: rgba(0, 0, 0, 0.45);
+}
+
+.checkboxHintDark {
+    color: rgba(255, 255, 255, 0.45);
+}

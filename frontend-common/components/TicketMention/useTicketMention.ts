@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useRef, useCallback, useEffect } from 'react';
-import axiosInstance from '../../axiosConfig';
+import { fetchData } from '../../axiosConfig';
 import { getCaretCoordinates, type CaretCoordinates } from './getCaretCoordinates';
 
 const DEBOUNCE_MS = 300;
@@ -78,12 +78,14 @@ export function useTicketMention(
         abortRef.current = controller;
         setLoading(true);
         try {
-            const resp = await axiosInstance.get('/feedback/reference-search', {
-                params: { keyword, scope: 'public' },
-                signal: controller.signal,
+            const resp = await fetchData<{ data?: { list?: TicketRefCandidate[] }; list?: TicketRefCandidate[] }>({
+                url: '/feedback/reference-search',
+                method: 'GET',
+                data: { keyword, scope: 'public' },
+                config: { signal: controller.signal },
             });
             if (controller.signal.aborted) return;
-            const list: TicketRefCandidate[] = resp.data?.data?.list ?? resp.data?.list ?? [];
+            const list: TicketRefCandidate[] = resp.data?.list ?? resp.list ?? [];
             setCandidates(list.slice(0, MAX_CANDIDATES));
             setSelectedIndex(0);
         } catch {

@@ -1,7 +1,8 @@
 import React from 'react';
 import { Space, Tabs, Select } from 'antd';
-import Search from 'antd/es/input/Search';
 import type { TabsProps } from 'antd';
+import Search from 'antd/es/input/Search';
+
 import { AppstoreOutlined, DollarOutlined, ShoppingCartOutlined } from '@ant-design/icons';
 
 export type SortKey = 'default' | 'priceAsc' | 'priceDesc' | 'salesAsc' | 'salesDesc' | 'timeAsc';
@@ -43,6 +44,7 @@ export default function ProductToolbar({
     onActiveCategoryChange,
     disabled,
 }: ProductToolbarProps) {
+    const isMobile = !screens.sm;
     const allOptions: { key: SortKey; label: React.ReactNode }[] = [
         {
             key: 'default',
@@ -105,12 +107,12 @@ export default function ProductToolbar({
             : allOptions;
 
     return (
-        <Space direction="vertical" style={{ width: '100%' }} size="middle">
+        <Space direction="vertical" style={{ width: '100%' }} size="small">
             <div
                 style={{
                     display: 'flex',
                     flexWrap: 'wrap',
-                    gap: screens.xs ? 8 : 16,
+                    gap: isMobile ? 8 : 16,
                     justifyContent: 'space-between',
                     alignItems: 'center',
                 }}
@@ -122,10 +124,11 @@ export default function ProductToolbar({
                     onPressEnter={onSearch}
                     enterButton
                     onSearch={onSearch}
+                    size={isMobile ? 'small' : 'middle'}
                     style={{
-                        minWidth: screens.xs ? 180 : 240,
-                        flex: 1,
-                        maxWidth: screens.xs ? '100%' : 'none',
+                        minWidth: isMobile ? 0 : 240,
+                        flex: isMobile ? '1 1 100%' : '1 1 320px',
+                        maxWidth: isMobile ? '100%' : 560,
                     }}
                     disabled={disabled}
                 />
@@ -133,7 +136,7 @@ export default function ProductToolbar({
                     value={sortKey}
                     onChange={v => onSortKeyChange(v as SortKey)}
                     options={displayOptions.map(o => ({ label: o.label, value: o.key }))}
-                    size={'middle'}
+                    size={isMobile ? 'small' : 'middle'}
                     style={{ width: 120, flexShrink: 0 }}
                     disabled={disabled}
                 />
@@ -143,7 +146,7 @@ export default function ProductToolbar({
                     activeKey={activeCategory}
                     onChange={onActiveCategoryChange}
                     items={tabItems}
-                    size={screens.xs ? 'small' : 'middle'}
+                    size={isMobile ? 'small' : 'middle'}
                 />
             </div>
         </Space>

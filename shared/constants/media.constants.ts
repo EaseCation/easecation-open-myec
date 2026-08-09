@@ -43,6 +43,3 @@ export const MEDIA_STATUS_MAP: Record<MediaStatus, string> = {
     [MediaStatus.ActiveCreator]: '土豆创作者',
     [MediaStatus.ExcellentCreator]: '卓越创作者',
 };
-
-// 丑陋闪烁背景效果的强制用户ID列表
-export const UGLY_FLASH_USER_IDS: number[] = [];

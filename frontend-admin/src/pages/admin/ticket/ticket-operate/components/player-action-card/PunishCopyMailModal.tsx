@@ -1,11 +1,28 @@
-﻿import React, { useEffect, useMemo, useState } from 'react';
-import { Button, Checkbox, DatePicker, Form, Input, Modal, Select, Space, Table, message } from 'antd';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+    App,
+    Alert,
+    Button,
+    Checkbox,
+    DatePicker,
+    Form,
+    Input,
+    List,
+    Select,
+    Space,
+    Spin,
+    Table,
+    Tag,
+    Typography,
+    theme,
+} from 'antd';
 import dayjs, { Dayjs } from 'dayjs';
 import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
 import { TicketAction, TicketDetail } from '@ecuc/shared/types/ticket.types';
 import { PlayerChatHistory, PlayerRecordingHistory } from '@ecuc/shared/types/player.types';
 import { TimeConverter } from '@common/components/TimeConverter';
+import { ResponsiveDrawer, ResponsiveModal } from '@common/components/Overlay';
 
 interface PunishCopyMailModalProps {
     open: boolean;
@@ -49,15 +66,32 @@ const matchRuleByReason = (reason?: string): string | undefined => {
     const text = (reason || '').toLowerCase().trim();
     if (!text) return undefined;
 
-    if (/开得大|暴力外挂/.test(text)) return gLang('admin.punishCopyMail.ruleOption8');
-    if (/常规外挂|外挂|透视|连点|映射|长臂/.test(text)) return gLang('admin.punishCopyMail.ruleOption7');
+    // 暴力外挂（含旧关键词 + 新格式"使用常规/暴力外挂"）
+    if (/开得大|暴力外挂|暴力.*外挂/.test(text)) return gLang('admin.punishCopyMail.ruleOption8');
+    // 常规外挂（含旧关键词 + 新格式）
+    if (/常规外挂|外挂|透视|连点|映射|长臂|使用常规.*外挂.*玩家守则.*3\.4\.1\.4/.test(text))
+        return gLang('admin.punishCopyMail.ruleOption7');
+    // 消极游戏
     if (/消极游戏/.test(text)) return gLang('admin.punishCopyMail.ruleOption9');
+    // 与作弊玩家合作
     if (/与作弊玩家合作|作弊合作/.test(text)) return gLang('admin.punishCopyMail.ruleOption6');
-    if (/利用游戏漏洞|游戏漏洞/.test(text)) return gLang('admin.punishCopyMail.ruleOption5');
+    // 利用游戏漏洞
+    if (/利用游戏漏洞|游戏漏洞|利用漏洞/.test(text))
+        return gLang('admin.punishCopyMail.ruleOption5');
+    // 非法合作
     if (/非法合作/.test(text)) return gLang('admin.punishCopyMail.ruleOption4');
+    // 红线语言违规（隐私、威胁、违法言论）
     if (/隐私|威胁|违法言论/.test(text)) return gLang('admin.punishCopyMail.ruleOption3');
+    // 虚假信息
     if (/虚假信息/.test(text)) return gLang('admin.punishCopyMail.ruleOption2');
-    if (/辱骂|言语违规|刷屏|引战|色情/.test(text)) return gLang('admin.punishCopyMail.ruleOption1');
+    // 语言违规（含新格式"违反玩家守则3.3 服内语言违规"）
+    if (/辱骂|言语违规|刷屏|引战|色情|语言违规|语言警告|玩家守则.*3\.3/.test(text))
+        return gLang('admin.punishCopyMail.ruleOption1');
+    // 新格式：不良游戏行为（3.4.1.5，无法细分时默认消极游戏）
+    if (/不良游戏行为|玩家守则.*3\.4\.1\.5/.test(text))
+        return gLang('admin.punishCopyMail.ruleOption9');
+    // 新格式：常规/暴力外挂兜底（3.4.1.4）
+    if (/玩家守则.*3\.4\.1\.4/.test(text)) return gLang('admin.punishCopyMail.ruleOption7');
     return undefined;
 };
 
@@ -80,13 +114,15 @@ const normalizeModeFromTitle = (ticketTitle?: string): string => {
 const extractReplayFromDetails = (details?: TicketDetail[]): string => {
     if (!details || details.length === 0) return '';
     const reporterDetail =
-        [...details].reverse().find(
-            detail =>
-                detail.action === TicketAction.Reply &&
-                !detail.operator.startsWith('AUTH_UID_') &&
-                !detail.operator.startsWith('AI_') &&
-                detail.operator !== 'SYSTEM'
-        ) || details[0];
+        [...details]
+            .reverse()
+            .find(
+                detail =>
+                    detail.action === TicketAction.Reply &&
+                    !detail.operator.startsWith('AUTH_UID_') &&
+                    !detail.operator.startsWith('AI_') &&
+                    detail.operator !== 'SYSTEM'
+            ) || details[0];
     const text = reporterDetail?.content || '';
     const patterns = [
         /(?:游戏)?回放(?:号|ID)?\s*[：:]\s*([A-Za-z0-9_-]+)/i,
@@ -129,13 +165,15 @@ const extractReasonFromDetails = (details?: TicketDetail[]): string => {
 const extractEvidenceFromDetails = (details?: TicketDetail[]): string => {
     if (!details || details.length === 0) return '';
     const reporterDetail =
-        [...details].reverse().find(
-            detail =>
-                detail.action === TicketAction.Reply &&
-                !detail.operator.startsWith('AUTH_UID_') &&
-                !detail.operator.startsWith('AI_') &&
-                detail.operator !== 'SYSTEM'
-        ) || details[0];
+        [...details]
+            .reverse()
+            .find(
+                detail =>
+                    detail.action === TicketAction.Reply &&
+                    !detail.operator.startsWith('AUTH_UID_') &&
+                    !detail.operator.startsWith('AI_') &&
+                    detail.operator !== 'SYSTEM'
+            ) || details[0];
     const text = reporterDetail?.content || '';
     const lines = text
         .split(/\r?\n/)
@@ -159,7 +197,8 @@ const PunishCopyMailModal: React.FC<PunishCopyMailModalProps> = ({
     currentBanData,
 }) => {
     const [form] = Form.useForm<FormValues>();
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
+    const { token } = theme.useToken();
     const [recordingModalOpen, setRecordingModalOpen] = useState(false);
     const [recordingLoading, setRecordingLoading] = useState(false);
     const [recordingLogs, setRecordingLogs] = useState<PlayerRecordingHistory[]>([]);
@@ -177,6 +216,10 @@ const PunishCopyMailModal: React.FC<PunishCopyMailModalProps> = ({
         dayjs().subtract(7, 'day'),
         dayjs(),
     ]);
+    const [pendingReplayConfirmValues, setPendingReplayConfirmValues] = useState<FormValues | null>(
+        null
+    );
+    const [sending, setSending] = useState(false);
     const [resolvedTicketDetails, setResolvedTicketDetails] = useState<TicketDetail[]>(
         ticketDetails || []
     );
@@ -187,12 +230,8 @@ const PunishCopyMailModal: React.FC<PunishCopyMailModalProps> = ({
         return inferPunishTypeFromDetails(resolvedTicketDetails);
     }, [currentBanData?.type, resolvedTicketDetails]);
     const isMutePunishment = defaultPunishType === 'mute';
-    const compactModalWidth = useMemo(
-        () => (typeof window === 'undefined' ? 620 : Math.max(340, window.innerWidth - 24)),
-        []
-    );
-    const selectorModalWidth = useMemo(
-        () => (typeof window === 'undefined' ? 900 : Math.max(340, window.innerWidth - 24)),
+    const isMobile = useMemo(
+        () => (typeof window === 'undefined' ? false : window.innerWidth < 640),
         []
     );
 
@@ -308,8 +347,12 @@ const PunishCopyMailModal: React.FC<PunishCopyMailModalProps> = ({
                     setChatLogs(list);
                 },
             });
-        } catch {
-            messageApi.error(gLang('admin.punishCopyMail.chatLoadFailed'));
+        } catch (error: any) {
+            if (error?.response?.status === 503) {
+                messageApi.warning(gLang('admin.punishCopyMail.chatUnavailable'));
+            } else {
+                messageApi.error(gLang('admin.punishCopyMail.chatLoadFailed'));
+            }
         } finally {
             setChatLoading(false);
         }
@@ -344,7 +387,8 @@ const PunishCopyMailModal: React.FC<PunishCopyMailModalProps> = ({
             return;
         }
         const lines = selectedRows.map(
-            chat => `[${chat.type}] ${dayjs(chat.time).format('YYYY-MM-DD HH:mm:ss')} ${chat.message}`
+            chat =>
+                `[${chat.type}] ${dayjs(chat.time).format('YYYY-MM-DD HH:mm:ss')} ${chat.message}`
         );
         const existing = (form.getFieldValue('chatExcerpt') || '').trim();
         const text = `${existing ? `${existing}\n` : ''}${lines.join('\n')}`.slice(0, 1200);
@@ -356,13 +400,13 @@ const PunishCopyMailModal: React.FC<PunishCopyMailModalProps> = ({
         messageApi.success(gLang('admin.punishCopyMail.chatSelected'));
     };
 
-    const handleSubmit = async () => {
+    const sendPunishCopyMail = async (values: FormValues) => {
+        if (!tid) {
+            messageApi.error(gLang('admin.punishCopyMail.tidMissing'));
+            return;
+        }
+        setSending(true);
         try {
-            const values = await form.validateFields();
-            if (!tid) {
-                messageApi.error(gLang('admin.punishCopyMail.tidMissing'));
-                return;
-            }
             await fetchData({
                 url: '/ec/punish-copy-mail',
                 method: 'POST',
@@ -387,23 +431,41 @@ const PunishCopyMailModal: React.FC<PunishCopyMailModalProps> = ({
             });
         } catch {
             messageApi.error(gLang('admin.punishCopyMail.sendFailed'));
+        } finally {
+            setSending(false);
+            setPendingReplayConfirmValues(null);
+        }
+    };
+
+    const handleSubmit = async () => {
+        try {
+            const values = await form.validateFields();
+            if (!isMutePunishment && !(values.replayId || '').trim()) {
+                setPendingReplayConfirmValues(values);
+                return;
+            }
+            await sendPunishCopyMail(values);
+        } catch (error: any) {
+            if (error?.errorFields) return;
+            messageApi.error(gLang('admin.punishCopyMail.sendFailed'));
         }
     };
 
     return (
         <>
-            {contextHolder}
-            <Modal
+            <ResponsiveModal
+                size="standard"
                 title={gLang('admin.punishCopyMail.title')}
                 open={open}
                 onCancel={onClose}
                 onOk={handleSubmit}
                 okText={gLang('admin.punishCopyMail.send')}
                 cancelText={gLang('cancel')}
-                destroyOnClose
-                width={Math.min(620, compactModalWidth)}
+
+                confirmLoading={sending}
             >
                 <Form
+                    preserve={false}
                     form={form}
                     layout="vertical"
                     onValuesChange={(changedValues, allValues) => {
@@ -419,7 +481,10 @@ const PunishCopyMailModal: React.FC<PunishCopyMailModalProps> = ({
                         name="punishReason"
                         label={gLang('admin.punishCopyMail.reason')}
                         rules={[
-                            { required: true, message: gLang('admin.punishCopyMail.reasonRequired') },
+                            {
+                                required: true,
+                                message: gLang('admin.punishCopyMail.reasonRequired'),
+                            },
                         ]}
                     >
                         <Input.TextArea rows={3} maxLength={200} showCount />
@@ -448,32 +513,45 @@ const PunishCopyMailModal: React.FC<PunishCopyMailModalProps> = ({
                         <DatePicker showTime style={{ width: '100%' }} />
                     </Form.Item>
 
-                    <Form.Item name="replayId" label={gLang('admin.punishCopyMail.replayId')}>
-                        <Input
-                            addonAfter={
-                                <Space size={8}>
-                                    <Button
-                                        size="small"
-                                        type="link"
-                                        onClick={() =>
-                                            form.setFieldValue(
-                                                'replayId',
-                                                extractReplayFromDetails(resolvedTicketDetails)
-                                            )
-                                        }
-                                    >
-                                        {gLang('admin.punishCopyMail.extractFromTicket')}
-                                    </Button>
-                                    <Button
-                                        size="small"
-                                        type="link"
-                                        onClick={() => setRecordingModalOpen(true)}
-                                    >
-                                        {gLang('admin.punishCopyMail.openRecordingPicker')}
-                                    </Button>
-                                </Space>
-                            }
-                        />
+                    <Form.Item
+                        label={gLang('admin.punishCopyMail.replayId')}
+                        extra={
+                            !isMutePunishment
+                                ? gLang('admin.punishCopyMail.replayReminder')
+                                : undefined
+                        }
+                    >
+                        <Form.Item name="replayId" noStyle>
+                            <Input />
+                        </Form.Item>
+                        <Space
+                            size={8}
+                            wrap
+                            style={{ marginTop: 8, width: '100%' }}
+                            direction={isMobile ? 'vertical' : 'horizontal'}
+                        >
+                            <Button
+                                size="small"
+                                type="default"
+                                block={isMobile}
+                                onClick={() =>
+                                    form.setFieldValue(
+                                        'replayId',
+                                        extractReplayFromDetails(resolvedTicketDetails)
+                                    )
+                                }
+                            >
+                                {gLang('admin.punishCopyMail.extractFromTicket')}
+                            </Button>
+                            <Button
+                                size="small"
+                                type="default"
+                                block={isMobile}
+                                onClick={() => setRecordingModalOpen(true)}
+                            >
+                                {gLang('admin.punishCopyMail.openRecordingPicker')}
+                            </Button>
+                        </Space>
                     </Form.Item>
 
                     <Form.Item
@@ -513,7 +591,9 @@ const PunishCopyMailModal: React.FC<PunishCopyMailModalProps> = ({
                     {isMutePunishment && (
                         <>
                             <Form.Item name="includeChatExcerpt" valuePropName="checked">
-                                <Checkbox>{gLang('admin.punishCopyMail.includeChatExcerpt')}</Checkbox>
+                                <Checkbox>
+                                    {gLang('admin.punishCopyMail.includeChatExcerpt')}
+                                </Checkbox>
                             </Form.Item>
                             <Form.Item shouldUpdate noStyle>
                                 {({ getFieldValue }) =>
@@ -533,7 +613,11 @@ const PunishCopyMailModal: React.FC<PunishCopyMailModalProps> = ({
                                                 </Button>
                                             </Form.Item>
                                             <Form.Item name="chatExcerpt">
-                                                <Input.TextArea rows={4} maxLength={1200} showCount />
+                                                <Input.TextArea
+                                                    rows={4}
+                                                    maxLength={1200}
+                                                    showCount
+                                                />
                                             </Form.Item>
                                         </>
                                     ) : null
@@ -542,34 +626,69 @@ const PunishCopyMailModal: React.FC<PunishCopyMailModalProps> = ({
                         </>
                     )}
                 </Form>
-            </Modal>
-            <Modal
+            </ResponsiveModal>
+            <ResponsiveDrawer
+                size="large"
                 title={gLang('admin.punishCopyMail.recordingPickerTitle')}
                 open={recordingModalOpen}
-                onCancel={() => setRecordingModalOpen(false)}
+                onClose={() => setRecordingModalOpen(false)}
                 footer={null}
-                width={selectorModalWidth}
-                destroyOnClose
             >
                 <Space direction="vertical" style={{ width: '100%' }} size={12}>
-                    <Space wrap>
-                        <DatePicker.RangePicker
-                            value={recordingTimeRange}
-                            onChange={dates => {
-                                if (dates && dates[0] && dates[1]) {
-                                    setRecordingTimeRange([dates[0], dates[1]]);
-                                }
-                            }}
-                            format="YYYY-MM-DD"
-                        />
+                    <Space
+                        direction={isMobile ? 'vertical' : 'horizontal'}
+                        wrap={!isMobile}
+                        style={{ width: '100%' }}
+                        size={8}
+                    >
+                        {isMobile ? (
+                            <Space size={8} style={{ width: '100%' }}>
+                                <DatePicker
+                                    value={recordingTimeRange[0]}
+                                    onChange={date => {
+                                        if (date)
+                                            setRecordingTimeRange([date, recordingTimeRange[1]]);
+                                    }}
+                                    format="YYYY-MM-DD"
+                                    style={{ flex: 1 }}
+                                    placeholder={gLang('admin.punishCopyMail.recordingTime')}
+                                    allowClear={false}
+                                />
+                                <DatePicker
+                                    value={recordingTimeRange[1]}
+                                    onChange={date => {
+                                        if (date)
+                                            setRecordingTimeRange([recordingTimeRange[0], date]);
+                                    }}
+                                    format="YYYY-MM-DD"
+                                    style={{ flex: 1 }}
+                                    placeholder={gLang('admin.punishCopyMail.recordingTime')}
+                                    allowClear={false}
+                                />
+                            </Space>
+                        ) : (
+                            <DatePicker.RangePicker
+                                value={recordingTimeRange}
+                                onChange={dates => {
+                                    if (dates && dates[0] && dates[1]) {
+                                        setRecordingTimeRange([dates[0], dates[1]]);
+                                    }
+                                }}
+                                format="YYYY-MM-DD"
+                            />
+                        )}
                         <Input
                             value={recordingModeKeyword}
                             placeholder={gLang('admin.punishCopyMail.modeSearchPlaceholder')}
                             onChange={e => setRecordingModeKeyword(e.target.value)}
-                            style={{ width: 220 }}
+                            style={{ width: isMobile ? '100%' : 220 }}
                             allowClear
                         />
-                        <Button type="primary" onClick={() => void fetchRecordings()}>
+                        <Button
+                            type="primary"
+                            block={isMobile}
+                            onClick={() => void fetchRecordings()}
+                        >
                             {gLang('admin.punishCopyMail.recordingQuery')}
                         </Button>
                     </Space>
@@ -623,88 +742,285 @@ const PunishCopyMailModal: React.FC<PunishCopyMailModalProps> = ({
                         ]}
                     />
                 </Space>
-            </Modal>
-            <Modal
+            </ResponsiveDrawer>
+            <ResponsiveModal
+                size="compact"
+                title={gLang('admin.punishCopyMail.replayConfirmTitle')}
+                open={!!pendingReplayConfirmValues}
+                onCancel={() => setPendingReplayConfirmValues(null)}
+                okText={gLang('admin.punishCopyMail.replayConfirmOk')}
+                cancelText={gLang('admin.punishCopyMail.replayConfirmCancel')}
+                okButtonProps={{ danger: true }}
+                confirmLoading={sending}
+
+                onOk={() => {
+                    if (pendingReplayConfirmValues) {
+                        void sendPunishCopyMail(pendingReplayConfirmValues);
+                    }
+                }}
+            >
+                <Space direction="vertical" size={12} style={{ width: '100%' }}>
+                    <Alert
+                        type="warning"
+                        showIcon
+                        message={gLang('admin.punishCopyMail.replayConfirmMessage')}
+                        description={gLang('admin.punishCopyMail.replayConfirmDescription')}
+                    />
+                    <Button
+                        block={isMobile}
+                        onClick={() => {
+                            setPendingReplayConfirmValues(null);
+                            setRecordingModalOpen(true);
+                        }}
+                    >
+                        {gLang('admin.punishCopyMail.openRecordingPicker')}
+                    </Button>
+                </Space>
+            </ResponsiveModal>
+            <ResponsiveDrawer
+                size="large"
                 title={gLang('admin.punishCopyMail.chatPickerTitle')}
                 open={chatModalOpen}
-                onCancel={() => setChatModalOpen(false)}
+                onClose={() => setChatModalOpen(false)}
                 footer={
                     <Space>
-                        <span>{gLang('admin.punishCopyMail.chatSelectedCount', { count: chatSelectedRowKeys.length })}</span>
+                        <span>
+                            {gLang('admin.punishCopyMail.chatSelectedCount', {
+                                count: chatSelectedRowKeys.length,
+                            })}
+                        </span>
                         <Button onClick={() => setChatModalOpen(false)}>{gLang('cancel')}</Button>
                         <Button type="primary" onClick={handleApplySelectedChats}>
                             {gLang('admin.punishCopyMail.applySelectedChats')}
                         </Button>
                     </Space>
                 }
-                width={selectorModalWidth}
-                destroyOnClose
             >
                 <Space direction="vertical" style={{ width: '100%' }} size={12}>
-                    <Space wrap>
-                        <DatePicker.RangePicker
-                            value={chatTimeRange}
-                            onChange={dates => {
-                                if (dates && dates[0] && dates[1]) {
-                                    setChatTimeRange([dates[0], dates[1]]);
-                                }
-                            }}
-                            format="YYYY-MM-DD"
-                        />
+                    <Space
+                        direction={isMobile ? 'vertical' : 'horizontal'}
+                        wrap={!isMobile}
+                        style={{ width: '100%' }}
+                        size={8}
+                    >
+                        {isMobile ? (
+                            <Space size={8} style={{ width: '100%' }}>
+                                <DatePicker
+                                    value={chatTimeRange[0]}
+                                    onChange={date => {
+                                        if (date) setChatTimeRange([date, chatTimeRange[1]]);
+                                    }}
+                                    format="YYYY-MM-DD"
+                                    style={{ flex: 1 }}
+                                    placeholder={gLang('admin.punishCopyMail.recordingTime')}
+                                    allowClear={false}
+                                />
+                                <DatePicker
+                                    value={chatTimeRange[1]}
+                                    onChange={date => {
+                                        if (date) setChatTimeRange([chatTimeRange[0], date]);
+                                    }}
+                                    format="YYYY-MM-DD"
+                                    style={{ flex: 1 }}
+                                    placeholder={gLang('admin.punishCopyMail.recordingTime')}
+                                    allowClear={false}
+                                />
+                            </Space>
+                        ) : (
+                            <DatePicker.RangePicker
+                                value={chatTimeRange}
+                                onChange={dates => {
+                                    if (dates && dates[0] && dates[1]) {
+                                        setChatTimeRange([dates[0], dates[1]]);
+                                    }
+                                }}
+                                format="YYYY-MM-DD"
+                            />
+                        )}
                         <Input
                             value={chatKeyword}
                             placeholder={gLang('admin.punishCopyMail.chatSearchPlaceholder')}
                             onChange={e => setChatKeyword(e.target.value)}
-                            style={{ width: 260 }}
+                            style={{ width: isMobile ? '100%' : 260 }}
                             allowClear
                         />
-                        <Button type="primary" onClick={() => void fetchChats()}>
+                        <Button type="primary" block={isMobile} onClick={() => void fetchChats()}>
                             {gLang('admin.punishCopyMail.chatQuery')}
                         </Button>
                     </Space>
 
-                    <Table<PlayerChatHistory>
-                        size="small"
-                        rowKey={item => item.logid}
-                        loading={chatLoading}
-                        dataSource={filteredChatLogs}
-                        locale={{ emptyText: gLang('admin.punishCopyMail.chatEmpty') }}
-                        pagination={{ pageSize: 8, showSizeChanger: false }}
-                        scroll={{ x: 760 }}
-                        rowSelection={{
-                            selectedRowKeys: chatSelectedRowKeys,
-                            onChange: keys => setChatSelectedRowKeys(keys),
-                        }}
-                        columns={[
-                            {
-                                title: gLang('admin.punishCopyMail.recordingTime'),
-                                dataIndex: 'time',
-                                width: 190,
-                                render: value => <TimeConverter utcTime={value} />,
-                            },
-                            {
-                                title: gLang('admin.punishCopyMail.chatChannel'),
-                                dataIndex: 'type',
-                                width: 120,
-                            },
-                            {
-                                title: gLang('admin.punishCopyMail.chatContent'),
-                                dataIndex: 'message',
-                                ellipsis: true,
-                            },
-                            {
-                                title: gLang('admin.punishCopyMail.chatAction'),
-                                key: 'action',
-                                width: 90,
-                                render: () => '-',
-                            },
-                        ]}
-                    />
+                    {isMobile ? (
+                        <div>
+                            {chatLoading ? (
+                                <div style={{ textAlign: 'center', padding: '24px 0' }}>
+                                    <Spin size="small" />
+                                </div>
+                            ) : filteredChatLogs.length === 0 ? (
+                                <div
+                                    style={{
+                                        textAlign: 'center',
+                                        padding: '24px 0',
+                                        color: token.colorTextSecondary,
+                                    }}
+                                >
+                                    {gLang('admin.punishCopyMail.chatEmpty')}
+                                </div>
+                            ) : (
+                                <>
+                                    <div style={{ marginBottom: 8 }}>
+                                        <Checkbox
+                                            checked={
+                                                filteredChatLogs.length > 0 &&
+                                                filteredChatLogs.every(chat =>
+                                                    chatSelectedRowKeys.includes(chat.logid)
+                                                )
+                                            }
+                                            indeterminate={
+                                                filteredChatLogs.some(chat =>
+                                                    chatSelectedRowKeys.includes(chat.logid)
+                                                ) &&
+                                                !filteredChatLogs.every(chat =>
+                                                    chatSelectedRowKeys.includes(chat.logid)
+                                                )
+                                            }
+                                            onChange={e => {
+                                                if (e.target.checked) {
+                                                    setChatSelectedRowKeys(
+                                                        filteredChatLogs.map(c => c.logid)
+                                                    );
+                                                } else {
+                                                    setChatSelectedRowKeys([]);
+                                                }
+                                            }}
+                                        >
+                                            {gLang('admin.punishCopyMail.chatSelectedCount', {
+                                                count: chatSelectedRowKeys.length,
+                                            })}
+                                        </Checkbox>
+                                    </div>
+                                    <List
+                                        size="small"
+                                        dataSource={filteredChatLogs.slice(0, 50)}
+                                        pagination={
+                                            filteredChatLogs.length > 50
+                                                ? { pageSize: 50, showSizeChanger: false }
+                                                : undefined
+                                        }
+                                        renderItem={(chat: PlayerChatHistory) => {
+                                            const isSelected = chatSelectedRowKeys.includes(
+                                                chat.logid
+                                            );
+                                            return (
+                                                <div
+                                                    style={{
+                                                        padding: '8px 10px',
+                                                        marginBottom: 6,
+                                                        border: `1px solid ${isSelected ? token.colorPrimary : token.colorBorderSecondary}`,
+                                                        borderRadius: 6,
+                                                        background: isSelected
+                                                            ? token.colorPrimaryBg
+                                                            : token.colorBgContainer,
+                                                        cursor: 'pointer',
+                                                    }}
+                                                    onClick={() => {
+                                                        setChatSelectedRowKeys(prev =>
+                                                            prev.includes(chat.logid)
+                                                                ? prev.filter(k => k !== chat.logid)
+                                                                : [...prev, chat.logid]
+                                                        );
+                                                    }}
+                                                >
+                                                    <div
+                                                        style={{
+                                                            display: 'flex',
+                                                            alignItems: 'center',
+                                                            gap: 6,
+                                                            marginBottom: 4,
+                                                        }}
+                                                    >
+                                                        <Checkbox
+                                                            checked={isSelected}
+                                                            style={{ pointerEvents: 'none' }}
+                                                        />
+                                                        <Tag
+                                                            color="blue"
+                                                            style={{
+                                                                margin: 0,
+                                                                fontSize: 'var(--ec-font-xs)',
+                                                            }}
+                                                        >
+                                                            {chat.type}
+                                                        </Tag>
+                                                        <Typography.Text
+                                                            type="secondary"
+                                                            style={{
+                                                                fontSize: 'var(--ec-font-xs)',
+                                                            }}
+                                                        >
+                                                            <TimeConverter utcTime={chat.time} />
+                                                        </Typography.Text>
+                                                    </div>
+                                                    <div
+                                                        style={{
+                                                            fontSize: 'var(--ec-font-sm)',
+                                                            lineHeight: 1.5,
+                                                            wordBreak: 'break-all',
+                                                            whiteSpace: 'pre-wrap',
+                                                            paddingLeft: 22,
+                                                        }}
+                                                    >
+                                                        {chat.message}
+                                                    </div>
+                                                </div>
+                                            );
+                                        }}
+                                    />
+                                </>
+                            )}
+                        </div>
+                    ) : (
+                        <Table<PlayerChatHistory>
+                            size="small"
+                            rowKey={item => item.logid}
+                            loading={chatLoading}
+                            dataSource={filteredChatLogs}
+                            locale={{ emptyText: gLang('admin.punishCopyMail.chatEmpty') }}
+                            pagination={{ pageSize: 8, showSizeChanger: false }}
+                            scroll={{ x: 760 }}
+                            rowSelection={{
+                                selectedRowKeys: chatSelectedRowKeys,
+                                onChange: keys => setChatSelectedRowKeys(keys),
+                            }}
+                            columns={[
+                                {
+                                    title: gLang('admin.punishCopyMail.recordingTime'),
+                                    dataIndex: 'time',
+                                    width: 190,
+                                    render: value => <TimeConverter utcTime={value} />,
+                                },
+                                {
+                                    title: gLang('admin.punishCopyMail.chatChannel'),
+                                    dataIndex: 'type',
+                                    width: 120,
+                                },
+                                {
+                                    title: gLang('admin.punishCopyMail.chatContent'),
+                                    dataIndex: 'message',
+                                    ellipsis: true,
+                                },
+                                {
+                                    title: gLang('admin.punishCopyMail.chatAction'),
+                                    key: 'action',
+                                    width: 90,
+                                    render: () => '-',
+                                },
+                            ]}
+                        />
+                    )}
                 </Space>
-            </Modal>
+            </ResponsiveDrawer>
         </>
     );
 };
 
 export default PunishCopyMailModal;
-

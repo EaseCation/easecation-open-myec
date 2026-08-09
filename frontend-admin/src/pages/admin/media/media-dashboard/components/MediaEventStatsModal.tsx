@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Button, Empty, Modal, Space, Table, Tag, Typography } from 'antd';
+import { Button, Empty, Space, Table, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
-import axiosInstance from '@common/axiosConfig';
+import { fetchData } from '@common/axiosConfig';
 import useIsPC from '@common/hooks/useIsPC';
 import { TimeConverter } from '@common/components/TimeConverter';
 import { gLang } from '@common/language';
 import { Ticket, TicketStatus } from '@ecuc/shared/types/ticket.types';
+import { ResponsiveDrawer } from '@common/components/Overlay';
 
 const { Text } = Typography;
 
@@ -38,7 +39,11 @@ const getActivityConfig = (): ActivityConfigItem[] => [
     },
     {
         key: 'ECXHS_POST',
-        matchers: [gLang('ticketList.quickInsertListTitle.ECXHS_POST')],
+        matchers: [
+            gLang('ticketList.quickInsertListTitle.ECXHS_POST'),
+            // 兼容历史媒体活动工单。
+            gLang('admin.mediaEventStatsModal.legacyXhsTopic'),
+        ],
         labelKey: 'ticketList.quickInsertListTitle.ECXHS_POST',
     },
     {
@@ -82,8 +87,14 @@ const MediaEventStatsModal: React.FC<Props> = ({ open, onCancel }) => {
                 let hasMore = false;
 
                 do {
-                    const response = await axiosInstance.get('/ticket/query/media', {
-                        params: {
+                    const response = await fetchData<{
+                        EPF_code?: number;
+                        result?: Ticket[];
+                        hasMore?: boolean;
+                    }>({
+                        url: '/ticket/query/media',
+                        method: 'GET',
+                        data: {
                             page,
                             pageSize: PAGE_SIZE,
                             types: ['ME'],
@@ -92,13 +103,11 @@ const MediaEventStatsModal: React.FC<Props> = ({ open, onCancel }) => {
                         },
                     });
 
-                    if (response.data?.EPF_code && response.data.EPF_code !== 200) {
+                    if (response.EPF_code && response.EPF_code !== 200) {
                         break;
                     }
 
-                    const pageResult = Array.isArray(response.data?.result)
-                        ? (response.data.result as Ticket[])
-                        : [];
+                    const pageResult = Array.isArray(response.result) ? response.result : [];
 
                     const pageItems = pageResult.map(ticket => {
                         const activityKey = resolveActivityKey(
@@ -116,7 +125,7 @@ const MediaEventStatsModal: React.FC<Props> = ({ open, onCancel }) => {
                     });
 
                     all.push(...pageItems);
-                    hasMore = Boolean(response.data?.hasMore);
+                    hasMore = Boolean(response.hasMore);
                     page += 1;
                 } while (hasMore && page <= MAX_PAGES);
 
@@ -160,14 +169,12 @@ const MediaEventStatsModal: React.FC<Props> = ({ open, onCancel }) => {
     }, [tickets, activityConfig]);
 
     return (
-        <Modal
+        <ResponsiveDrawer
+            size="large"
             title={gLang('admin.mediaEventStatsModal.title')}
             open={open}
-            onCancel={onCancel}
+            onClose={onCancel}
             footer={null}
-            width={isPC ? 900 : '95%'}
-            centered
-            style={{ maxWidth: 'calc(100vw - 16px)' }}
         >
             {loading && (
                 <div style={{ textAlign: 'center', padding: 20 }}>
@@ -272,7 +279,7 @@ const MediaEventStatsModal: React.FC<Props> = ({ open, onCancel }) => {
                     />
                 </Space>
             )}
-        </Modal>
+        </ResponsiveDrawer>
     );
 };
 

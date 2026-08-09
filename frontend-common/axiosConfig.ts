@@ -1,51 +1,75 @@
 // axiosConfig.ts
-import axios from 'axios';
+import axios, { AxiosRequestConfig } from 'axios';
 import { getGlobalMessageApi } from './utils/messageApiHolder';
 import { gLang } from './language';
 import { BACKEND_DOMAIN } from './global';
+import { safeStorageGet, safeStorageRemove, safeStorageSet } from './utils/safeStorage';
+import { isSessionAuthFailure } from './utils/authFailure';
 
-interface FetchDataParams {
+type RequestConfig = AxiosRequestConfig & {
+    skipAuthRedirect?: boolean;
+    _retried?: boolean;
+};
+
+interface FetchDataParams<T = any> {
     url: string;
-    method: 'GET' | 'POST' | 'PUT';
-    data: any;
-    setData: (data: any) => void;
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE';
+    data?: any;
+    setData?: (data: T) => void;
     setSpin?: ((data: any) => void) | (() => void);
     callback?: () => void;
+    config?: RequestConfig;
+    silentError?: boolean;
 }
 
-export const fetchData = async ({
+export const fetchData = async <T = any>({
     url,
     method,
     data,
     setData,
     setSpin = () => {},
     callback,
-}: FetchDataParams) => {
+    config,
+    silentError = false,
+}: FetchDataParams<T>): Promise<T> => {
     try {
         let response;
         if (method === 'GET') {
-            response = await axiosInstance.get(url, { params: data });
+            response = await axiosInstance.get(url, { ...config, params: data });
         } else if (method === 'POST') {
-            response = await axiosInstance.post(url, data);
+            response = await axiosInstance.post(url, data, config);
         } else if (method === 'PUT') {
-            response = await axiosInstance.put(url, data);
+            response = await axiosInstance.put(url, data, config);
+        } else if (method === 'DELETE') {
+            response = await axiosInstance.delete(url, { ...config, data });
         } else {
             throw new Error(`Unsupported method: ${method}`);
         }
 
         if (response.data.EPF_code && response.data.EPF_code !== 200) {
             const api = getGlobalMessageApi();
-            if (api) {
+            if (api && !silentError) {
                 api.error(
                     response.data.message ? response.data.message : response.data.EPF_description
                 );
             }
         } else {
-            setData(response.data);
+            setData?.(response.data as T);
         }
+        return response.data as T;
     } catch (error: any) {
-        if (error.response?.data && error.response.data.EPF_description) {
-            if (error.response?.data.EPF_code === 8003) {
+        const epfData = error.response?.data;
+        const epfCode = epfData?.EPF_code;
+        const errorMsg = epfData?.message || epfData?.EPF_description;
+        // HTTP 非 2xx 时 axios 会进 catch；此前这里只处理了登录过期，其它业务错误没有 toast
+        if (errorMsg) {
+            if (!silentError) {
+                const api = getGlobalMessageApi();
+                if (api) {
+                    api.error(errorMsg);
+                }
+            }
+            if (epfCode === 8003 && !config?.skipAuthRedirect) {
                 const currentUrl = window.location.href;
                 window.location.href = '/login?return_to=' + encodeURIComponent(currentUrl);
             }
@@ -155,7 +179,7 @@ const axiosInstance = axios.create({
 
 axiosInstance.interceptors.request.use(
     config => {
-        const token = localStorage.getItem('jwt'); // 从 localStorage 获取 JWT 令牌
+        const token = safeStorageGet('jwt');
         if (token) {
             config.headers['Authorization'] = `Bearer ${token}`;
         }
@@ -184,21 +208,23 @@ const addRefreshSubscriber = (resolve: (token: string) => void, reject: (error: 
     refreshSubscribers.push({ resolve, reject });
 };
 
-const clearAuthAndRedirect = () => {
-    localStorage.removeItem('jwt');
-    localStorage.removeItem('jwt_refresh');
+const clearAuthAndRedirect = (skipRedirect = false) => {
+    safeStorageRemove('jwt');
+    safeStorageRemove('jwt_refresh');
+    if (skipRedirect) return;
     const currentUrl = window.location.href;
     window.location.href = '/login?return_to=' + encodeURIComponent(currentUrl);
 };
 
-// Response interceptor：401/8003 时自动刷新 token，并保留原有 403 提示逻辑
+// 只有用户中心明确返回的会话错误才刷新 token，避免下游 401 触发整站退出。
 axiosInstance.interceptors.response.use(
     response => response,
     async error => {
         const status = error.response?.status;
         const epfCode = error.response?.data?.EPF_code;
-        const originalRequest = error.config || {};
-        const shouldTryRefresh = status === 401 || (status === 403 && epfCode === 8003);
+        const originalRequest = (error.config || {}) as RequestConfig;
+        const skipAuthRedirect = Boolean(originalRequest.skipAuthRedirect);
+        const shouldTryRefresh = isSessionAuthFailure(status, epfCode);
 
         if (shouldTryRefresh) {
             const requestUrl = originalRequest?.url || '';
@@ -207,13 +233,13 @@ axiosInstance.interceptors.response.use(
                 requestUrl.includes('/user/logout') ||
                 originalRequest._retried
             ) {
-                clearAuthAndRedirect();
+                clearAuthAndRedirect(skipAuthRedirect);
                 return Promise.reject(error);
             }
 
-            const refreshToken = localStorage.getItem('jwt_refresh');
+            const refreshToken = safeStorageGet('jwt_refresh');
             if (!refreshToken) {
-                clearAuthAndRedirect();
+                clearAuthAndRedirect(skipAuthRedirect);
                 return Promise.reject(error);
             }
 
@@ -231,16 +257,25 @@ axiosInstance.interceptors.response.use(
             originalRequest._retried = true;
 
             try {
-                const refreshResp = await axiosInstance.post('/user/refresh', {
-                    refresh_token: refreshToken,
-                });
+                const refreshResp = await axiosInstance.post(
+                    '/user/refresh',
+                    {
+                        refresh_token: refreshToken,
+                    },
+                    { skipAuthRedirect, timeout: 15_000 } as RequestConfig
+                );
                 const newToken = refreshResp.data?.token || refreshResp.data?.data?.token;
+                const newRefreshToken =
+                    refreshResp.data?.refresh_token || refreshResp.data?.data?.refresh_token;
 
                 if (!newToken || typeof newToken !== 'string') {
                     throw new Error('No token in refresh response');
                 }
 
-                localStorage.setItem('jwt', newToken);
+                safeStorageSet('jwt', newToken);
+                if (typeof newRefreshToken === 'string' && newRefreshToken) {
+                    safeStorageSet('jwt_refresh', newRefreshToken);
+                }
                 axiosInstance.defaults.headers.common['Authorization'] = `Bearer ${newToken}`;
                 onTokenRefreshed(newToken);
 
@@ -249,7 +284,7 @@ axiosInstance.interceptors.response.use(
                 return axiosInstance(originalRequest);
             } catch (_refreshError) {
                 onRefreshFailed(_refreshError);
-                clearAuthAndRedirect();
+                clearAuthAndRedirect(skipAuthRedirect);
                 return Promise.reject(error);
             } finally {
                 isRefreshing = false;

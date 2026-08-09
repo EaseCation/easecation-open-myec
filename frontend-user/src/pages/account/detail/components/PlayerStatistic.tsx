@@ -50,7 +50,7 @@ const PlayerStatistic: React.FC<PlayerStatisticProps> = ({ player }) => {
                 style={{
                     marginTop: '-20px',
                 }}
-                valueStyle={{ color: statisticValueColor, fontSize: 20 }}
+                valueStyle={{ color: statisticValueColor, fontSize: 'var(--ec-font-lg)' }}
             />
             {player?.is_frozen && (
                 <p style={{ color: warningColor, marginTop: '0.5em' }}>

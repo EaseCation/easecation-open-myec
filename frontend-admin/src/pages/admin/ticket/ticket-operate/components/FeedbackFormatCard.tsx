@@ -1,19 +1,18 @@
 // FB (Feedback/GU) 工单工具卡：顶部保留视图切换与 Jira 入口，元信息编辑区常驻展开，反馈线程与官方回复区在下方。
 
 import React, { useState, useRef, useMemo, useLayoutEffect, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import {
+    App,
     Card,
     Button,
     Space,
     Form,
     theme,
     Spin,
-    message,
     Select,
     Input,
     Segmented,
-    Modal,
     Tooltip,
 } from 'antd';
 import {
@@ -25,7 +24,7 @@ import {
     LockOutlined,
     ReloadOutlined,
 } from '@ant-design/icons';
-import axiosInstance, { fetchData, submitData } from '@common/axiosConfig';
+import { fetchData, submitData } from '@common/axiosConfig';
 import { Ticket, TicketType, Feedback } from '@ecuc/shared/types/ticket.types';
 import { StaffAlias } from '@ecuc/shared/types/staff.types';
 import { gLang } from '@common/language';
@@ -47,6 +46,10 @@ import FeedbackJiraCard from './FeedbackJiraCard';
 import { AIPolishButton, type AIPolishButtonRef } from './AIPolishButton';
 import FeedbackMetaPanel from './FeedbackMetaPanel';
 import FeedbackAdvancedSettingsModal from './FeedbackAdvancedSettingsModal';
+import StartPollModal from '../../../poll/StartPollModal';
+import PollConfigurationModal from '../../../poll/PollConfigurationModal';
+import CreatePollFeedbackModal from '../../../poll/CreatePollFeedbackModal';
+import { ResponsiveDrawer } from '@common/components/Overlay';
 
 const STORAGE_KEY_REPLY_IDENTITY = 'feedback_official_reply_identity';
 const STORAGE_KEY_REPLY_IDENTITY_OTHER = 'feedback_official_reply_identity_other';
@@ -72,15 +75,6 @@ function loadStoredReplyIdentity(): ReplyIdentityType {
 function loadStoredReplyIdentityOther(): string {
     const v = localStorage.getItem(STORAGE_KEY_REPLY_IDENTITY_OTHER);
     return typeof v === 'string' ? v : '';
-}
-
-// FeedbackContent uses fadeInUp animation; inject keyframes so content is visible in admin (no global style there)
-const FADE_IN_UP_STYLE_ID = 'feedbackFormatFadeInUp';
-if (typeof document !== 'undefined' && !document.getElementById(FADE_IN_UP_STYLE_ID)) {
-    const style = document.createElement('style');
-    style.id = FADE_IN_UP_STYLE_ID;
-    style.innerHTML = `@keyframes fadeInUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}`;
-    document.head.appendChild(style);
 }
 
 interface FeedbackFormatCardProps {
@@ -113,6 +107,10 @@ export const FeedbackFormatCard: React.FC<FeedbackFormatCardProps> = ({
     const [replyingToDetailId, setReplyingToDetailId] = useState<number | null>(null);
     const [jiraModalOpen, setJiraModalOpen] = useState(false);
     const [advancedModalOpen, setAdvancedModalOpen] = useState(false);
+    const [startPollModalOpen, setStartPollModalOpen] = useState(false);
+    const [pollConfigurationOpen, setPollConfigurationOpen] = useState(false);
+    const [createPollFeedbackOpen, setCreatePollFeedbackOpen] = useState(false);
+    const [isPoll, setIsPoll] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
     const [metaRefreshSignal, setMetaRefreshSignal] = useState(0);
     const [filterType, setFilterType] = useState<'all' | 'official'>('all');
@@ -120,7 +118,7 @@ export const FeedbackFormatCard: React.FC<FeedbackFormatCardProps> = ({
     const [replyIdentity, setReplyIdentityState] =
         useState<ReplyIdentityType>(loadStoredReplyIdentity);
     const [replyIdentityOther, setReplyIdentityOtherState] = useState(loadStoredReplyIdentityOther);
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
     const replyFormRef = useRef<HTMLDivElement>(null);
     const aiPolishRef = useRef<AIPolishButtonRef>(null);
     const [placeholderOverride, setPlaceholderOverride] = useState<string | null>(null);
@@ -144,12 +142,7 @@ export const FeedbackFormatCard: React.FC<FeedbackFormatCardProps> = ({
     const [detailEditModalOpen, setDetailEditModalOpen] = useState(false);
     const [detailEditId, setDetailEditId] = useState<number | null>(null);
 
-    const { uploadProps, contextHolder: uploadContextHolder } = useUploadProps(
-        10,
-        uploadedFiles,
-        setUploadedFiles,
-        setIsUploading
-    );
+    const { uploadProps } = useUploadProps(10, uploadedFiles, setUploadedFiles, setIsUploading);
 
     const loadFeedbackDetail = useCallback(() => {
         if (!ticket?.tid || ticket.type !== TicketType.Feedback) return;
@@ -160,6 +153,7 @@ export const FeedbackFormatCard: React.FC<FeedbackFormatCardProps> = ({
             data: { tid: ticket.tid },
             setData: (data: Feedback) => {
                 setFeedbackDetail(data);
+                setIsPoll(Boolean(data.isPoll));
                 onFeedbackDetailLoaded?.(data);
             },
         })
@@ -169,16 +163,31 @@ export const FeedbackFormatCard: React.FC<FeedbackFormatCardProps> = ({
             .finally(() => setFeedbackDetailLoading(false));
     }, [ticket?.tid, ticket?.type]);
 
+    const loadPollMeta = useCallback(() => {
+        if (!ticket?.tid || ticket.type !== TicketType.Feedback) return;
+        fetchData<{ isPoll?: boolean }>({
+            url: '/feedback/meta',
+            method: 'GET',
+            data: { tid: ticket.tid },
+            setData: data => setIsPoll(Boolean(data?.isPoll)),
+        }).catch(() => setIsPoll(false));
+    }, [ticket?.tid, ticket?.type]);
+
     const handleRefresh = useCallback(async () => {
         setRefreshing(true);
         try {
             await (onRefresh?.() as unknown as Promise<void>);
             loadFeedbackDetail();
+            loadPollMeta();
             setMetaRefreshSignal(prev => prev + 1);
         } finally {
             setRefreshing(false);
         }
-    }, [onRefresh, loadFeedbackDetail]);
+    }, [onRefresh, loadFeedbackDetail, loadPollMeta]);
+
+    useEffect(() => {
+        loadPollMeta();
+    }, [loadPollMeta]);
 
     useEffect(() => {
         if (feedbackFormatEnabled && ticket?.tid && ticket?.type === TicketType.Feedback) {
@@ -194,8 +203,11 @@ export const FeedbackFormatCard: React.FC<FeedbackFormatCardProps> = ({
             if (!user?.userid || !ticket?.tid) return;
             setLoadingAliases(true);
             try {
-                const response = await axiosInstance.get('/staff/alias');
-                const aliasesList: StaffAlias[] = response.data?.aliases ?? [];
+                const response = await fetchData<{ aliases?: StaffAlias[] }>({
+                    url: '/staff/alias',
+                    method: 'GET',
+                });
+                const aliasesList: StaffAlias[] = response.aliases ?? [];
                 setAliases(aliasesList);
                 if (ticket?.staff_alias) {
                     try {
@@ -235,9 +247,7 @@ export const FeedbackFormatCard: React.FC<FeedbackFormatCardProps> = ({
         fetchAliases();
     }, [ticket?.tid, ticket?.staff_alias, user?.userid]);
 
-    if (!ticket || ticket.type !== TicketType.Feedback) return null;
-
-    const detailsForFloor = (feedbackDetail ?? ticket).details ?? [];
+    const detailsForFloor = (feedbackDetail ?? ticket)?.details ?? [];
     const detailIdToFloor: Record<number, number> = {};
     if (detailsForFloor.length > 0) detailIdToFloor[detailsForFloor[0].id] = 1;
     const topLevelReplies = detailsForFloor
@@ -250,11 +260,24 @@ export const FeedbackFormatCard: React.FC<FeedbackFormatCardProps> = ({
     // Use feedbackDetail when available so details include operator (e.g. 优雅) from GET /feedback/detail; parent ticket may come from another API without it.
     const feedbackTicket: Feedback = useMemo(() => {
         const src = feedbackDetail ?? ticket;
+        if (!src) {
+            return {
+                details: [],
+                publicTags: [],
+                internalTags: [],
+                progressTag: null,
+                feedbackType: 'SUGGESTION',
+                isPoll: false,
+                lastReplyTime: null,
+                replyCount: 0,
+            } as unknown as Feedback;
+        }
         const t = src as Ticket & {
             publicTags?: Feedback['publicTags'];
             internalTags?: Feedback['internalTags'];
             progressTag?: Feedback['progressTag'];
             feedbackType?: 'SUGGESTION' | 'BUG';
+            isPoll?: boolean;
             lastReplyTime?: string | null;
             replyCount?: number;
         };
@@ -266,6 +289,7 @@ export const FeedbackFormatCard: React.FC<FeedbackFormatCardProps> = ({
             internalTags: t.internalTags ?? [],
             progressTag: t.progressTag ?? null,
             feedbackType: t.feedbackType ?? 'SUGGESTION',
+            isPoll: t.isPoll ?? false,
             lastReplyTime: t.lastReplyTime ?? null,
             replyCount: t.replyCount ?? t.details?.length ?? 0,
         } as Feedback;
@@ -355,10 +379,10 @@ export const FeedbackFormatCard: React.FC<FeedbackFormatCardProps> = ({
 
     const mobileContainerStyle: React.CSSProperties = {};
 
+    if (!ticket || ticket.type !== TicketType.Feedback) return null;
+
     return (
         <div style={mobileContainerStyle}>
-            {uploadContextHolder}
-            {contextHolder}
             <FeedbackDetailEditModal
                 open={detailEditModalOpen}
                 detailId={detailEditId}
@@ -494,11 +518,16 @@ export const FeedbackFormatCard: React.FC<FeedbackFormatCardProps> = ({
                         style={{
                             display: 'flex',
                             alignItems: 'center',
-                            gap: 0,
+                            gap: 8,
                             maxWidth: isDesktop ? undefined : 150,
                             overflowX: 'auto',
                         }}
                     >
+                        {!isPoll && (
+                            <Button size="small" onClick={() => setStartPollModalOpen(true)}>
+                                {gLang('poll.createFromFeedback')}
+                            </Button>
+                        )}
                         <Segmented
                             value={feedbackFormatEnabled}
                             onChange={setFeedbackFormatEnabled}
@@ -548,16 +577,15 @@ export const FeedbackFormatCard: React.FC<FeedbackFormatCardProps> = ({
                     />
                 </Space>
             </Card>
-            <Modal
+            <ResponsiveDrawer
+                size="large"
                 open={jiraModalOpen}
                 title={gLang('feedback.jira.title')}
-                onCancel={() => setJiraModalOpen(false)}
+                onClose={() => setJiraModalOpen(false)}
                 footer={null}
-                width={900}
-                destroyOnClose
             >
                 <FeedbackJiraCard tid={ticket.tid} displayMode="embedded" />
-            </Modal>
+            </ResponsiveDrawer>
             <FeedbackAdvancedSettingsModal
                 open={advancedModalOpen}
                 tid={ticket.tid}
@@ -565,8 +593,41 @@ export const FeedbackFormatCard: React.FC<FeedbackFormatCardProps> = ({
                 onSaved={() => {
                     onRefresh?.();
                     loadFeedbackDetail();
+                    loadPollMeta();
                 }}
             />
+            <StartPollModal
+                open={startPollModalOpen}
+                onClose={() => setStartPollModalOpen(false)}
+                onCurrentFeedback={() => {
+                    setStartPollModalOpen(false);
+                    setPollConfigurationOpen(true);
+                }}
+                onNewFeedback={() => {
+                    setStartPollModalOpen(false);
+                    setCreatePollFeedbackOpen(true);
+                }}
+            />
+            {pollConfigurationOpen && (
+                <PollConfigurationModal
+                    open
+                    tid={ticket.tid}
+                    existing={false}
+                    onClose={() => setPollConfigurationOpen(false)}
+                    onSaved={() => {
+                        setIsPoll(true);
+                        loadFeedbackDetail();
+                        onRefresh?.();
+                    }}
+                />
+            )}
+            {createPollFeedbackOpen && (
+                <CreatePollFeedbackModal
+                    open
+                    sourceTid={ticket.tid}
+                    onClose={() => setCreatePollFeedbackOpen(false)}
+                />
+            )}
             {feedbackFormatEnabled && (
                 <Space direction="vertical" style={{ width: '100%' }} size={8}>
                     <Spin spinning={feedbackDetailLoading}>
@@ -621,7 +682,12 @@ export const FeedbackFormatCard: React.FC<FeedbackFormatCardProps> = ({
                                 <MessageOutlined />
                                 <span>{gLang('feedback.officialReply')}</span>
                                 {replyingToDetailId != null && (
-                                    <span style={{ fontSize: 12, color: token.colorTextSecondary }}>
+                                    <span
+                                        style={{
+                                            fontSize: 'var(--ec-font-xs)',
+                                            color: token.colorTextSecondary,
+                                        }}
+                                    >
                                         {(() => {
                                             const allDetails = [...(feedbackTicket.details || [])];
                                             const repliedComment = allDetails.find(
@@ -685,10 +751,14 @@ export const FeedbackFormatCard: React.FC<FeedbackFormatCardProps> = ({
                                             onChange={async (aliasId: number) => {
                                                 if (!ticket?.tid) return;
                                                 try {
-                                                    await axiosInstance.post('/ticket/admin', {
-                                                        tid: ticket.tid,
-                                                        action: 'updateAlias',
-                                                        details: aliasId,
+                                                    await fetchData({
+                                                        url: '/ticket/admin',
+                                                        method: 'POST',
+                                                        data: {
+                                                            tid: ticket.tid,
+                                                            action: 'updateAlias',
+                                                            details: aliasId,
+                                                        },
                                                     });
                                                     setCurrentAliasId(aliasId);
                                                     onRefresh?.();
@@ -716,13 +786,23 @@ export const FeedbackFormatCard: React.FC<FeedbackFormatCardProps> = ({
                                 rules={[{ required: true, message: gLang('required') }]}
                             >
                                 <MarkdownEditor
-                                    placeholder={placeholderOverride || gLang('ticketDetail.additionIntro')}
+                                    placeholder={
+                                        placeholderOverride || gLang('ticketDetail.additionIntro')
+                                    }
                                     maxLength={2000}
                                     minRows={3}
                                     maxRows={5}
                                 />
                             </Form.Item>
-                            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    flexWrap: 'wrap',
+                                    alignItems: 'center',
+                                    gap: 8,
+                                    marginBottom: 12,
+                                }}
+                            >
                                 <AIPolishButton
                                     ref={aiPolishRef}
                                     tid={ticket?.tid?.toString()}
@@ -759,7 +839,9 @@ export const FeedbackFormatCard: React.FC<FeedbackFormatCardProps> = ({
                                         icon={<SendOutlined />}
                                         style={{ height: 32, padding: '0 16px' }}
                                     >
-                                        {replyAsNote ? gLang('feedback.replyAsNote') : gLang('feedback.sendOfficialReply')}
+                                        {replyAsNote
+                                            ? gLang('feedback.replyAsNote')
+                                            : gLang('feedback.sendOfficialReply')}
                                     </Button>
                                     <Form.Item
                                         name="files"

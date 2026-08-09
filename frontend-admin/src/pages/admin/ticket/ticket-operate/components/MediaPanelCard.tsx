@@ -1,18 +1,7 @@
 // 媒体面板统一卡片：标题展示关键信息，集成媒体面板入口、E点发放与更换兑奖账号
 
 import React, { useEffect, useState } from 'react';
-import {
-    Button,
-    Card,
-    Form,
-    InputNumber,
-    Modal,
-    Space,
-    Tag,
-    Typography,
-    Spin,
-    message,
-} from 'antd';
+import { App, Button, Card, Form, InputNumber, Space, Tag, Typography, Spin } from 'antd';
 import { IdcardOutlined, EyeOutlined, UpOutlined, DownOutlined } from '@ant-design/icons';
 import { gLang } from '@common/language';
 import { getGlobalMessageApi } from '@common/utils/messageApiHolder';
@@ -24,6 +13,7 @@ import { fetchData } from '@common/axiosConfig';
 import { ticketWithCreator } from '../../../../../config/ticketConfig';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
+import { ResponsiveDrawer } from '@common/components/Overlay';
 
 dayjs.extend(utc);
 
@@ -39,7 +29,7 @@ const MediaPanelCard: React.FC<MediaPanelCardProps> = ({ ticket, onRefresh }) =>
     const [mediaData, setMediaData] = useState<UserBindMediaWithFullData | null>(null);
     const [isEpointValid, setIsEpointValid] = useState<boolean>(true);
     const [form] = Form.useForm();
-    const [messageApi, messageContextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
 
     const actualMediaID = mediaData?.id?.toString() || '';
     const mediaStatus = mediaData?.status || '0';
@@ -147,7 +137,7 @@ const MediaPanelCard: React.FC<MediaPanelCardProps> = ({ ticket, onRefresh }) =>
                             <IdcardOutlined />
                             <Typography.Text
                                 style={{
-                                    fontSize: 16,
+                                    fontSize: 'var(--ec-font-md)',
                                     fontWeight: 600,
                                     textDecoration: 'underline',
                                     textDecorationStyle: 'dotted',
@@ -206,7 +196,6 @@ const MediaPanelCard: React.FC<MediaPanelCardProps> = ({ ticket, onRefresh }) =>
             {/* 若无有效媒体数据则不渲染 */}
             {!collapsed && ticket && ticketWithCreator(ticket) && (
                 <Spin spinning={isLoading}>
-                    {messageContextHolder}
                     <Space direction="vertical" style={{ width: '100%' }} size="small">
                         {/* 创作者信息展示 */}
                         <Space size={8} wrap>
@@ -226,9 +215,7 @@ const MediaPanelCard: React.FC<MediaPanelCardProps> = ({ ticket, onRefresh }) =>
                                 }
                             >
                                 {String(mediaStatus)}{' '}
-                                {gLang(
-                                    `mediaPanel.status.${getStatusNumber(String(mediaStatus))}`
-                                )}
+                                {gLang(`mediaPanel.status.${getStatusNumber(String(mediaStatus))}`)}
                             </Tag>
                             <Tag color="gold">
                                 {gLang('mediaPanel.EBalance')}:{' '}
@@ -247,7 +234,7 @@ const MediaPanelCard: React.FC<MediaPanelCardProps> = ({ ticket, onRefresh }) =>
                                     : '-'}
                             </Tag>
                         </Space>
-                        
+
                         <Space size={8} wrap>
                             <Button
                                 icon={<EyeOutlined />}
@@ -359,16 +346,15 @@ const MediaPanelCard: React.FC<MediaPanelCardProps> = ({ ticket, onRefresh }) =>
                             </Form>
                         )}
 
-                        <Modal
+                        <ResponsiveDrawer
+                            size="large"
                             title={gLang('ticketOperate.modifyMedia')}
                             open={!!previewMediaOpenid}
-                            onCancel={() => setPreviewMediaOpenid(null)}
+                            onClose={() => setPreviewMediaOpenid(null)}
                             footer={null}
-                            centered
-                            width={900}
                         >
                             <MediaPanelComponent openid={previewMediaOpenid ?? ''} />
-                        </Modal>
+                        </ResponsiveDrawer>
                     </Space>
                 </Spin>
             )}

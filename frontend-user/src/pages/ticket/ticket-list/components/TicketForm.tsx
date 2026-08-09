@@ -3,23 +3,28 @@
 //
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useTheme } from '@common/contexts/ThemeContext';
+import styles from './TicketForm.module.css';
 import {
     App,
+    Alert,
     Button,
+    Checkbox,
     Col,
     DatePicker,
+    Divider,
     Flex,
     Form,
     Input,
-    Modal,
+    Radio,
     Row,
     Select,
+    Steps,
     InputNumber,
     Spin,
     TimePicker,
     Typography,
     Upload,
-    message,
 } from 'antd';
 import {
     CloudOutlined,
@@ -28,10 +33,7 @@ import {
     UploadOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import isBetween from 'dayjs/plugin/isBetween';
-
-dayjs.extend(isBetween);
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { gLang } from '@common/language';
 import { fetchData, submitData } from '../../../../axiosConfig';
 import { useUploadProps } from '@common/utils/uploadUtils';
@@ -43,6 +45,7 @@ import {
     RP_EVIDENCE_TYPES,
     RP_VIOLATION_CATEGORIES,
 } from '@ecuc/shared/constants/ticket.constants';
+import { isAdminRecruitmentAgeEligible } from '@ecuc/shared/utils/admin-recruitment';
 import locale from 'antd/es/date-picker/locale/zh_CN';
 import ErrorDisplay from '../../../../components/ErrorDisplay';
 import quickInsertConfig, {
@@ -57,13 +60,69 @@ import {
 import { UploadFile } from 'antd/es/upload/interface';
 import { convertUTCToFormat } from '@common/components/TimeConverter';
 import { useAuth } from '@common/contexts/AuthContext';
+import { buildEnterMotionStyle } from '@common/utils/motion';
 import AccountMatchingFormItem from '../../../../components/AccountMatchingFormItem';
+import CloudMaterialAgreementModal from './CloudMaterialAgreementModal';
 
-const { Paragraph } = Typography;
+const { Paragraph, Text } = Typography;
 const { TextArea } = Input;
 const { Option } = Select;
 
 const SAVE_INTERVAL_MS = 5000;
+const CLOUD_MATERIAL_EC_COIN_MIN_PRICE = 1000;
+const ADMIN_RECRUITMENT_POSITION_OPTIONS = [
+    {
+        value: 'project_management',
+        labelKey: 'ticketList.adminRecruitFields.positionProject',
+        descriptionKey: 'ticketList.adminRecruitFields.positionProjectDescription',
+        promptKey: 'ticketList.adminRecruit.open.projectTrackPrompt',
+    },
+    {
+        value: 'testing_specialist',
+        labelKey: 'ticketList.adminRecruitFields.positionTesting',
+        descriptionKey: 'ticketList.adminRecruitFields.positionTestingDescription',
+        promptKey: 'ticketList.adminRecruit.open.projectTrackPrompt',
+    },
+    {
+        value: 'in_server_admin',
+        labelKey: 'ticketList.adminRecruitFields.positionAdmin',
+        descriptionKey: 'ticketList.adminRecruitFields.positionAdminDescription',
+        promptKey: 'ticketList.adminRecruit.open.adminTrackPrompt',
+    },
+] as const;
+const findAdminRecruitmentPositionOption = (value: unknown) =>
+    ADMIN_RECRUITMENT_POSITION_OPTIONS.find(option => option.value === value);
+const validateAdminRecruitmentPosition = (_: unknown, value: unknown): Promise<void> => {
+    if (findAdminRecruitmentPositionOption(value)) {
+        return Promise.resolve();
+    }
+    return Promise.reject(new Error(gLang('ticketList.adminRecruitFields.positionInvalid')));
+};
+const validateAdminRecruitmentBirthDate = (_: unknown, value: unknown): Promise<void> => {
+    const birthDate = dayjs(value as string);
+    if (birthDate.isValid() && isAdminRecruitmentAgeEligible(birthDate.format('YYYY-MM-DD'))) {
+        return Promise.resolve();
+    }
+    return Promise.reject(new Error(gLang('ticketList.adminRecruitFields.birthDateAgeInvalid')));
+};
+const ADMIN_RECRUITMENT_EDUCATION_OPTIONS = [
+    {
+        value: 'middle_or_below',
+        labelKey: 'ticketList.adminRecruitFields.educationMiddleOrBelow',
+    },
+    {
+        value: 'high_school',
+        labelKey: 'ticketList.adminRecruitFields.educationHighSchool',
+    },
+    { value: 'college', labelKey: 'ticketList.adminRecruitFields.educationCollege' },
+    { value: 'bachelor', labelKey: 'ticketList.adminRecruitFields.educationBachelor' },
+    { value: 'master', labelKey: 'ticketList.adminRecruitFields.educationMaster' },
+    {
+        value: 'doctor_or_above',
+        labelKey: 'ticketList.adminRecruitFields.educationDoctorOrAbove',
+    },
+    { value: 'other', labelKey: 'ticketList.adminRecruitFields.educationOther' },
+] as const;
 
 const findOptionName = (
     options: Array<{ key: string; name: string }>,
@@ -133,6 +192,47 @@ const buildRpDetails = (values: Record<string, any>): string => {
     return lines.join('\n');
 };
 
+const buildAdminRecruitmentDetails = (values: Record<string, any>): string => {
+    const positionOption = findAdminRecruitmentPositionOption(values.recruitmentPosition);
+    const position = positionOption
+        ? gLang(positionOption.labelKey)
+        : String(values.recruitmentPosition ?? '').trim();
+    const writtenTestQuestion = positionOption ? gLang(positionOption.promptKey) : '';
+    const educationOption = ADMIN_RECRUITMENT_EDUCATION_OPTIONS.find(
+        option => option.value === values.recruitmentEducation
+    );
+    const education = educationOption
+        ? gLang(educationOption.labelKey)
+        : String(values.recruitmentEducation ?? '').trim();
+    const birthDate = dayjs(values.recruitmentBirthDate);
+    const personalStatement = String(values.recruitmentPersonalStatement ?? '').trim();
+    const writtenTest = String(values.recruitmentWrittenTest ?? '').trim();
+    const attachmentFallback = gLang('ticketList.adminRecruitFields.submissionSeeAttachments');
+
+    return [
+        `【${gLang('ticketList.adminRecruitFields.submissionProfileTitle')}】`,
+        `${gLang('ticketList.adminRecruitFields.position')}：${position}`,
+        `${gLang('ticketList.adminRecruitFields.realName')}：${String(values.recruitmentRealName ?? '').trim()}`,
+        `${gLang('ticketList.adminRecruitFields.qq')}：${String(values.recruitmentQq ?? '').trim()}`,
+        `${gLang('ticketList.adminRecruitFields.birthDate')}：${birthDate.isValid() ? birthDate.format('YYYY-MM-DD') : ''}`,
+        `${gLang('ticketList.adminRecruitFields.idLastFour')}：${String(
+            values.recruitmentIdLastFour ?? ''
+        )
+            .trim()
+            .toUpperCase()}`,
+        `${gLang('ticketList.adminRecruitFields.highestEducation')}：${education}`,
+        `${gLang('ticketList.adminRecruitFields.mcExperience')}：\n${String(values.recruitmentMcExperience ?? '').trim()}`,
+        `${gLang('ticketList.adminRecruitFields.skills')}：\n${String(values.recruitmentSkills ?? '').trim()}`,
+        '',
+        `【${gLang('ticketList.adminRecruitFields.submissionPersonalStatementTitle')}】`,
+        personalStatement || attachmentFallback,
+        '',
+        `【${gLang('ticketList.adminRecruitFields.submissionWrittenTestTitle')}】`,
+        `${gLang('ticketList.adminRecruitFields.submissionQuestion')}：${writtenTestQuestion}`,
+        `${gLang('ticketList.adminRecruitFields.submissionAnswer')}：\n${writtenTest || attachmentFallback}`,
+    ].join('\n');
+};
+
 const sanitizeFormValuesForDraft = (values: Record<string, any>): Record<string, any> => {
     const sanitized: Record<string, any> = { ...values };
     if (sanitized.happened_at_date && dayjs.isDayjs(sanitized.happened_at_date)) {
@@ -140,6 +240,9 @@ const sanitizeFormValuesForDraft = (values: Record<string, any>): Record<string,
     }
     if (sanitized.happened_at_time && dayjs.isDayjs(sanitized.happened_at_time)) {
         sanitized.happened_at_time = sanitized.happened_at_time.format('HH:mm');
+    }
+    if (sanitized.recruitmentBirthDate && dayjs.isDayjs(sanitized.recruitmentBirthDate)) {
+        sanitized.recruitmentBirthDate = sanitized.recruitmentBirthDate.toISOString();
     }
     delete sanitized.files;
     return sanitized;
@@ -154,6 +257,13 @@ const restoreFormValuesFromDraft = (values: Record<string, any>): Record<string,
     if (restored.happened_at_time) {
         const time = dayjs(restored.happened_at_time, 'HH:mm');
         restored.happened_at_time = time.isValid() ? time : undefined;
+    }
+    if (restored.recruitmentBirthDate) {
+        const birthDate = dayjs(restored.recruitmentBirthDate);
+        restored.recruitmentBirthDate = birthDate.isValid() ? birthDate : undefined;
+    }
+    if (restored.recruitmentPosition === 'project_management_testing') {
+        restored.recruitmentPosition = undefined;
     }
     return restored;
 };
@@ -172,10 +282,38 @@ const mapUploadedFilesToFileList = (files: string[]): UploadFile[] => {
     }));
 };
 
-/** 深度链接 ?event=wechat|rednote|other �?ME 工单活动（quickInsert）键 */
-const MEDIA_EVENT_QUERY_TO_ACTIVITY: Record<'wechat' | 'rednote' | 'other', string> = {
+const DISPUTE_AGREEMENT_TYPES = [TicketType.Argument, TicketType.ReportPlayer];
+
+const getDisputeAgreementCopy = (type: TicketType) => {
+    if (type === TicketType.ReportPlayer) {
+        return {
+            title: '举报诚信与公开裁议承诺',
+            items: [
+                '我确认举报内容基于真实经历和可核实材料，不捏造、拼接、隐瞒关键上下文或恶意引导处理结论。',
+                '我理解举报需对内容负责；若被认定为恶意举报、伪造证据或骚扰他人，可能被驳回、扣除信誉分或受到其他处理。',
+                '我理解争议较大、双方各执一词或证据模糊的举报，可能被管理员转入「公开裁议厅」进行匿名举证、公开辩论、陪审投票参考和管理员终判。',
+                '我同意在公开裁议中保护双方身份，不主动公开自己或他人隐私信息，若出现问题将自行承担后果。',
+            ],
+            checkbox: '我已阅读并同意举报诚信与公开裁议承诺',
+        };
+    }
+    return {
+        title: '申诉诚信与公开裁议承诺',
+        items: [
+            '我确认申诉内容基于真实情况，不断章取义、隐瞒关键事实、伪造材料或用不完整截图误导处理。',
+            '我理解申诉需对内容负责；若被认定为恶意申诉、伪造证据或反复滥用工单，可能被驳回、扣除信誉分或降低后续处理优先级。',
+            '我理解争议较大、双方对证据理解不一致或需公开核验的申诉，可能被管理员转入「公开裁议厅」进行匿名举证、公开辩论、陪审投票参考和管理员终判。',
+            '我同意在公开裁议中保护双方身份，不主动公开自己或他人隐私信息，若出现问题将自行承担后果。',
+        ],
+        checkbox: '我已阅读并同意申诉诚信与公开裁议承诺',
+    };
+};
+
+/** 深度链接 ?event=wechat|rednote|visual|other 到 ME 工单活动（quickInsert）键 */
+const MEDIA_EVENT_QUERY_TO_ACTIVITY: Record<'wechat' | 'rednote' | 'visual' | 'other', string> = {
     wechat: 'ECNET_LIKE',
     rednote: 'ECXHS_POST',
+    visual: 'ECXHS_POST',
     other: 'OTHER',
 };
 
@@ -191,8 +329,8 @@ const MEDIA_EVENT_CARD_META: Record<
     },
     ECXHS_POST: {
         icon: <EditOutlined />,
-        color: '#F759AB',
-        shadow: 'rgba(247, 89, 171, 0.28)',
+        color: '#FA8C16',
+        shadow: 'rgba(250, 140, 22, 0.28)',
         summaryKey: 'ticketList.mediaEventSummary.ECXHS_POST',
     },
     CLOUD_MATERIAL: {
@@ -210,13 +348,14 @@ const MEDIA_EVENT_CARD_META: Record<
 };
 
 export type TicketFormInitialMediaEvent = keyof typeof MEDIA_EVENT_QUERY_TO_ACTIVITY;
-export type TicketFormInitialMediaActivityKey = 'ECNET_LIKE' | 'ECXHS_POST' | 'CLOUD_MATERIAL' | 'OTHER';
+export type TicketFormInitialMediaActivityKey =
+    'ECNET_LIKE' | 'ECXHS_POST' | 'CLOUD_MATERIAL' | 'OTHER';
 
 interface TicketFormProps {
     setIsModalOpen: (open: boolean) => void;
     initialType?: TicketType;
     hideTypeSelector?: boolean;
-    /** /ticket/new?type=ME&event=wechat|rednote|other 时预填媒体活�?*/
+    /** /ticket/new?type=ME&event=wechat|rednote|visual|other 时预填媒体活动 */
     initialMediaEvent?: TicketFormInitialMediaEvent;
     /** 预设媒体活动模板键（用于二级弹窗选择后直达表单） */
     initialMediaActivityKey?: TicketFormInitialMediaActivityKey;
@@ -233,10 +372,11 @@ const TicketForm: React.FC<TicketFormProps> = ({
         initialMediaActivityKey ??
         (initialMediaEvent ? MEDIA_EVENT_QUERY_TO_ACTIVITY[initialMediaEvent] : undefined);
     const [form] = Form.useForm();
-    // useModal 初始�?
-    const [modal, modalContextHolder] = Modal.useModal();
+    // useModal 初始化
+    const { modal } = App.useApp();
     const { modal: appModal } = App.useApp();
     const { user } = useAuth();
+    const { isDark } = useTheme();
 
     const [isSubmitBtnDisabled, setIsSubmitBtnDisabled] = useState(false);
     const [isSpinning, setIsSpinning] = useState(true);
@@ -250,27 +390,39 @@ const TicketForm: React.FC<TicketFormProps> = ({
     const [isFormDisabled, setIsFormDisabled] = useState(false);
     const [isSubmitFlowLocked, setIsSubmitFlowLocked] = useState(false);
     const [isConfirmActionLocked, setIsConfirmActionLocked] = useState(false);
+    const [cloudMaterialAgreementOpen, setCloudMaterialAgreementOpen] = useState(false);
+    const [cloudMaterialAgreementConfirmText, setCloudMaterialAgreementConfirmText] = useState('');
     const [isUploading, setIsUploading] = useState(false);
     const [error, setError] = useState<boolean>(false);
-    const [messageApi, messageContextHolder] = message.useMessage();
+    const [recruitmentStep, setRecruitmentStep] = useState<0 | 1>(0);
+    const { message: messageApi } = App.useApp();
     const rpViolationCategory = Form.useWatch('violationCategory', form);
     const rpEvidenceType = Form.useWatch('evidenceType', form);
     const cloudMaterialPurchaseMethod = Form.useWatch('cloudMaterialPurchaseMethod', form);
+    const recruitmentPosition = Form.useWatch('recruitmentPosition', form);
+    const recruitmentPositionOption = findAdminRecruitmentPositionOption(recruitmentPosition);
+    const hasValidRecruitmentPosition = Boolean(recruitmentPositionOption);
+    const effectiveRecruitmentStep: 0 | 1 =
+        recruitmentStep === 1 && hasValidRecruitmentPosition ? 1 : 0;
 
-    // ME工单媒体账号状态检�?
+    // ME工单媒体账号状态检查
     const [mediaData, setMediaData] = useState<MediaListData | null>(null);
     const [mediaStatusError, setMediaStatusError] = useState<string>('');
-    const { uploadProps, contextHolder } = useUploadProps(
-        10,
-        uploadedFiles,
-        setUploadedFiles,
-        setIsUploading
-    );
+    const { uploadProps } = useUploadProps(10, uploadedFiles, setUploadedFiles, setIsUploading);
+    const validateRecruitmentTextOrAttachment = (_: unknown, value: unknown): Promise<void> => {
+        if ((typeof value === 'string' && value.trim().length > 0) || uploadedFiles.length > 0) {
+            return Promise.resolve();
+        }
+        return Promise.reject(
+            new Error(gLang('ticketList.adminRecruitFields.textOrAttachmentRequired'))
+        );
+    };
     const submittingModalRef = useRef<{ destroy: () => void } | null>(null);
+    const recruitmentFlowStartRef = useRef<HTMLDivElement | null>(null);
     const clearedAccountRef = useRef<string | null>(null);
     /** While true, skip persisting draft until user answers restore prompt (avoids overwriting storage with empty form). */
     const draftResolutionPendingRef = useRef(false);
-    /** 记录已通过 URL 预填�?ME 活动，避免依赖项变化导致重复 apply（如重复拼接详情模板�?*/
+    /** 记录已通过 URL 预填的 ME 活动，避免依赖项变化导致重复 apply（如重复拼接详情模板） */
     const lastMediaUrlPresetRef = useRef<string | null>(null);
     const tryApplyInitialMediaEventRef = useRef<() => void>(() => undefined);
     const tryApplyInitialMediaActivityKeyRef = useRef<() => void>(() => undefined);
@@ -278,6 +430,22 @@ const TicketForm: React.FC<TicketFormProps> = ({
         submittingModalRef.current?.destroy();
         submittingModalRef.current = null;
     };
+    const goToRecruitmentStep = useCallback((step: 0 | 1) => {
+        setRecruitmentStep(step);
+        window.requestAnimationFrame(() => {
+            recruitmentFlowStartRef.current?.scrollIntoView({ block: 'start' });
+        });
+    }, []);
+
+    useEffect(() => {
+        if (
+            ticketType === TicketType.Application &&
+            recruitmentStep === 1 &&
+            !hasValidRecruitmentPosition
+        ) {
+            goToRecruitmentStep(0);
+        }
+    }, [goToRecruitmentStep, hasValidRecruitmentPosition, recruitmentStep, ticketType]);
     const openSubmittingModal = () => {
         if (submittingModalRef.current) {
             return;
@@ -305,7 +473,13 @@ const TicketForm: React.FC<TicketFormProps> = ({
                     />
                     <Flex align="center" justify="center" gap={8}>
                         <Spin size="small" />
-                        <Paragraph style={{ marginBottom: 0, fontSize: '18px', fontWeight: 600 }}>
+                        <Paragraph
+                            style={{
+                                marginBottom: 0,
+                                fontSize: 'var(--ec-font-lg)',
+                                fontWeight: 600,
+                            }}
+                        >
                             {gLang('ticketList.submittingTitle')}
                         </Paragraph>
                     </Flex>
@@ -337,15 +511,15 @@ const TicketForm: React.FC<TicketFormProps> = ({
         }
     }, []);
 
-    // ME����ý���˺�״̬���
+    // ME工单媒体账号状态检查
     const checkMediaStatusForME = useCallback(
         (mediaData: MediaListData | null) => {
             if (ticketType !== TicketType.MediaEvents) {
                 setMediaStatusError('');
                 return true;
             }
-            
-            if (selectedQuickInsert === 'CLOUD_MATERIAL') {
+
+            if (selectedQuickInsert === 'CLOUD_MATERIAL' || selectedQuickInsert === 'ECXHS_POST') {
                 setMediaStatusError('');
                 return true;
             }
@@ -376,7 +550,7 @@ const TicketForm: React.FC<TicketFormProps> = ({
             let shouldDisableBtn = false;
             let submitText = gLang('ticketList.submit');
 
-            // 检查ME工单的媒体账号状�?
+            // 检查ME工单的媒体账号状态
             if (ticketType === TicketType.MediaEvents) {
                 const isMediaStatusValid = checkMediaStatusForME(mediaData);
                 if (!isMediaStatusValid) {
@@ -409,6 +583,20 @@ const TicketForm: React.FC<TicketFormProps> = ({
     );
 
     const handleSubmit = async (values: any) => {
+        if (
+            ticketType === TicketType.Application &&
+            !findAdminRecruitmentPositionOption(values.recruitmentPosition)
+        ) {
+            form.setFields([
+                {
+                    name: 'recruitmentPosition',
+                    errors: [gLang('ticketList.adminRecruitFields.positionInvalid')],
+                },
+            ]);
+            goToRecruitmentStep(0);
+            return;
+        }
+
         setIsSubmitFlowLocked(true);
         setError(false);
         try {
@@ -434,6 +622,14 @@ const TicketForm: React.FC<TicketFormProps> = ({
             if (ticketType === TicketType.ReportPlayer) {
                 details = buildRpDetails(values);
             }
+            if (ticketType === TicketType.Application) {
+                details = buildAdminRecruitmentDetails(values);
+            }
+            if (DISPUTE_AGREEMENT_TYPES.includes(ticketType)) {
+                const agreementCopy = getDisputeAgreementCopy(ticketType);
+                const agreementLine = `\n\n【${agreementCopy.title}】用户已在提交前确认：${agreementCopy.checkbox}`;
+                details = `${details || ''}${agreementLine}`;
+            }
 
             const targetValue = [TicketType.ReportPlayer, TicketType.Others].includes(ticketType)
                 ? values.targetChoose
@@ -444,6 +640,10 @@ const TicketForm: React.FC<TicketFormProps> = ({
                 submitTitle = gLang('ticketList.cloudMaterialTicketTitle', {
                     title: cloudMaterialTitle,
                 }).trim();
+                if (cloudMaterialAgreementConfirmText) {
+                    const agreementLine = `${gLang('ticketList.cloudMaterialAgreement.detailAgreementLabel')}: ${cloudMaterialAgreementConfirmText}`;
+                    details = details ? `${details}\n${agreementLine}` : agreementLine;
+                }
             }
 
             if (ticketType === TicketType.ReportPlayer) {
@@ -464,7 +664,9 @@ const TicketForm: React.FC<TicketFormProps> = ({
                     }
 
                     const rpTicketIds = ticketList
-                        .filter(item => item.type === TicketType.ReportPlayer && Number(item.tid) > 0)
+                        .filter(
+                            item => item.type === TicketType.ReportPlayer && Number(item.tid) > 0
+                        )
                         .map(item => Number(item.tid));
 
                     const rpTicketDetails = await Promise.all(
@@ -549,6 +751,12 @@ const TicketForm: React.FC<TicketFormProps> = ({
                     happened_at_date: values.happened_at_date,
                     happened_at_time: values.happened_at_time,
                     gameMode: values.gameMode,
+                    judgementConsent: Boolean(values.judgementConsent),
+                    recruitmentBirthDate:
+                        ticketType === TicketType.Application &&
+                        dayjs(values.recruitmentBirthDate).isValid()
+                            ? dayjs(values.recruitmentBirthDate).format('YYYY-MM-DD')
+                            : undefined,
                     title: submitTitle,
                 },
                 url: '/ticket/new',
@@ -572,12 +780,16 @@ const TicketForm: React.FC<TicketFormProps> = ({
 
     const applyQuickInsertByKey = useCallback(
         async (value: string) => {
+            const previousActivity = form.getFieldValue('activity');
+            const isSameActivity = previousActivity === value;
             setSelectedQuickInsert(value);
             const configItem = quickInsertConfig[ticketType]?.[value];
             applyQuickInsertAvailability(configItem);
             if (!configItem) return;
             if (configItem.extraFields?.length) {
-                form.resetFields(configItem.extraFields.map(f => f.name));
+                if (!isSameActivity) {
+                    form.resetFields(configItem.extraFields.map(f => f.name));
+                }
 
                 // 处理autoType字段
                 for (const field of configItem.extraFields) {
@@ -593,7 +805,11 @@ const TicketForm: React.FC<TicketFormProps> = ({
                                     method: 'GET',
                                     data: {},
                                     setData: response => {
-                                        if (response && response.is_media_member && response.media) {
+                                        if (
+                                            response &&
+                                            response.is_media_member &&
+                                            response.media
+                                        ) {
                                             mediaId = response.media.id;
                                         }
                                     },
@@ -603,15 +819,15 @@ const TicketForm: React.FC<TicketFormProps> = ({
                                     // 如果有媒体信息，填写媒体ID
                                     form.setFieldValue(field.name, mediaId);
                                 } else {
-                                    // 如果没有媒体信息，填�?�?
+                                    // 如果没有媒体信息，填入空值
                                     form.setFieldValue(field.name, gLang('ticket.none'));
                                 }
                             } else {
-                                // 如果没有openid，填�?�?
+                                // 如果没有 openid，填入空值
                                 form.setFieldValue(field.name, gLang('ticket.none'));
                             }
                         } catch {
-                            // 出错时填�?�?
+                            // 出错时填入空值
                             form.setFieldValue(field.name, gLang('ticket.none'));
                         }
                     }
@@ -648,14 +864,73 @@ const TicketForm: React.FC<TicketFormProps> = ({
     const [submitBtnText, setSubmitBtnText] = useState<string>(gLang('ticketList.submit'));
     const [accountOptionsLoaded, setAccountOptionsLoaded] = useState(false);
 
-    // 自招申请状态：'before' - 未开�? 'open' - 进行�? 'closed' - 已结�?
+    // 自招申请状态：'before' - 未开始 'open' - 进行中 'closed' - 已结束
     const [adminApplicationStatus, setAdminApplicationStatus] = useState<
         'before' | 'open' | 'closed'
     >('before');
     const [countdown, setCountdown] = useState('');
+    const [adminRecruitmentScheduleStatus, setAdminRecruitmentScheduleStatus] = useState<
+        'loading' | 'ready' | 'error'
+    >('loading');
 
-    const [openTime, setOpenTime] = useState(dayjs());
-    const [closeTime, setCloseTime] = useState(dayjs());
+    const [openTime, setOpenTime] = useState<dayjs.Dayjs | null>(null);
+    const [closeTime, setCloseTime] = useState<dayjs.Dayjs | null>(null);
+
+    const updateAdminRecruitmentTiming = useCallback(
+        (currentOpenTime: dayjs.Dayjs, currentCloseTime: dayjs.Dayjs) => {
+            const now = dayjs();
+            const targetTime = now.isBefore(currentOpenTime) ? currentOpenTime : currentCloseTime;
+
+            if (!now.isBefore(currentCloseTime)) {
+                setAdminApplicationStatus('closed');
+                setCountdown('');
+                return;
+            }
+
+            setAdminApplicationStatus(now.isBefore(currentOpenTime) ? 'before' : 'open');
+            const diff = targetTime.diff(now);
+            const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+            const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+            setCountdown(
+                gLang('ticket.durationDhms', {
+                    days: String(days),
+                    hours: String(hours),
+                    minutes: String(minutes),
+                    seconds: String(seconds),
+                })
+            );
+        },
+        []
+    );
+
+    const loadAdminRecruitmentSchedule = useCallback(async () => {
+        setAdminRecruitmentScheduleStatus('loading');
+        try {
+            const data = await fetchData<{ openTime: string; closeTime: string }>({
+                url: '/ticket/adminRecruitmentTime',
+                method: 'GET',
+                data: {},
+            });
+            const nextOpenTime = dayjs(data.openTime);
+            const nextCloseTime = dayjs(data.closeTime);
+            if (
+                !nextOpenTime.isValid() ||
+                !nextCloseTime.isValid() ||
+                !nextCloseTime.isAfter(nextOpenTime)
+            ) {
+                throw new Error('Invalid admin recruitment schedule');
+            }
+
+            setOpenTime(nextOpenTime);
+            setCloseTime(nextCloseTime);
+            updateAdminRecruitmentTiming(nextOpenTime, nextCloseTime);
+            setAdminRecruitmentScheduleStatus('ready');
+        } catch {
+            setAdminRecruitmentScheduleStatus('error');
+        }
+    }, [updateAdminRecruitmentTiming]);
 
     const tryApplyInitialMediaEvent = useCallback(() => {
         if (!initialMediaEvent || ticketType !== TicketType.MediaEvents) {
@@ -699,6 +974,13 @@ const TicketForm: React.FC<TicketFormProps> = ({
         if (lastMediaUrlPresetRef.current === presetKey) {
             return;
         }
+        if (
+            form.getFieldValue('activity') === resolvedInitialMediaActivityKey &&
+            selectedQuickInsert === resolvedInitialMediaActivityKey
+        ) {
+            lastMediaUrlPresetRef.current = presetKey;
+            return;
+        }
         lastMediaUrlPresetRef.current = presetKey;
         form.setFieldsValue({ activity: resolvedInitialMediaActivityKey });
         void applyQuickInsertByKey(resolvedInitialMediaActivityKey);
@@ -708,6 +990,7 @@ const TicketForm: React.FC<TicketFormProps> = ({
         isSpinning,
         error,
         accountOptionsLoaded,
+        selectedQuickInsert,
         form,
         applyQuickInsertByKey,
     ]);
@@ -739,6 +1022,7 @@ const TicketForm: React.FC<TicketFormProps> = ({
                 activity: presetMediaActivity,
             });
             if (presetMediaActivity) {
+                lastMediaUrlPresetRef.current = `activity_key:${presetMediaActivity}`;
                 void applyQuickInsertByKey(presetMediaActivity);
             }
             applyQuickInsertAvailability();
@@ -767,6 +1051,7 @@ const TicketForm: React.FC<TicketFormProps> = ({
             } else {
                 setSelectedQuickInsert(draftQuickInsert);
                 applyQuickInsertAvailability(quickInsertConfigItem);
+                lastMediaUrlPresetRef.current = `activity_key:${draftQuickInsert}`;
             }
 
             form.setFieldsValue({
@@ -799,7 +1084,14 @@ const TicketForm: React.FC<TicketFormProps> = ({
         return () => {
             instance.destroy();
         };
-    }, [ticketType, form, messageApi, applyQuickInsertAvailability, modal]);
+    }, [
+        ticketType,
+        form,
+        messageApi,
+        applyQuickInsertAvailability,
+        modal,
+        resolvedInitialMediaActivityKey,
+    ]);
 
     useEffect(() => {
         if (!ticketType) {
@@ -842,29 +1134,21 @@ const TicketForm: React.FC<TicketFormProps> = ({
     }, [form, ticketType, uploadedFiles, selectedQuickInsert]);
 
     useEffect(() => {
-        fetchData({
-            url: '/ticket/adminRecruitmentTime',
-            method: 'GET',
-            data: {},
-            setData: (data: { openTime: string; closeTime: string }) => {
-                setOpenTime(dayjs(data.openTime));
-                setCloseTime(dayjs(data.closeTime));
-            },
-        });
-    }, []);
+        void loadAdminRecruitmentSchedule();
+    }, [loadAdminRecruitmentSchedule]);
 
     useEffect(() => {
         setIsSpinning(true);
         setError(false);
         setAccountOptionsLoaded(false);
-        const fetchPromises = [
-            fetchData({
+        const fetchPromises: Promise<unknown>[] = [
+            fetchData<TicketAccount[]>({
                 url: '/ticket/chooseList',
                 method: 'GET',
                 data: { type: 'game' },
                 setData: setChooseGameList,
             }),
-            fetchData({
+            fetchData<TicketAccount[]>({
                 url: '/ticket/chooseList',
                 method: 'GET',
                 data: { type: 'frozen' },
@@ -872,7 +1156,7 @@ const TicketForm: React.FC<TicketFormProps> = ({
             }),
         ];
 
-        // 如果是ME工单，需要获取媒体账号信�?
+        // 如果是ME工单，需要获取媒体账号信息
         if (ticketType === TicketType.MediaEvents) {
             fetchPromises.push(
                 fetchMediaData().then(success => {
@@ -948,63 +1232,59 @@ const TicketForm: React.FC<TicketFormProps> = ({
         uploadedFiles,
     ]);
 
-    // 倒计�?
+    // 倒计时
     useEffect(() => {
-        const timer = setInterval(() => {
-            const now = dayjs();
+        if (
+            adminRecruitmentScheduleStatus !== 'ready' ||
+            adminApplicationStatus === 'closed' ||
+            !openTime ||
+            !closeTime ||
+            !dayjs().isBefore(closeTime)
+        ) {
+            return;
+        }
 
-            if (now.isBefore(openTime)) {
-                setAdminApplicationStatus('before');
-                const diff = openTime.diff(now);
-                const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-                const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-                const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-                const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-                setCountdown(
-                    gLang('ticket.durationDhms', {
-                        days: String(days),
-                        hours: String(hours),
-                        minutes: String(minutes),
-                        seconds: String(seconds),
-                    })
-                );
-            } else if (now.isBetween(openTime, closeTime)) {
-                setAdminApplicationStatus('open');
-                const diff = closeTime.diff(now);
-                const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-                const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-                const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-                const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-                setCountdown(
-                    gLang('ticket.durationDhms', {
-                        days: String(days),
-                        hours: String(hours),
-                        minutes: String(minutes),
-                        seconds: String(seconds),
-                    })
-                );
-            } else {
-                setAdminApplicationStatus('closed');
-                setCountdown('');
-                clearInterval(timer);
-            }
-        }, 1000);
+        const timer = window.setInterval(
+            () => updateAdminRecruitmentTiming(openTime, closeTime),
+            1000
+        );
+        return () => window.clearInterval(timer);
+    }, [
+        adminApplicationStatus,
+        adminRecruitmentScheduleStatus,
+        closeTime,
+        openTime,
+        updateAdminRecruitmentTiming,
+    ]);
 
-        return () => clearInterval(timer);
-    }, [openTime, closeTime]);
-
-    const handleSubmitClick = () => {
+    const showSubmitConfirmModal = () => {
+        const agreementCopy = DISPUTE_AGREEMENT_TYPES.includes(ticketType)
+            ? getDisputeAgreementCopy(ticketType)
+            : null;
         modal.confirm({
             title: gLang('ticketList.confirmTitle'),
             content: (
                 <Typography>
                     <Paragraph>{gLang('ticketList.confirmContent1')}</Paragraph>
                     <Paragraph>{gLang('ticketList.confirmContent2')}</Paragraph>
+                    {agreementCopy && (
+                        <>
+                            <Paragraph>
+                                <Text strong>{agreementCopy.title}</Text>
+                            </Paragraph>
+                            {agreementCopy.items.map(item => (
+                                <Paragraph key={item} style={{ marginBottom: 6 }}>
+                                    · {item}
+                                </Paragraph>
+                            ))}
+                        </>
+                    )}
                     <Paragraph style={{ color: '#EC5B56' }}>
                         {gLang('ticketList.confirmContent3')}
                     </Paragraph>
                 </Typography>
             ),
+            okText: agreementCopy ? '确认并提交' : undefined,
             okButtonProps: {
                 disabled: isConfirmActionLocked || isSubmitFlowLocked,
             },
@@ -1017,6 +1297,47 @@ const TicketForm: React.FC<TicketFormProps> = ({
                 form.submit();
             },
         });
+    };
+
+    const handleSubmitClick = async () => {
+        if (
+            ticketType === TicketType.Application &&
+            !findAdminRecruitmentPositionOption(form.getFieldValue('recruitmentPosition'))
+        ) {
+            form.setFields([
+                {
+                    name: 'recruitmentPosition',
+                    errors: [gLang('ticketList.adminRecruitFields.positionInvalid')],
+                },
+            ]);
+            goToRecruitmentStep(0);
+            return;
+        }
+
+        try {
+            await form.validateFields();
+        } catch {
+            return;
+        }
+
+        if (ticketType === TicketType.MediaEvents && selectedQuickInsert === 'CLOUD_MATERIAL') {
+            setCloudMaterialAgreementOpen(true);
+            return;
+        }
+
+        showSubmitConfirmModal();
+    };
+
+    const handleRecruitmentContinue = async () => {
+        try {
+            await form.validateFields(['recruitmentPosition']);
+            if (!findAdminRecruitmentPositionOption(form.getFieldValue('recruitmentPosition'))) {
+                return;
+            }
+            goToRecruitmentStep(1);
+        } catch {
+            // The role card field displays the validation message in place.
+        }
     };
 
     const handleClear = () => {
@@ -1037,6 +1358,10 @@ const TicketForm: React.FC<TicketFormProps> = ({
 
                 // Clear quick insert selection
                 setSelectedQuickInsert(null);
+                setCloudMaterialAgreementConfirmText('');
+                if (ticketType === TicketType.Application) {
+                    goToRecruitmentStep(0);
+                }
 
                 // Clear draft
                 if (ticketType) {
@@ -1064,15 +1389,30 @@ const TicketForm: React.FC<TicketFormProps> = ({
         Boolean(selectedQuickInsert) ||
         Boolean(shouldHideMeActivitySelector && resolvedInitialMediaActivityKey);
     const attachmentExtraText =
-        ticketType === TicketType.MediaEvents && selectedQuickInsert === 'CLOUD_MATERIAL'
-            ? gLang('ticketList.cloudMaterialAttachmentNote')
-            : gLang('ticketList.attachmentsExtra');
+        ticketType === TicketType.Application
+            ? gLang('ticketList.adminRecruitFields.attachmentsExtra')
+            : ticketType === TicketType.MediaEvents && selectedQuickInsert === 'CLOUD_MATERIAL'
+              ? gLang('ticketList.cloudMaterialAttachmentNote')
+              : ticketType === TicketType.MediaEvents && selectedQuickInsert === 'ECXHS_POST'
+                ? gLang('ticketList.visualCreationScreenshotNote')
+                : gLang('ticketList.attachmentsExtra');
+    const shouldShowDisputeAgreement = DISPUTE_AGREEMENT_TYPES.includes(ticketType);
+    const disputeAgreementCopy = shouldShowDisputeAgreement
+        ? getDisputeAgreementCopy(ticketType)
+        : null;
 
     return (
         <>
-            {contextHolder}
-            {messageContextHolder}
-            {modalContextHolder}
+            <CloudMaterialAgreementModal
+                open={cloudMaterialAgreementOpen}
+                isDark={isDark}
+                onCancel={() => setCloudMaterialAgreementOpen(false)}
+                onConfirm={confirmationText => {
+                    setCloudMaterialAgreementConfirmText(confirmationText);
+                    setCloudMaterialAgreementOpen(false);
+                    showSubmitConfirmModal();
+                }}
+            />
             {isSpinning && !error && <Spin spinning={true} fullscreen />}
             {error && (
                 <ErrorDisplay
@@ -1099,162 +1439,186 @@ const TicketForm: React.FC<TicketFormProps> = ({
             )}
             {!error && (
                 <Typography>
-                    <Paragraph>{gLang('ticketList.newIntro')}</Paragraph>
-                    {/* 管理员申请工�?*/}
-                    {ticketType && [TicketType.Application].includes(ticketType) && (
-                        <>
-                            {adminApplicationStatus === 'before' && (
-                                <Typography>
-                                    <Paragraph
-                                        style={{
-                                            color: '#1890ff',
-                                            fontWeight: 'bold',
-                                            fontSize: '16px',
-                                        }}
-                                    >
-                                        {gLang('ticketList.adminRecruit.before.title', {
-                                            countdown,
-                                        })}
-                                    </Paragraph>
-                                    <Paragraph style={{ color: '#1890ff' }}>
-                                        {gLang('ticketList.adminRecruit.before.openTime', {
-                                            time: convertUTCToFormat(
-                                                openTime.toISOString(),
-                                                gLang('ticket.dateTimeFormat')
-                                            ),
-                                        })}
-                                    </Paragraph>
-                                    <Paragraph style={{ color: '#1890ff' }}>
-                                        {gLang('ticketList.adminRecruit.before.closeTime', {
-                                            time: convertUTCToFormat(
-                                                closeTime.toISOString(),
-                                                gLang('ticket.dateTimeFormat')
-                                            ),
-                                        })}
-                                    </Paragraph>
-                                    <Paragraph>
-                                        {gLang('ticketList.adminRecruit.before.intro')}
-                                    </Paragraph>
-                                </Typography>
-                            )}
-
-                            {adminApplicationStatus === 'open' && (
-                                <Typography>
-                                    <Paragraph
-                                        style={{
-                                            color: '#52c41a',
-                                            fontWeight: 'bold',
-                                            fontSize: '16px',
-                                        }}
-                                    >
-                                        {gLang('ticketList.adminRecruit.open.title', { countdown })}
-                                    </Paragraph>
-                                    <Paragraph style={{ color: '#52c41a' }}>
-                                        {gLang('ticketList.adminRecruit.open.closeTime', {
-                                            time: convertUTCToFormat(
-                                                closeTime.toISOString(),
-                                                gLang('ticket.dateTimeFormat')
-                                            ),
-                                        })}
-                                    </Paragraph>
-                                    <Paragraph>
-                                        {gLang('ticketList.adminRecruit.open.intro')}
-                                    </Paragraph>
-                                    <Paragraph>
-                                        {gLang('ticketList.adminRecruit.open.preRulesPrefix')}
-                                        <Link
-                                            to={
-                                                'https://wiki.easecation.net/EaseCation_Wiki:%E7%8E%A9%E5%AE%B6%E5%AE%88%E5%88%99'
-                                            }
-                                        >
-                                            {gLang(
-                                                'ticketList.adminRecruit.open.preRulesPlayerGuidelines'
-                                            )}
-                                        </Link>
-                                        {gLang('ticketList.adminRecruit.open.preRulesAnd')}
-                                        <Link
-                                            to={
-                                                'https://wiki.easecation.net/EaseCation_Wiki:%E6%80%BB%E5%88%99'
-                                            }
-                                        >
-                                            {gLang(
-                                                'ticketList.adminRecruit.open.preRulesGeneralGuidelines'
-                                            )}
-                                        </Link>
-                                        {gLang('ticketList.adminRecruit.open.preRulesMiddle')}
-                                        <Link to={'https://wiki.easecation.net/%E9%A6%96%E9%A1%B5'}>
-                                            {gLang('ticketList.adminRecruit.open.preRulesWiki')}
-                                        </Link>
-                                        {gLang('ticketList.adminRecruit.open.preRulesSuffix')}
-                                    </Paragraph>
-                                    <Paragraph>
-                                        {gLang('ticketList.adminRecruit.open.statementIntro')}
-                                    </Paragraph>
-                                    <Paragraph>
-                                        {gLang('ticketList.adminRecruit.open.statementPart1Prefix')}
-                                        <strong>
-                                            {gLang(
-                                                'ticketList.adminRecruit.open.statementPart1Highlight'
-                                            )}
-                                        </strong>
-                                        {gLang('ticketList.adminRecruit.open.statementPart1Suffix')}
-                                    </Paragraph>
-                                    <Paragraph>
-                                        {gLang('ticketList.adminRecruit.open.statementPart2')}
-                                    </Paragraph>
-                                    <Paragraph>
-                                        {gLang('ticketList.adminRecruit.open.topicAPrefix')}
-                                        <Link
-                                            to={'https://www.bilibili.com/opus/1036461228718817300'}
-                                        >
-                                            {gLang('ticketList.adminRecruit.open.topicATitle')}
-                                        </Link>
-                                        {gLang('ticketList.adminRecruit.open.topicASuffix')}
-                                    </Paragraph>
-                                    <Paragraph>
-                                        {gLang('ticketList.adminRecruit.open.topicB')}
-                                    </Paragraph>
-                                    <Paragraph>
-                                        {gLang('ticketList.adminRecruit.open.topicC')}
-                                    </Paragraph>
-                                    <Paragraph>
-                                        {gLang('ticketList.adminRecruit.open.topicD')}
-                                    </Paragraph>
-                                    <Paragraph>
-                                        {gLang('ticketList.adminRecruit.open.ageLimit')}
-                                    </Paragraph>
-                                    <Paragraph style={{ color: '#EC5B56', marginTop: '-10px' }}>
-                                        {gLang('ticketList.adminRecruit.open.noAi')}
-                                    </Paragraph>
-                                    <Paragraph style={{ color: '#EC5B56', marginTop: '-10px' }}>
-                                        {gLang('ticketList.adminRecruit.open.noSensitiveInfo')}
-                                    </Paragraph>
-                                </Typography>
-                            )}
-
-                            {adminApplicationStatus === 'closed' && (
-                                <Typography>
-                                    <Paragraph
-                                        style={{
-                                            color: '#EC5B56',
-                                            fontSize: '16px',
-                                            fontWeight: 'bold',
-                                        }}
-                                    >
-                                        {gLang('ticketList.adminRecruit.closed.title')}
-                                    </Paragraph>
-                                    <Paragraph>
-                                        {gLang('ticketList.adminRecruit.closed.notice', {
-                                            time: convertUTCToFormat(
-                                                closeTime.toISOString(),
-                                                gLang('ticket.dateTimeFormat')
-                                            ),
-                                        })}
-                                    </Paragraph>
-                                </Typography>
-                            )}
-                        </>
+                    {ticketType !== TicketType.Application && (
+                        <Paragraph>{gLang('ticketList.newIntro')}</Paragraph>
                     )}
+                    {ticketType === TicketType.Application && <div ref={recruitmentFlowStartRef} />}
+                    {/* 招新申请工单 */}
+                    {ticketType === TicketType.Application &&
+                        (adminRecruitmentScheduleStatus !== 'ready' ||
+                            adminApplicationStatus !== 'open' ||
+                            effectiveRecruitmentStep === 0) && (
+                            <div className={styles.adminRecruitmentStatus}>
+                                {adminRecruitmentScheduleStatus === 'loading' && (
+                                    <div className={styles.adminRecruitmentStatusLoading}>
+                                        <Spin size="small" />
+                                        <Text type="secondary">
+                                            {gLang('ticketList.adminRecruit.scheduleLoading')}
+                                        </Text>
+                                    </div>
+                                )}
+                                {adminRecruitmentScheduleStatus === 'error' && (
+                                    <Alert
+                                        className={styles.adminRecruitmentStatusContent}
+                                        type="error"
+                                        showIcon
+                                        message={gLang(
+                                            'ticketList.adminRecruit.scheduleLoadFailed'
+                                        )}
+                                        action={
+                                            <Button
+                                                size="small"
+                                                onClick={() => void loadAdminRecruitmentSchedule()}
+                                            >
+                                                {gLang('retry')}
+                                            </Button>
+                                        }
+                                    />
+                                )}
+                                {adminRecruitmentScheduleStatus === 'ready' &&
+                                    openTime &&
+                                    closeTime && (
+                                        <div
+                                            key={adminApplicationStatus}
+                                            className={styles.adminRecruitmentStatusContent}
+                                            style={buildEnterMotionStyle(0, {
+                                                durationVar: 'var(--motion-duration-normal)',
+                                                distanceVar: 'var(--motion-distance-xs)',
+                                            })}
+                                        >
+                                            {adminApplicationStatus === 'before' && (
+                                                <Typography>
+                                                    <Paragraph
+                                                        style={{
+                                                            color: '#1890ff',
+                                                            fontWeight: 'bold',
+                                                            fontSize: 'var(--ec-font-md)',
+                                                        }}
+                                                    >
+                                                        {gLang(
+                                                            'ticketList.adminRecruit.before.title',
+                                                            {
+                                                                countdown,
+                                                            }
+                                                        )}
+                                                    </Paragraph>
+                                                    <Paragraph style={{ color: '#1890ff' }}>
+                                                        {gLang(
+                                                            'ticketList.adminRecruit.before.openTime',
+                                                            {
+                                                                time: convertUTCToFormat(
+                                                                    openTime.toISOString(),
+                                                                    gLang('ticket.dateTimeFormat')
+                                                                ),
+                                                            }
+                                                        )}
+                                                    </Paragraph>
+                                                    <Paragraph style={{ color: '#1890ff' }}>
+                                                        {gLang(
+                                                            'ticketList.adminRecruit.before.closeTime',
+                                                            {
+                                                                time: convertUTCToFormat(
+                                                                    closeTime.toISOString(),
+                                                                    gLang('ticket.dateTimeFormat')
+                                                                ),
+                                                            }
+                                                        )}
+                                                    </Paragraph>
+                                                    <Paragraph>
+                                                        {gLang(
+                                                            'ticketList.adminRecruit.before.intro'
+                                                        )}
+                                                    </Paragraph>
+                                                </Typography>
+                                            )}
+
+                                            {adminApplicationStatus === 'open' && (
+                                                <Typography>
+                                                    <Paragraph
+                                                        style={{
+                                                            color: '#52c41a',
+                                                            fontWeight: 'bold',
+                                                            fontSize: 'var(--ec-font-md)',
+                                                        }}
+                                                    >
+                                                        {gLang(
+                                                            'ticketList.adminRecruit.open.title',
+                                                            {
+                                                                countdown,
+                                                            }
+                                                        )}
+                                                    </Paragraph>
+                                                    <Paragraph style={{ color: '#52c41a' }}>
+                                                        {gLang(
+                                                            'ticketList.adminRecruit.open.closeTime',
+                                                            {
+                                                                time: convertUTCToFormat(
+                                                                    closeTime.toISOString(),
+                                                                    gLang('ticket.dateTimeFormat')
+                                                                ),
+                                                            }
+                                                        )}
+                                                    </Paragraph>
+                                                    <Paragraph>
+                                                        {gLang(
+                                                            'ticketList.adminRecruit.open.intro'
+                                                        )}
+                                                    </Paragraph>
+                                                </Typography>
+                                            )}
+
+                                            {adminApplicationStatus === 'closed' && (
+                                                <Typography>
+                                                    <Paragraph
+                                                        style={{
+                                                            color: '#EC5B56',
+                                                            fontSize: 'var(--ec-font-md)',
+                                                            fontWeight: 'bold',
+                                                        }}
+                                                    >
+                                                        {gLang(
+                                                            'ticketList.adminRecruit.closed.title'
+                                                        )}
+                                                    </Paragraph>
+                                                    <Paragraph>
+                                                        {gLang(
+                                                            'ticketList.adminRecruit.closed.notice',
+                                                            {
+                                                                time: convertUTCToFormat(
+                                                                    closeTime.toISOString(),
+                                                                    gLang('ticket.dateTimeFormat')
+                                                                ),
+                                                            }
+                                                        )}
+                                                    </Paragraph>
+                                                </Typography>
+                                            )}
+                                        </div>
+                                    )}
+                            </div>
+                        )}
+
+                    {ticketType === TicketType.Application &&
+                        adminRecruitmentScheduleStatus === 'ready' &&
+                        adminApplicationStatus === 'open' && (
+                            <div>
+                                <Steps
+                                    className={styles.recruitmentSteps}
+                                    size="small"
+                                    current={effectiveRecruitmentStep}
+                                    items={[
+                                        {
+                                            title: gLang('ticketList.adminRecruitFields.stepRoles'),
+                                        },
+                                        {
+                                            title: gLang(
+                                                'ticketList.adminRecruitFields.stepApplication'
+                                            ),
+                                        },
+                                    ]}
+                                />
+                            </div>
+                        )}
 
                     {[TicketType.Consultation].includes(ticketType) && (
                         <Paragraph style={{ color: '#EC5B56', marginTop: '-10px' }}>
@@ -1292,7 +1656,8 @@ const TicketForm: React.FC<TicketFormProps> = ({
                                     onChange={value => {
                                         setTicketType(value);
                                         setSelectedQuickInsert(null);
-                                        // 如果是ME工单，需要重新获取媒体账号信�?
+                                        setRecruitmentStep(0);
+                                        // 如果是ME工单，需要重新获取媒体账号信息
                                         if (value === TicketType.MediaEvents) {
                                             fetchMediaData().then(() => {
                                                 applyQuickInsertAvailability();
@@ -1311,6 +1676,17 @@ const TicketForm: React.FC<TicketFormProps> = ({
                                             'replayCode',
                                             'videoUrl',
                                             'sceneSummary',
+                                            'judgementConsent',
+                                            'recruitmentPosition',
+                                            'recruitmentRealName',
+                                            'recruitmentQq',
+                                            'recruitmentBirthDate',
+                                            'recruitmentIdLastFour',
+                                            'recruitmentEducation',
+                                            'recruitmentMcExperience',
+                                            'recruitmentSkills',
+                                            'recruitmentPersonalStatement',
+                                            'recruitmentWrittenTest',
                                         ]);
                                     }}
                                 >
@@ -1352,11 +1728,130 @@ const TicketForm: React.FC<TicketFormProps> = ({
                                 <Input type="hidden" />
                             </Form.Item>
                         )}
+                        {ticketType === TicketType.Application &&
+                            adminRecruitmentScheduleStatus === 'ready' &&
+                            adminApplicationStatus === 'open' &&
+                            effectiveRecruitmentStep === 0 && (
+                                <div
+                                    className={styles.recruitmentPage}
+                                    style={buildEnterMotionStyle(0, {
+                                        durationVar: 'var(--motion-duration-normal)',
+                                        distanceVar: 'var(--motion-distance-xs)',
+                                    })}
+                                >
+                                    <div className={styles.recruitmentRoleIntro}>
+                                        <Text className={styles.recruitmentRoleIntroTitle} strong>
+                                            {gLang('ticketList.adminRecruitFields.roleIntroTitle')}
+                                        </Text>
+                                        <Text type="secondary">
+                                            {gLang(
+                                                'ticketList.adminRecruitFields.roleIntroDescription'
+                                            )}
+                                        </Text>
+                                    </div>
+                                    <Form.Item
+                                        name="recruitmentPosition"
+                                        label={gLang('ticketList.adminRecruitFields.position')}
+                                        extra={gLang('ticketList.adminRecruitFields.positionExtra')}
+                                        rules={[
+                                            {
+                                                validator: validateAdminRecruitmentPosition,
+                                            },
+                                        ]}
+                                    >
+                                        <Radio.Group className={styles.recruitmentRoleGroup}>
+                                            {ADMIN_RECRUITMENT_POSITION_OPTIONS.map(option => (
+                                                <Radio
+                                                    key={option.value}
+                                                    value={option.value}
+                                                    className={`${styles.recruitmentRoleOption} ${
+                                                        recruitmentPosition === option.value
+                                                            ? styles.recruitmentRoleOptionSelected
+                                                            : ''
+                                                    }`}
+                                                >
+                                                    <span className={styles.recruitmentRoleCopy}>
+                                                        <span
+                                                            className={
+                                                                styles.recruitmentRoleOptionTitle
+                                                            }
+                                                        >
+                                                            {gLang(option.labelKey)}
+                                                        </span>
+                                                        <span
+                                                            className={
+                                                                styles.recruitmentRoleOptionDescription
+                                                            }
+                                                        >
+                                                            {gLang(option.descriptionKey)}
+                                                        </span>
+                                                    </span>
+                                                </Radio>
+                                            ))}
+                                        </Radio.Group>
+                                    </Form.Item>
+                                    <Flex justify="flex-end">
+                                        <Button
+                                            type="primary"
+                                            onClick={() => void handleRecruitmentContinue()}
+                                        >
+                                            {gLang(
+                                                'ticketList.adminRecruitFields.continueApplication'
+                                            )}
+                                        </Button>
+                                    </Flex>
+                                </div>
+                            )}
                         {!(
                             [TicketType.Application].includes(ticketType) &&
-                            adminApplicationStatus !== 'open'
+                            (adminRecruitmentScheduleStatus !== 'ready' ||
+                                adminApplicationStatus !== 'open' ||
+                                effectiveRecruitmentStep === 0)
                         ) && (
                             <>
+                                {ticketType === TicketType.Application && (
+                                    <>
+                                        <Form.Item
+                                            name="recruitmentPosition"
+                                            hidden
+                                            rules={[
+                                                {
+                                                    validator: validateAdminRecruitmentPosition,
+                                                },
+                                            ]}
+                                        >
+                                            <Input type="hidden" />
+                                        </Form.Item>
+                                        <Divider titlePlacement="start">
+                                            {gLang(
+                                                'ticketList.adminRecruitFields.sectionApplication'
+                                            )}
+                                        </Divider>
+                                        <div className={styles.recruitmentSelectedRole}>
+                                            <div>
+                                                <Text type="secondary">
+                                                    {gLang(
+                                                        'ticketList.adminRecruitFields.selectedPosition'
+                                                    )}
+                                                </Text>
+                                                <Text
+                                                    className={styles.recruitmentSelectedRoleName}
+                                                    strong
+                                                >
+                                                    {gLang(recruitmentPositionOption!.labelKey)}
+                                                </Text>
+                                            </div>
+                                            <Button
+                                                type="link"
+                                                onClick={() => goToRecruitmentStep(0)}
+                                            >
+                                                {gLang(
+                                                    'ticketList.adminRecruitFields.changePosition'
+                                                )}
+                                            </Button>
+                                        </div>
+                                    </>
+                                )}
                                 {[
                                     TicketType.Argument,
                                     TicketType.ReportPlayer,
@@ -1400,6 +1895,291 @@ const TicketForm: React.FC<TicketFormProps> = ({
                                             }
                                         />
                                     </Form.Item>
+                                )}
+                                {ticketType === TicketType.Application && (
+                                    <>
+                                        <Divider titlePlacement="start">
+                                            {gLang('ticketList.adminRecruitFields.sectionPersonal')}
+                                        </Divider>
+                                        <Form.Item
+                                            name="recruitmentRealName"
+                                            label={gLang('ticketList.adminRecruitFields.realName')}
+                                            extra={`${gLang(
+                                                'ticketList.adminRecruit.open.identityNotice'
+                                            )} ${gLang(
+                                                'ticketList.adminRecruitFields.realNameExtra'
+                                            )}`}
+                                            rules={[
+                                                {
+                                                    required: true,
+                                                    whitespace: true,
+                                                    message: gLang('required'),
+                                                },
+                                            ]}
+                                        >
+                                            <Input maxLength={50} />
+                                        </Form.Item>
+                                        <Form.Item
+                                            name="recruitmentQq"
+                                            label={gLang('ticketList.adminRecruitFields.qq')}
+                                            extra={gLang('ticketList.adminRecruitFields.qqExtra')}
+                                            rules={[
+                                                {
+                                                    required: true,
+                                                    message: gLang('required'),
+                                                },
+                                                {
+                                                    pattern: /^\d{5,12}$/,
+                                                    message: gLang(
+                                                        'ticketList.adminRecruitFields.qqInvalid'
+                                                    ),
+                                                },
+                                            ]}
+                                        >
+                                            <Input inputMode="numeric" maxLength={12} />
+                                        </Form.Item>
+                                        <Form.Item
+                                            name="recruitmentBirthDate"
+                                            label={gLang('ticketList.adminRecruitFields.birthDate')}
+                                            extra={gLang(
+                                                'ticketList.adminRecruitFields.birthDateExtra'
+                                            )}
+                                            rules={[
+                                                {
+                                                    required: true,
+                                                    message: gLang('required'),
+                                                },
+                                                {
+                                                    validator: validateAdminRecruitmentBirthDate,
+                                                },
+                                            ]}
+                                        >
+                                            <DatePicker
+                                                locale={locale}
+                                                inputReadOnly
+                                                format="YYYY-MM-DD"
+                                                disabledDate={current =>
+                                                    current &&
+                                                    !isAdminRecruitmentAgeEligible(
+                                                        current.format('YYYY-MM-DD')
+                                                    )
+                                                }
+                                                style={{ width: '100%' }}
+                                            />
+                                        </Form.Item>
+                                        <Form.Item
+                                            name="recruitmentIdLastFour"
+                                            label={gLang(
+                                                'ticketList.adminRecruitFields.idLastFour'
+                                            )}
+                                            extra={`${gLang(
+                                                'ticketList.adminRecruitFields.idLastFourExtra'
+                                            )} ${gLang(
+                                                'ticketList.adminRecruit.open.noSensitiveInfo'
+                                            )}`}
+                                            normalize={value =>
+                                                typeof value === 'string'
+                                                    ? value.toUpperCase()
+                                                    : value
+                                            }
+                                            rules={[
+                                                {
+                                                    required: true,
+                                                    message: gLang('required'),
+                                                },
+                                                {
+                                                    pattern: /^\d{3}[\dXx]$/,
+                                                    message: gLang(
+                                                        'ticketList.adminRecruitFields.idLastFourInvalid'
+                                                    ),
+                                                },
+                                            ]}
+                                        >
+                                            <Input maxLength={4} />
+                                        </Form.Item>
+                                        <Form.Item
+                                            name="recruitmentEducation"
+                                            label={gLang(
+                                                'ticketList.adminRecruitFields.highestEducation'
+                                            )}
+                                            extra={gLang(
+                                                'ticketList.adminRecruitFields.highestEducationExtra'
+                                            )}
+                                            rules={[
+                                                {
+                                                    required: true,
+                                                    message: gLang('required'),
+                                                },
+                                            ]}
+                                        >
+                                            <Select
+                                                placeholder={gLang(
+                                                    'ticketList.adminRecruitFields.highestEducationPlaceholder'
+                                                )}
+                                                options={ADMIN_RECRUITMENT_EDUCATION_OPTIONS.map(
+                                                    option => ({
+                                                        value: option.value,
+                                                        label: gLang(option.labelKey),
+                                                    })
+                                                )}
+                                            />
+                                        </Form.Item>
+                                        <Divider titlePlacement="start">
+                                            {gLang(
+                                                'ticketList.adminRecruitFields.sectionExperience'
+                                            )}
+                                        </Divider>
+                                        <Form.Item
+                                            name="recruitmentMcExperience"
+                                            label={gLang(
+                                                'ticketList.adminRecruitFields.mcExperience'
+                                            )}
+                                            extra={gLang(
+                                                'ticketList.adminRecruitFields.mcExperienceExtra'
+                                            )}
+                                            rules={[
+                                                {
+                                                    required: true,
+                                                    whitespace: true,
+                                                    message: gLang('required'),
+                                                },
+                                            ]}
+                                        >
+                                            <TextArea autoSize={{ minRows: 3 }} maxLength={2000} />
+                                        </Form.Item>
+                                        <Form.Item
+                                            name="recruitmentSkills"
+                                            label={gLang('ticketList.adminRecruitFields.skills')}
+                                            extra={gLang(
+                                                'ticketList.adminRecruitFields.skillsExtra'
+                                            )}
+                                            rules={[
+                                                {
+                                                    required: true,
+                                                    whitespace: true,
+                                                    message: gLang('required'),
+                                                },
+                                            ]}
+                                        >
+                                            <TextArea autoSize={{ minRows: 3 }} maxLength={2000} />
+                                        </Form.Item>
+                                        <Divider titlePlacement="start">
+                                            {gLang(
+                                                'ticketList.adminRecruitFields.sectionStatement'
+                                            )}
+                                        </Divider>
+                                        <Form.Item
+                                            name="recruitmentPersonalStatement"
+                                            label={gLang(
+                                                'ticketList.adminRecruitFields.personalStatement'
+                                            )}
+                                            extra={
+                                                <Flex vertical gap="small">
+                                                    <Text type="secondary">
+                                                        {gLang(
+                                                            'ticketList.adminRecruit.open.statementIntro'
+                                                        )}{' '}
+                                                        {gLang(
+                                                            'ticketList.adminRecruit.open.statementRequirements'
+                                                        )}
+                                                    </Text>
+                                                    <Text type="secondary">
+                                                        {gLang(
+                                                            'ticketList.adminRecruit.open.preRulesPrefix'
+                                                        )}
+                                                        <Link
+                                                            to={
+                                                                'https://wiki.easecation.net/EaseCation_Wiki:%E7%8E%A9%E5%AE%B6%E5%AE%88%E5%88%99'
+                                                            }
+                                                        >
+                                                            {gLang(
+                                                                'ticketList.adminRecruit.open.preRulesPlayerGuidelines'
+                                                            )}
+                                                        </Link>
+                                                        {gLang(
+                                                            'ticketList.adminRecruit.open.preRulesAnd'
+                                                        )}
+                                                        <Link
+                                                            to={
+                                                                'https://wiki.easecation.net/EaseCation_Wiki:%E6%80%BB%E5%88%99'
+                                                            }
+                                                        >
+                                                            {gLang(
+                                                                'ticketList.adminRecruit.open.preRulesGeneralGuidelines'
+                                                            )}
+                                                        </Link>
+                                                        {gLang(
+                                                            'ticketList.adminRecruit.open.preRulesMiddle'
+                                                        )}
+                                                        <Link
+                                                            to={
+                                                                'https://wiki.easecation.net/%E9%A6%96%E9%A1%B5'
+                                                            }
+                                                        >
+                                                            {gLang(
+                                                                'ticketList.adminRecruit.open.preRulesWiki'
+                                                            )}
+                                                        </Link>
+                                                        {gLang(
+                                                            'ticketList.adminRecruit.open.preRulesSuffix'
+                                                        )}
+                                                    </Text>
+                                                    <Text type="secondary">
+                                                        {gLang(
+                                                            'ticketList.adminRecruit.open.ageLimit'
+                                                        )}
+                                                    </Text>
+                                                    <Text type="danger">
+                                                        {gLang('ticketList.adminRecruit.open.noAi')}
+                                                    </Text>
+                                                    <Text type="secondary">
+                                                        {gLang(
+                                                            'ticketList.adminRecruitFields.personalStatementSupplement'
+                                                        )}
+                                                    </Text>
+                                                </Flex>
+                                            }
+                                            rules={[
+                                                {
+                                                    validator: validateRecruitmentTextOrAttachment,
+                                                },
+                                            ]}
+                                        >
+                                            <TextArea autoSize={{ minRows: 6 }} maxLength={10000} />
+                                        </Form.Item>
+                                        <Divider titlePlacement="start">
+                                            {gLang(
+                                                'ticketList.adminRecruitFields.sectionWrittenTest'
+                                            )}
+                                        </Divider>
+                                        <Form.Item
+                                            name="recruitmentWrittenTest"
+                                            label={gLang(
+                                                'ticketList.adminRecruitFields.writtenTest'
+                                            )}
+                                            extra={
+                                                <Flex vertical gap="small">
+                                                    <Text type="secondary">
+                                                        {gLang(
+                                                            recruitmentPositionOption!.promptKey
+                                                        )}
+                                                    </Text>
+                                                    <Text type="secondary">
+                                                        {gLang(
+                                                            'ticketList.adminRecruitFields.writtenTestSupplement'
+                                                        )}
+                                                    </Text>
+                                                </Flex>
+                                            }
+                                            rules={[
+                                                {
+                                                    validator: validateRecruitmentTextOrAttachment,
+                                                },
+                                            ]}
+                                        >
+                                            <TextArea autoSize={{ minRows: 6 }} maxLength={10000} />
+                                        </Form.Item>
+                                    </>
                                 )}
                                 {[
                                     TicketType.ReportPlayer,
@@ -1689,7 +2469,7 @@ const TicketForm: React.FC<TicketFormProps> = ({
                                                             style={{
                                                                 marginBottom: 10,
                                                                 fontWeight: 600,
-                                                                fontSize: 14,
+                                                                fontSize: 'var(--ec-font-sm)',
                                                             }}
                                                         >
                                                             {gLang('ticketList.activity')}
@@ -1705,16 +2485,15 @@ const TicketForm: React.FC<TicketFormProps> = ({
                                                                     .filter(
                                                                         key =>
                                                                             quickInsertConfig[
-                                                                                TicketType.MediaEvents
+                                                                                TicketType
+                                                                                    .MediaEvents
                                                                             ]?.[key]
                                                                     )
                                                                     .map(key => [
                                                                         key,
                                                                         quickInsertConfig[
                                                                             TicketType.MediaEvents
-                                                                        ]?.[
-                                                                            key
-                                                                        ] as QuickInsertItem,
+                                                                        ]?.[key] as QuickInsertItem,
                                                                     ]) as Array<
                                                                     [string, QuickInsertItem]
                                                                 >
@@ -1723,8 +2502,7 @@ const TicketForm: React.FC<TicketFormProps> = ({
                                                                     MEDIA_EVENT_CARD_META[key] ?? {
                                                                         icon: <UploadOutlined />,
                                                                         color: '#1677ff',
-                                                                        shadow:
-                                                                            'rgba(22, 119, 255, 0.25)',
+                                                                        shadow: 'rgba(22, 119, 255, 0.25)',
                                                                         summaryKey:
                                                                             'ticketList.activityIntro',
                                                                     };
@@ -1737,82 +2515,63 @@ const TicketForm: React.FC<TicketFormProps> = ({
                                                                         sm={12}
                                                                         md={12}
                                                                     >
-                                                                        <Button
-                                                                            type="text"
-                                                                            block
+                                                                        <button
+                                                                            type="button"
+                                                                            aria-pressed={
+                                                                                isSelected
+                                                                            }
                                                                             onClick={() =>
                                                                                 handleQuickInsertChange(
                                                                                     key
                                                                                 )
                                                                             }
-                                                                            style={{
-                                                                                height: 'auto',
-                                                                                borderRadius: 14,
-                                                                                border: isSelected
-                                                                                    ? `1px solid ${cardMeta.color}`
-                                                                                    : '1px solid rgba(0,0,0,0.08)',
-                                                                                boxShadow: isSelected
-                                                                                    ? `0 8px 18px ${cardMeta.shadow}`
-                                                                                    : '0 2px 8px rgba(0,0,0,0.04)',
-                                                                                padding:
-                                                                                    '14px 16px',
-                                                                                textAlign: 'left',
-                                                                            }}
+                                                                            className={`${styles.mediaCard} ${isDark ? styles.mediaCardDark : ''} ${isSelected ? styles.mediaCardSelected : ''}`}
+                                                                            style={
+                                                                                {
+                                                                                    ['--media-accent' as any]:
+                                                                                        cardMeta.color,
+                                                                                    ['--media-shadow' as any]:
+                                                                                        cardMeta.shadow,
+                                                                                } as React.CSSProperties
+                                                                            }
                                                                         >
                                                                             <div
+                                                                                className={
+                                                                                    styles.mediaCardIcon
+                                                                                }
                                                                                 style={{
-                                                                                    display: 'flex',
-                                                                                    gap: 10,
-                                                                                    alignItems:
-                                                                                        'flex-start',
+                                                                                    background:
+                                                                                        cardMeta.color,
+                                                                                    boxShadow: `0 4px 12px ${cardMeta.shadow}`,
                                                                                 }}
                                                                             >
-                                                                                <span
-                                                                                    style={{
-                                                                                        width: 36,
-                                                                                        height: 36,
-                                                                                        borderRadius: 10,
-                                                                                        display:
-                                                                                            'inline-flex',
-                                                                                        alignItems:
-                                                                                            'center',
-                                                                                        justifyContent:
-                                                                                            'center',
-                                                                                        color: '#fff',
-                                                                                        background:
-                                                                                            cardMeta.color,
-                                                                                    }}
-                                                                                >
-                                                                                    {cardMeta.icon}
-                                                                                </span>
-                                                                                <span>
-                                                                                    <div
-                                                                                        style={{
-                                                                                            fontWeight:
-                                                                                                600,
-                                                                                            color: 'rgba(0,0,0,0.88)',
-                                                                                        }}
-                                                                                    >
-                                                                                        {gLang(
-                                                                                            item.titleKey
-                                                                                        )}
-                                                                                    </div>
-                                                                                    <div
-                                                                                        style={{
-                                                                                            marginTop: 6,
-                                                                                            fontSize: 12,
-                                                                                            color: 'rgba(0,0,0,0.55)',
-                                                                                            lineHeight:
-                                                                                                1.5,
-                                                                                        }}
-                                                                                    >
-                                                                                        {gLang(
-                                                                                            cardMeta.summaryKey
-                                                                                        )}
-                                                                                    </div>
-                                                                                </span>
+                                                                                {cardMeta.icon}
                                                                             </div>
-                                                                        </Button>
+                                                                            <div
+                                                                                className={
+                                                                                    styles.mediaCardContent
+                                                                                }
+                                                                            >
+                                                                                <div
+                                                                                    className={
+                                                                                        styles.mediaCardTitle
+                                                                                    }
+                                                                                >
+                                                                                    {gLang(
+                                                                                        item.titleKey
+                                                                                    )}
+                                                                                </div>
+                                                                                <div
+                                                                                    className={
+                                                                                        styles.mediaCardDesc
+                                                                                    }
+                                                                                >
+                                                                                    {gLang(
+                                                                                        cardMeta.summaryKey
+                                                                                    )}
+                                                                                </div>
+                                                                            </div>
+                                                                        </button>
                                                                     </Col>
                                                                 );
                                                             })}
@@ -1977,7 +2736,8 @@ const TicketForm: React.FC<TicketFormProps> = ({
                                                                 ? [
                                                                       {
                                                                           required: true,
-                                                                          message: gLang('required'),
+                                                                          message:
+                                                                              gLang('required'),
                                                                       },
                                                                   ]
                                                                 : undefined
@@ -1996,7 +2756,8 @@ const TicketForm: React.FC<TicketFormProps> = ({
                                             })}
                                         {shouldShowMeActivityFormFields &&
                                             selectedQuickInsert === 'CLOUD_MATERIAL' &&
-                                            cloudMaterialPurchaseMethod !== 'free' && (
+                                            (cloudMaterialPurchaseMethod === 'ec_coin' ||
+                                                cloudMaterialPurchaseMethod === 'voucher') && (
                                                 <Form.Item
                                                     name="cloudMaterialPrice"
                                                     label={gLang('ticketList.cloudMaterialPrice')}
@@ -2009,7 +2770,7 @@ const TicketForm: React.FC<TicketFormProps> = ({
                                                                   },
                                                                   {
                                                                       type: 'number',
-                                                                      min: 10000,
+                                                                      min: CLOUD_MATERIAL_EC_COIN_MIN_PRICE,
                                                                       message: gLang(
                                                                           'ticketList.cloudMaterialEcCoinPriceMinError'
                                                                       ),
@@ -2025,8 +2786,9 @@ const TicketForm: React.FC<TicketFormProps> = ({
                                                 >
                                                     <InputNumber
                                                         min={
-                                                            cloudMaterialPurchaseMethod === 'ec_coin'
-                                                                ? 10000
+                                                            cloudMaterialPurchaseMethod ===
+                                                            'ec_coin'
+                                                                ? CLOUD_MATERIAL_EC_COIN_MIN_PRICE
                                                                 : 0
                                                         }
                                                         style={{ width: '100%' }}
@@ -2051,28 +2813,85 @@ const TicketForm: React.FC<TicketFormProps> = ({
                                     </>
                                 )}
                                 {shouldShowMeActivityFormFields &&
-                                    ![TicketType.ReportPlayer].includes(ticketType) && (
-                                    <Form.Item
-                                        name="details"
-                                        label={
-                                            ticketType === TicketType.MediaEvents
-                                                ? gLang('ticketList.extraSupplement')
-                                                : gLang('ticketList.remark')
-                                        }
-                                        extra={gLang(`ticketList.detailsExtra.${ticketType}`)}
-                                    >
-                                        <TextArea
-                                            autoSize={{ minRows: 2 }}
-                                            onChange={e => {
-                                                const textarea = e.target as HTMLTextAreaElement;
-                                                textarea.style.height = 'auto';
-                                                textarea.style.height = `${textarea.scrollHeight + 24}px`;
-                                            }}
+                                    ![TicketType.ReportPlayer, TicketType.Application].includes(
+                                        ticketType
+                                    ) && (
+                                        <>
+                                            <Form.Item
+                                                name="details"
+                                                label={
+                                                    ticketType === TicketType.MediaEvents
+                                                        ? gLang('ticketList.extraSupplement')
+                                                        : gLang('ticketList.remark')
+                                                }
+                                                extra={gLang(
+                                                    `ticketList.detailsExtra.${ticketType}`
+                                                )}
+                                            >
+                                                <TextArea
+                                                    autoSize={{ minRows: 2 }}
+                                                    onChange={e => {
+                                                        const textarea =
+                                                            e.target as HTMLTextAreaElement;
+                                                        textarea.style.height = 'auto';
+                                                        textarea.style.height = `${textarea.scrollHeight + 24}px`;
+                                                    }}
+                                                />
+                                            </Form.Item>
+                                        </>
+                                    )}
+                                {shouldShowMeActivityFormFields &&
+                                    shouldShowDisputeAgreement &&
+                                    disputeAgreementCopy && (
+                                        <Alert
+                                            type="warning"
+                                            showIcon
+                                            style={{ marginBottom: 16 }}
+                                            message={disputeAgreementCopy.title}
+                                            description={
+                                                <div>
+                                                    {disputeAgreementCopy.items.map(item => (
+                                                        <Paragraph
+                                                            key={item}
+                                                            style={{ marginBottom: 6 }}
+                                                        >
+                                                            · {item}
+                                                        </Paragraph>
+                                                    ))}
+                                                    <Form.Item
+                                                        name="judgementConsent"
+                                                        valuePropName="checked"
+                                                        style={{ marginBottom: 0, marginTop: 8 }}
+                                                        rules={[
+                                                            {
+                                                                validator: (_, value) =>
+                                                                    value
+                                                                        ? Promise.resolve()
+                                                                        : Promise.reject(
+                                                                              new Error(
+                                                                                  '请先阅读并同意该承诺'
+                                                                              )
+                                                                          ),
+                                                            },
+                                                        ]}
+                                                    >
+                                                        <Checkbox>
+                                                            {disputeAgreementCopy.checkbox}
+                                                        </Checkbox>
+                                                    </Form.Item>
+                                                </div>
+                                            }
                                         />
-                                    </Form.Item>
-                                )}
+                                    )}
                                 {shouldShowMeActivityFormFields && (
                                     <>
+                                        {ticketType === TicketType.Application && (
+                                            <Divider titlePlacement="start">
+                                                {gLang(
+                                                    'ticketList.adminRecruitFields.sectionAttachments'
+                                                )}
+                                            </Divider>
+                                        )}
                                         <Form.Item
                                             label={gLang('ticketList.attachments')}
                                             extra={attachmentExtraText}
@@ -2104,29 +2923,60 @@ const TicketForm: React.FC<TicketFormProps> = ({
                                                 </Button>
                                             </Upload>
                                         </Form.Item>
+                                        {ticketType === TicketType.Application && (
+                                            <Alert
+                                                className={styles.recruitmentFollowUpNotice}
+                                                type="info"
+                                                showIcon
+                                                message={gLang(
+                                                    'ticketList.adminRecruitFields.followUpNoticeTitle'
+                                                )}
+                                                description={gLang(
+                                                    'ticketList.adminRecruitFields.followUpNoticeDescription'
+                                                )}
+                                            />
+                                        )}
                                         <Form.Item>
-                                            <Button
-                                                type="primary"
-                                                onClick={handleSubmitClick}
-                                                disabled={
-                                                    isUploading ||
-                                                    isSubmitBtnDisabled ||
-                                                    isFormDisabled ||
-                                                    isSubmitFlowLocked
-                                                }
-                                            >
-                                                {submitBtnText}
-                                            </Button>
-                                            <Button
-                                                onClick={handleClear}
-                                                disabled={isFormDisabled || isSubmitFlowLocked}
-                                                style={{ marginLeft: 8 }}
-                                            >
-                                                {gLang('ticketList.clear')}
-                                            </Button>
-                                            {/* ME工单媒体账号状态提�?*/}
+                                            <Flex wrap gap="small">
+                                                {ticketType === TicketType.Application && (
+                                                    <Button
+                                                        onClick={() => goToRecruitmentStep(0)}
+                                                        disabled={
+                                                            isFormDisabled || isSubmitFlowLocked
+                                                        }
+                                                    >
+                                                        {gLang(
+                                                            'ticketList.adminRecruitFields.backToRoles'
+                                                        )}
+                                                    </Button>
+                                                )}
+                                                <Button
+                                                    type="primary"
+                                                    onClick={handleSubmitClick}
+                                                    disabled={
+                                                        isUploading ||
+                                                        isSubmitBtnDisabled ||
+                                                        isFormDisabled ||
+                                                        isSubmitFlowLocked
+                                                    }
+                                                >
+                                                    {ticketType === TicketType.Application
+                                                        ? gLang(
+                                                              'ticketList.adminRecruitFields.submitApplication'
+                                                          )
+                                                        : submitBtnText}
+                                                </Button>
+                                                <Button
+                                                    onClick={handleClear}
+                                                    disabled={isFormDisabled || isSubmitFlowLocked}
+                                                >
+                                                    {gLang('ticketList.clear')}
+                                                </Button>
+                                            </Flex>
+                                            {/* ME工单媒体账号状态提示 */}
                                             {ticketType === TicketType.MediaEvents &&
                                                 selectedQuickInsert !== 'CLOUD_MATERIAL' &&
+                                                selectedQuickInsert !== 'ECXHS_POST' &&
                                                 mediaStatusError && (
                                                     <div style={{ marginTop: '8px' }}>
                                                         {mediaStatusError ===
@@ -2134,7 +2984,7 @@ const TicketForm: React.FC<TicketFormProps> = ({
                                                             <div
                                                                 style={{
                                                                     color: '#ff4d4f',
-                                                                    fontSize: '14px',
+                                                                    fontSize: 'var(--ec-font-sm)',
                                                                 }}
                                                             >
                                                                 {gLang(
@@ -2158,7 +3008,7 @@ const TicketForm: React.FC<TicketFormProps> = ({
                                                             <div
                                                                 style={{
                                                                     color: '#ff4d4f',
-                                                                    fontSize: '14px',
+                                                                    fontSize: 'var(--ec-font-sm)',
                                                                 }}
                                                             >
                                                                 {gLang(
@@ -2181,8 +3031,3 @@ const TicketForm: React.FC<TicketFormProps> = ({
 };
 
 export default TicketForm;
-
-
-
-
-

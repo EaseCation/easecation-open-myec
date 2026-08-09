@@ -2,27 +2,22 @@ import React, { useCallback, useEffect, useState } from 'react';
 import dayjs from 'dayjs';
 import MDEditor from '@uiw/react-md-editor';
 import {
+    App,
     Button,
     Card,
     DatePicker,
     Flex,
     Input,
-    message,
-    Modal,
     Select,
     Space,
     Spin,
     Tag,
     Typography,
 } from 'antd';
-import {
-    DeleteOutlined,
-    LinkOutlined,
-    ReloadOutlined,
-    RocketOutlined,
-} from '@ant-design/icons';
-import axiosInstance from '@common/axiosConfig';
+import { DeleteOutlined, LinkOutlined, ReloadOutlined, RocketOutlined } from '@ant-design/icons';
+import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
+import { ResponsiveModal, ResponsiveDrawer } from '@common/components/Overlay';
 
 type FeedbackJiraStatusCategory = 'TODO' | 'IN_PROGRESS' | 'DONE' | 'UNKNOWN';
 
@@ -237,7 +232,7 @@ export const FeedbackJiraCard: React.FC<FeedbackJiraCardProps> = ({
     tid,
     displayMode = 'card',
 }) => {
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
     const [loading, setLoading] = useState(false);
     const [creating, setCreating] = useState(false);
     const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -263,11 +258,12 @@ export const FeedbackJiraCard: React.FC<FeedbackJiraCardProps> = ({
     const load = useCallback(async () => {
         setLoading(true);
         try {
-            const response = await axiosInstance.get<EpfWrappedResponse<FeedbackJiraResponse>>(
-                '/feedback/jira',
-                { params: { tid } }
-            );
-            const payload = unwrapEpfResponse<FeedbackJiraResponse>(response.data);
+            const response = await fetchData<EpfWrappedResponse<FeedbackJiraResponse>>({
+                url: '/feedback/jira',
+                method: 'GET',
+                data: { tid },
+            });
+            const payload = unwrapEpfResponse<FeedbackJiraResponse>(response);
             setData({
                 configured: payload.configured !== false,
                 issue: payload.issue ?? null,
@@ -285,11 +281,12 @@ export const FeedbackJiraCard: React.FC<FeedbackJiraCardProps> = ({
         setDetailOpen(true);
         setDetailLoading(true);
         try {
-            const response = await axiosInstance.get<EpfWrappedResponse<JiraIssueDetail>>(
-                '/feedback/jira/issue-detail',
-                { params: { issueKey: data.issue.key } }
-            );
-            const payload = unwrapEpfResponse<JiraIssueDetail>(response.data);
+            const response = await fetchData<EpfWrappedResponse<JiraIssueDetail>>({
+                url: '/feedback/jira/issue-detail',
+                method: 'GET',
+                data: { issueKey: data.issue.key },
+            });
+            const payload = unwrapEpfResponse<JiraIssueDetail>(response);
             setDetailIssue(payload);
         } catch (error: any) {
             messageApi.error(extractApiMessage(error, gLang('feedback.jira.loadFailed')));
@@ -305,11 +302,12 @@ export const FeedbackJiraCard: React.FC<FeedbackJiraCardProps> = ({
     const loadPreview = useCallback(async () => {
         setPreviewLoading(true);
         try {
-            const response = await axiosInstance.get<EpfWrappedResponse<{ fields: any }>>(
-                '/feedback/jira/preview',
-                { params: { tid } }
-            );
-            const payload = unwrapEpfResponse<{ fields: any }>(response.data);
+            const response = await fetchData<EpfWrappedResponse<{ fields: any }>>({
+                url: '/feedback/jira/preview',
+                method: 'GET',
+                data: { tid },
+            });
+            const payload = unwrapEpfResponse<{ fields: any }>(response);
             const fields = payload.fields || {};
             setPreviewFields(fields);
             setSummary(fields.summary || '');
@@ -359,10 +357,12 @@ export const FeedbackJiraCard: React.FC<FeedbackJiraCardProps> = ({
                 ...(deadline ? { deadline } : {}),
                 ...(extraDescription ? { description: textToAdf(extraDescription) } : {}),
             };
-            const response = await axiosInstance.post<
-                EpfWrappedResponse<FeedbackJiraCreateResponse>
-            >('/feedback/jira/create', { tid, fields });
-            const nextData = unwrapEpfResponse<FeedbackJiraCreateResponse>(response.data);
+            const response = await fetchData<EpfWrappedResponse<FeedbackJiraCreateResponse>>({
+                url: '/feedback/jira/create',
+                method: 'POST',
+                data: { tid, fields },
+            });
+            const nextData = unwrapEpfResponse<FeedbackJiraCreateResponse>(response);
             setData({
                 configured: nextData.configured !== false,
                 issue: nextData.issue ?? null,
@@ -441,7 +441,6 @@ export const FeedbackJiraCard: React.FC<FeedbackJiraCardProps> = ({
 
     return (
         <>
-            {contextHolder}
             {displayMode === 'embedded' ? (
                 <Space direction="vertical" size="middle" style={{ width: '100%' }}>
                     <Flex justify="flex-end" wrap="wrap" gap={8}>
@@ -459,17 +458,16 @@ export const FeedbackJiraCard: React.FC<FeedbackJiraCardProps> = ({
                     {jiraContent}
                 </Card>
             )}
-            <Modal
+            <ResponsiveDrawer
+                size="large"
                 open={detailOpen}
                 title={
                     detailIssue
                         ? `${gLang('feedback.jira.detailModalTitlePrefix')} - ${detailIssue.issue.key}`
                         : gLang('feedback.jira.detailModalTitlePrefix')
                 }
-                onCancel={() => setDetailOpen(false)}
+                onClose={() => setDetailOpen(false)}
                 footer={null}
-                width={900}
-                destroyOnClose
             >
                 <Spin spinning={detailLoading}>
                     {detailIssue ? (
@@ -535,7 +533,7 @@ export const FeedbackJiraCard: React.FC<FeedbackJiraCardProps> = ({
                                                 source={adfToMarkdown(f.description).trimEnd()}
                                                 style={{
                                                     background: 'transparent',
-                                                    fontSize: 14,
+                                                    fontSize: 'var(--ec-font-sm)',
                                                     lineHeight: 1.6,
                                                 }}
                                             />
@@ -590,14 +588,14 @@ export const FeedbackJiraCard: React.FC<FeedbackJiraCardProps> = ({
                                                             <span
                                                                 style={{
                                                                     fontWeight: 600,
-                                                                    fontSize: 13,
+                                                                    fontSize: 'var(--ec-font-sm)',
                                                                 }}
                                                             >
                                                                 {displayName}
                                                             </span>
                                                             <span
                                                                 style={{
-                                                                    fontSize: 11,
+                                                                    fontSize: 'var(--ec-font-xs)',
                                                                     color: '#aaa',
                                                                 }}
                                                             >
@@ -611,7 +609,7 @@ export const FeedbackJiraCard: React.FC<FeedbackJiraCardProps> = ({
                                                                 source={mdText}
                                                                 style={{
                                                                     background: 'transparent',
-                                                                    fontSize: 14,
+                                                                    fontSize: 'var(--ec-font-sm)',
                                                                     lineHeight: 1.6,
                                                                 }}
                                                             />
@@ -630,8 +628,9 @@ export const FeedbackJiraCard: React.FC<FeedbackJiraCardProps> = ({
                         </Typography.Text>
                     )}
                 </Spin>
-            </Modal>
-            <Modal
+            </ResponsiveDrawer>
+            <ResponsiveModal
+                size="standard"
                 open={createModalOpen}
                 title={gLang('feedback.jira.title')}
                 onCancel={() => setCreateModalOpen(false)}
@@ -642,7 +641,6 @@ export const FeedbackJiraCard: React.FC<FeedbackJiraCardProps> = ({
                 confirmLoading={creating}
                 okText={gLang('feedback.jira.create')}
                 cancelText={gLang('feedback.cancel')}
-                destroyOnClose
             >
                 <Spin spinning={previewLoading}>
                     <Space direction="vertical" style={{ width: '100%' }} size="middle">
@@ -780,7 +778,7 @@ export const FeedbackJiraCard: React.FC<FeedbackJiraCardProps> = ({
                         </div>
                     </Space>
                 </Spin>
-            </Modal>
+            </ResponsiveModal>
         </>
     );
 };

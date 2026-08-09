@@ -4,7 +4,7 @@ import { fetchData } from '@common/axiosConfig';
 import { useEffect, useState } from 'react';
 import { Badge, Button, Flex, Space, Tabs, Tag, Tooltip, Typography, Watermark } from 'antd';
 import { gLang } from '@common/language';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router';
 import {
     CarryOutOutlined,
     ContactsOutlined,
@@ -266,7 +266,7 @@ const MediaPCSidebar = () => {
                             label: gLang('mediaAdmin.ticket.query'),
                             children: (
                                 <Flex vertical style={{ marginTop: 8 }}>
-                                    <TicketQuery type="media" />
+                                    <TicketQuery type="media" embedded />
                                 </Flex>
                             ),
                         },

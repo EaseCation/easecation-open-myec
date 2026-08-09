@@ -1,33 +1,31 @@
 // 工单操作页中的操作工单卡片（受理、驳回、升级、转交）
 
 import React, { useState } from 'react';
-import {
-    Alert,
-    Button,
-    Col,
-    ConfigProvider,
-    Form,
-    Input,
-    message,
-    Modal,
-    Row,
-    Space,
-    Typography,
-} from 'antd';
+import { App, Alert, Button, Col, ConfigProvider, Form, Input, Row, Space, Typography } from 'antd';
 import {
     CheckCircleFilled,
     CloseCircleFilled,
     ExclamationCircleFilled,
+    StopOutlined,
     UpCircleFilled,
 } from '@ant-design/icons';
 import { Ticket, TicketStatus, TicketAction, TicketType } from '@ecuc/shared/types/ticket.types';
+import { isSpecialTicketChannel } from '@ecuc/shared/constants/special-ticket-channel.constants';
 import { gLang } from '@common/language';
-import { NavigateFunction } from 'react-router-dom';
+import { NavigateFunction } from 'react-router';
 import {
     notifyTicketStatusUpdate,
     notifyTicketCountUpdate,
 } from '@common/hooks/useTicketStatusUpdate';
 import useDarkMode from '@common/hooks/useDarkMode';
+import {
+    ENTRUST_PRESETS,
+    QUICK_ENTRUST_LABEL,
+    requiresSpecialEntrustConfirmation,
+    SPECIAL_ENTRUST_CONFIRMATION,
+} from './entrustPresets';
+import { notifyOpenidNotesChanged } from '@common/hooks/useOpenidNotes';
+import { ResponsiveModal } from '@common/components/Overlay';
 
 const { Text } = Typography;
 
@@ -71,6 +69,7 @@ interface TicketActionCardProps {
     toLink: string;
     tid?: string;
     onActionComplete?: () => void;
+    onTerminalActionComplete?: (status: TicketStatus) => void | Promise<void>;
 }
 
 export const TicketActionCard = React.memo(
@@ -86,14 +85,16 @@ export const TicketActionCard = React.memo(
         toLink,
         tid,
         onActionComplete,
+        onTerminalActionComplete,
     }: TicketActionCardProps) => {
         // 移除userList状态和相关的useEffect
         const [showEntrustModal, setShowEntrustModal] = useState(false);
         const [entrustForm] = Form.useForm();
         const [isSubmitting, setIsSubmitting] = useState(false);
+        const [isMarkingAbuse, setIsMarkingAbuse] = useState(false);
 
         // 处理委托提交
-        const [messageApi, messageContextHolder] = message.useMessage();
+        const { message: messageApi } = App.useApp();
         const handleEntrustSubmit = async () => {
             // 防抖：如果正在提交，直接返回
             if (isSubmitting) {
@@ -105,6 +106,15 @@ export const TicketActionCard = React.memo(
                 const values = await entrustForm.validateFields();
                 // 确保转换为数字类型
                 const targetUserId = Number(values.target_user);
+                if (
+                    requiresSpecialEntrustConfirmation(targetUserId) &&
+                    !(await modal.confirm({
+                        ...SPECIAL_ENTRUST_CONFIRMATION,
+                        centered: true,
+                    }))
+                ) {
+                    return;
+                }
                 await submitData({
                     url: '/entrust',
                     method: 'POST',
@@ -150,10 +160,68 @@ export const TicketActionCard = React.memo(
         const isMRType = ticket.type === TicketType.ManualReview;
         const canEntrust = canProcess;
         const canUpgrade = ticket.status !== TicketStatus.Entrust;
+        const isSpecialChannelTicket = isSpecialTicketChannel(ticket.type);
+        const handleMarkSpecialChannelAbuse = async () => {
+            const openid = String(ticket.creator_openid ?? '').trim();
+            if (
+                !openid ||
+                !(await modal.confirm({
+                    icon: <StopOutlined />,
+                    title: gLang('ticketOperate.specialChannelAbuse.confirmTitle'),
+                    content: (
+                        <Space direction="vertical">
+                            <Alert
+                                type="error"
+                                showIcon
+                                message={gLang('ticketOperate.specialChannelAbuse.confirmWarning')}
+                                description={gLang(
+                                    'ticketOperate.specialChannelAbuse.confirmDescription',
+                                    { openid }
+                                )}
+                            />
+                            <Text type="secondary">
+                                {gLang('ticketOperate.specialChannelAbuse.confirmHint')}
+                            </Text>
+                        </Space>
+                    ),
+                    okText: gLang('ticketOperate.specialChannelAbuse.confirmAction'),
+                    cancelText: gLang('cancel'),
+                    okButtonProps: { danger: true },
+                    centered: true,
+                }))
+            ) {
+                return;
+            }
+
+            setIsMarkingAbuse(true);
+            try {
+                await submitData({
+                    data: { tid: ticket.tid },
+                    url: '/ticket/admin/mark-special-channel-abuse',
+                    successMessage: gLang('ticketOperate.specialChannelAbuse.success'),
+                    method: 'POST',
+                    redirectTo: '',
+                    setIsFormDisabled,
+                    setIsModalOpen: () => {},
+                    messageApi,
+                });
+                notifyOpenidNotesChanged([openid]);
+            } finally {
+                setIsMarkingAbuse(false);
+            }
+        };
+        const finishTerminalAction = async (status: TicketStatus) => {
+            if (onTerminalActionComplete) {
+                await onTerminalActionComplete(status);
+            } else if (onActionComplete) {
+                onActionComplete();
+            } else {
+                navigate(returnToMy ? '/ticket/my' : toLink);
+            }
+        };
 
         return (
             <>
-                {messageContextHolder}
                 <Row gutter={[8, 8]} style={{ marginTop: 0 }}>
                     <>
                         <Col xs={12} sm={12} md={12} lg={6} xl={6}>
@@ -237,11 +305,7 @@ export const TicketActionCard = React.memo(
                                             );
                                             notifyTicketCountUpdate();
 
-                                            if (onActionComplete) {
-                                            onActionComplete();
-                                        } else {
-                                            navigate(returnToMy ? '/ticket/my' : toLink);
-                                        }
+                                            await finishTerminalAction(TicketStatus.Accept);
                                         }
                                     }}
                                 >
@@ -363,11 +427,7 @@ export const TicketActionCard = React.memo(
                                             );
                                             notifyTicketCountUpdate();
 
-                                            if (onActionComplete) {
-                                            onActionComplete();
-                                        } else {
-                                            navigate(returnToMy ? '/ticket/my' : toLink);
-                                        }
+                                            await finishTerminalAction(TicketStatus.Reject);
                                         }
                                     }}
                                 >
@@ -480,10 +540,28 @@ export const TicketActionCard = React.memo(
                             </Button>
                         </ConfigProvider>
                     </Col>
+
+                    {isSpecialChannelTicket && (
+                        <Col span={24}>
+                            <Button
+                                danger
+                                block
+                                size="large"
+                                type="primary"
+                                icon={<StopOutlined />}
+                                loading={isMarkingAbuse}
+                                disabled={!ticket.creator_openid || isMarkingAbuse}
+                                onClick={handleMarkSpecialChannelAbuse}
+                            >
+                                {gLang('ticketOperate.specialChannelAbuse.button')}
+                            </Button>
+                        </Col>
+                    )}
                 </Row>
 
                 {/* 委托模态框 */}
-                <Modal
+                <ResponsiveModal
+                    size="standard"
                     title={gLang('ticketOperate.createEntrustTitle')}
                     open={showEntrustModal}
                     onCancel={() => {
@@ -495,7 +573,25 @@ export const TicketActionCard = React.memo(
                     confirmLoading={isSubmitting}
                     okButtonProps={{ disabled: isSubmitting }}
                 >
-                    <Form form={entrustForm} layout="vertical">
+                    <Form preserve={false} form={entrustForm} layout="vertical">
+                        <Form.Item label={QUICK_ENTRUST_LABEL}>
+                            <Space wrap>
+                                {ENTRUST_PRESETS.map(preset => (
+                                    <Button
+                                        key={preset.uid}
+                                        onClick={() => {
+                                            entrustForm.setFieldsValue({
+                                                target_user: preset.uid,
+                                                reason: preset.reason ?? '',
+                                            });
+                                        }}
+                                    >
+                                        {preset.label}
+                                    </Button>
+                                ))}
+                            </Space>
+                        </Form.Item>
+
                         <Form.Item
                             label={gLang('ticketOperate.entrustTargetUserId')}
                             name="target_user"
@@ -557,7 +653,7 @@ export const TicketActionCard = React.memo(
                             />
                         </Form.Item>
                     </Form>
-                </Modal>
+                </ResponsiveModal>
             </>
         );
     }

@@ -1,19 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
+import { App, Button, Space, Skeleton, Grid, Tag, Tabs, theme } from 'antd';
 import {
-    App,
-    Button,
-    Col,
-    message,
-    Modal,
-    Row,
-    Space,
-    Skeleton,
-    Typography,
-    Grid,
-    Tag,
-    theme,
-} from 'antd';
-import { PlusOutlined, ShopOutlined, BarChartOutlined } from '@ant-design/icons';
+    PlusOutlined,
+    ShopOutlined,
+    BarChartOutlined,
+    DeleteOutlined,
+    CheckSquareOutlined,
+} from '@ant-design/icons';
 import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
 import AddProductModal from './components/AddProductModal';
@@ -23,7 +16,7 @@ import ProductGrid from './components/ProductGrid';
 import ProductCard from './components/ProductCard';
 import ProductToolbar from './components/ProductToolbar';
 import { CATEGORY_NAME_MAP } from '@ecuc/shared/constants/shop.constants';
-import type { WeeklyStatsResponse } from '@ecuc/shared/types';
+import type { AllSalesStatsResponse, WeeklyStatsResponse } from '@ecuc/shared/types';
 import type {
     PricingMode,
     ProductExtraConfig,
@@ -31,8 +24,9 @@ import type {
     SpinLotteryReward,
 } from '@ecuc/shared/types/item.types';
 import dayjs, { Dayjs } from 'dayjs';
+import { AdminPage } from '@common/components/PageLayout';
+import { ResponsiveModal } from '@common/components/Overlay';
 
-const { Title, Paragraph } = Typography;
 // 移除本地 Search，统一使用 ProductToolbar 的搜索
 
 interface Product {
@@ -121,6 +115,12 @@ interface AddFormValues {
 
 export type { AddFormValues };
 
+type ShopAdminVariant = 'creator' | 'feedbackDraw';
+
+interface ProductManagementPageProps {
+    variant?: ShopAdminVariant;
+}
+
 // 固定的分类颜色列表，定义在组件外避免每次渲染都重新创建
 const CATEGORY_COLORS = [
     'magenta',
@@ -136,16 +136,18 @@ const CATEGORY_COLORS = [
     'purple',
 ];
 
-export default function ProductManagementPage() {
+export default function ProductManagementPage({ variant = 'creator' }: ProductManagementPageProps) {
     const { modal } = App.useApp();
     const { useBreakpoint } = Grid;
     const screens = useBreakpoint();
     const { token } = theme.useToken();
+    const isFeedbackDrawVariant = variant === 'feedbackDraw';
     const [sortKey, setSortKey] = useState<
         'default' | 'priceAsc' | 'priceDesc' | 'salesAsc' | 'salesDesc' | 'timeAsc'
     >('default');
     const [searchValue, setSearchValue] = useState('');
     const [products, setProducts] = useState<Product[]>([]);
+    const [rewardSourceProducts, setRewardSourceProducts] = useState<Product[]>([]);
     const [loading, setLoading] = useState(false);
     const [editingProduct, setEditingProduct] = useState<Product | null>(null);
     const [editFormValues, setEditFormValues] = useState<Partial<UpdateFormValues>>({});
@@ -153,11 +155,15 @@ export default function ProductManagementPage() {
     const [isAddModalVisible, setIsAddModalVisible] = useState(false);
 
     const [downloadLoading, setDownloadLoading] = useState(false);
-    const [messageApi, messageContextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
     const [activeCategory, setActiveCategory] = useState<string>('all');
     const [statsVisible, setStatsVisible] = useState(false);
     const [statsLoading, setStatsLoading] = useState(false);
     const [weeklyStats, setWeeklyStats] = useState<WeeklyStatsResponse | null>(null);
+    const [allSalesStats, setAllSalesStats] = useState<AllSalesStatsResponse | null>(null);
+    const [batchMode, setBatchMode] = useState(false);
+    const [selectedIds, setSelectedIds] = useState<string[]>([]);
+    const [batchDeleting, setBatchDeleting] = useState(false);
 
     const handleDownloadAllImages = async () => {
         setDownloadLoading(true);
@@ -180,7 +186,9 @@ export default function ProductManagementPage() {
                             <div>
                                 <div>{msg}</div>
                                 {failCount > 0 && (
-                                    <div style={{ fontSize: '12px', color: '#ff4d4f' }}>
+                                    <div
+                                        style={{ fontSize: 'var(--ec-font-xs)', color: '#ff4d4f' }}
+                                    >
                                         {gLang('shopAdmin.download.failedCount', {
                                             count: failCount,
                                         })}
@@ -204,14 +212,24 @@ export default function ProductManagementPage() {
         setStatsVisible(true);
         setStatsLoading(true);
         try {
-            await fetchData({
-                url: '/item/manager/stats/weekly',
-                method: 'GET',
-                data: {},
-                setData: (res: any) => {
-                    setWeeklyStats(res.data as WeeklyStatsResponse);
-                },
-            });
+            await Promise.all([
+                fetchData({
+                    url: '/item/manager/stats/weekly',
+                    method: 'GET',
+                    data: {},
+                    setData: (res: any) => {
+                        setWeeklyStats(res.data as WeeklyStatsResponse);
+                    },
+                }),
+                fetchData({
+                    url: '/item/manager/stats/all',
+                    method: 'GET',
+                    data: {},
+                    setData: (res: any) => {
+                        setAllSalesStats(res.data as AllSalesStatsResponse);
+                    },
+                }),
+            ]);
         } catch {
             messageApi.error(gLang('common.internal_server_error'));
         } finally {
@@ -228,12 +246,16 @@ export default function ProductManagementPage() {
         }
     };
 
+    const shopScope = isFeedbackDrawVariant ? 'feedback_draw' : 'creator';
+
     const buildExtraConfig = (
         values: AddFormValues | UpdateFormValues,
         existingExtraConfig?: ProductExtraConfig | null
     ): ProductExtraConfig => {
         const pricingMode = values.pricing_mode ?? 'fixed';
-        const productMode = values.product_mode ?? 'normal';
+        const productMode = isFeedbackDrawVariant
+            ? 'spin_lottery'
+            : (values.product_mode ?? 'normal');
         const spinRewards = (values.spin_rewards ?? []).map((reward, index) => ({
             id:
                 String(reward.id || '').trim() ||
@@ -246,6 +268,7 @@ export default function ProductManagementPage() {
         }));
         return {
             ...(existingExtraConfig ?? {}),
+            shop_scope: shopScope,
             homepage_featured: Boolean(values.homepage_featured),
             product_mode: productMode,
             lottery:
@@ -293,7 +316,7 @@ export default function ProductManagementPage() {
         setLoading(true);
         try {
             await fetchData({
-                url: `/item/manager/search?keyword=${keyword}`,
+                url: `/item/manager/search?keyword=${encodeURIComponent(keyword)}&scope=${shopScope}`,
                 method: 'GET',
                 setData: (values: { data: Product[] }) => setProducts(values.data),
                 data: {},
@@ -303,9 +326,19 @@ export default function ProductManagementPage() {
         }
     };
 
+    const loadRewardSourceProducts = async () => {
+        await fetchData({
+            url: '/item/manager/search?scope=creator',
+            method: 'GET',
+            setData: (values: { data: Product[] }) => setRewardSourceProducts(values.data),
+            data: {},
+        });
+    };
+
     useEffect(() => {
         loadProducts();
-    }, []);
+        loadRewardSourceProducts();
+    }, [shopScope]);
 
     const handleSearch = () => {
         loadProducts(searchValue);
@@ -333,7 +366,7 @@ export default function ProductManagementPage() {
     };
 
     const buildProductJson = (values: AddFormValues | UpdateFormValues, fallbackJson?: string) => {
-        if (values.product_mode === 'spin_lottery') {
+        if (isFeedbackDrawVariant || values.product_mode === 'spin_lottery') {
             const firstReward = values.spin_rewards?.[0];
             return JSON.stringify([
                 {
@@ -371,6 +404,7 @@ export default function ProductManagementPage() {
         try {
             const payload = {
                 ...values,
+                product_mode: isFeedbackDrawVariant ? 'spin_lottery' : values.product_mode,
                 price: values.price,
                 json: buildProductJson(values),
                 total_limit: values.total_limit ?? null,
@@ -410,13 +444,14 @@ export default function ProductManagementPage() {
             const { data, ...restValues } = values;
             const payload = {
                 ...restValues,
+                product_mode: isFeedbackDrawVariant ? 'spin_lottery' : values.product_mode,
                 price: values.price,
                 total_limit: values.total_limit ?? null,
                 monthly_limit: values.monthly_limit ?? null,
                 global_limit: values.global_limit ?? null,
                 permanent_limit: values.permanent_limit ?? null,
                 json:
-                    values.product_mode === 'spin_lottery'
+                    isFeedbackDrawVariant || values.product_mode === 'spin_lottery'
                         ? buildProductJson(values, editingProduct.json)
                         : JSON.stringify([{ ...originalJson, data: data }]),
                 extra_config: buildExtraConfig(values, editingProduct.extra_config),
@@ -469,6 +504,91 @@ export default function ProductManagementPage() {
         }
     }, [filteredData, sortKey]);
 
+    const getProductId = (product: Product): string =>
+        String((product as any).id ?? (product as any).ID ?? '');
+
+    const visibleProductIds = useMemo(
+        () => sortedData.map(product => getProductId(product)).filter(Boolean),
+        [sortedData]
+    );
+
+    const toggleBatchMode = () => {
+        setBatchMode(prev => {
+            if (prev) {
+                setSelectedIds([]);
+            }
+            return !prev;
+        });
+    };
+
+    const toggleProductSelected = (productId: string, selected: boolean) => {
+        setSelectedIds(prev => {
+            if (selected) {
+                return prev.includes(productId) ? prev : [...prev, productId];
+            }
+            return prev.filter(id => id !== productId);
+        });
+    };
+
+    const handleSelectAllVisible = () => {
+        setSelectedIds(visibleProductIds);
+    };
+
+    const handleClearSelection = () => {
+        setSelectedIds([]);
+    };
+
+    const handleBatchDelete = () => {
+        if (selectedIds.length === 0) {
+            messageApi.warning(gLang('shopAdmin.batch.noSelection'));
+            return;
+        }
+        modal.confirm({
+            title: gLang('shopAdmin.batch.deleteTitle'),
+            content: gLang('shopAdmin.batch.deleteContent', { count: selectedIds.length }),
+            okText: gLang('common.confirm'),
+            cancelText: gLang('common.cancel'),
+            okButtonProps: { danger: true },
+            onOk: async () => {
+                setBatchDeleting(true);
+                try {
+                    const results = await Promise.allSettled(
+                        selectedIds.map(id =>
+                            fetchData({
+                                url: `/item/delete?id=${id}`,
+                                method: 'GET',
+                                data: {},
+                                silentError: true,
+                            })
+                        )
+                    );
+                    const successCount = results.filter(result => result.status === 'fulfilled')
+                        .length;
+                    const failCount = results.length - successCount;
+                    if (failCount === 0) {
+                        messageApi.success(
+                            gLang('shopAdmin.batch.deleteSuccess', { count: successCount })
+                        );
+                    } else {
+                        messageApi.warning(
+                            gLang('shopAdmin.batch.deletePartial', {
+                                success: successCount,
+                                failed: failCount,
+                            })
+                        );
+                    }
+                    setSelectedIds([]);
+                    setBatchMode(false);
+                    await loadProducts(searchValue);
+                } catch {
+                    messageApi.error(gLang('shopAdmin.batch.deleteFailure'));
+                } finally {
+                    setBatchDeleting(false);
+                }
+            },
+        });
+    };
+
     const productCategories = useMemo(() => {
         const set = new Set<string>();
         products.forEach(p => {
@@ -481,7 +601,7 @@ export default function ProductManagementPage() {
         }));
     }, [products]);
     const spinRewardProductOptions = useMemo<SpinRewardProductOption[]>(() => {
-        return products
+        return rewardSourceProducts
             .filter(product => (product.extra_config?.product_mode ?? 'normal') !== 'spin_lottery')
             .map(product => {
                 const parsed = parseProductJson(product.json);
@@ -502,7 +622,7 @@ export default function ProductManagementPage() {
                     !!option.idItem &&
                     Number.isFinite(option.data)
             );
-    }, [products]);
+    }, [rewardSourceProducts]);
 
     const tabItems = useMemo(
         () => [
@@ -529,55 +649,98 @@ export default function ProductManagementPage() {
     );
 
     return (
-        <div style={{ width: '100%', height: '100%' }}>
-            {messageContextHolder}
-            <>
-                <Typography>
-                    <Title level={3}>{gLang('shopAdmin.title.productManagement')}</Title>
-                    <Paragraph type="secondary">{gLang('shopAdmin.intro')}</Paragraph>
-                </Typography>
-                <Row gutter={[16, 16]} style={{ marginBottom: screens.xs ? 8 : 16 }}>
-                    <Col xs={24} md={12}>
-                        <Space wrap size={screens.xs ? 8 : 12}>
+        <AdminPage
+            variant="wide"
+            title={gLang(
+                isFeedbackDrawVariant
+                    ? 'feedback.drawAdmin.title'
+                    : 'shopAdmin.title.productManagement'
+            )}
+            description={gLang(
+                isFeedbackDrawVariant ? 'feedback.drawAdmin.intro' : 'shopAdmin.intro'
+            )}
+            actions={
+                <>
+                    {!isFeedbackDrawVariant && (
+                        <Button
+                            icon={<BarChartOutlined />}
+                            onClick={openWeeklyStats}
+                            disabled={downloadLoading || batchDeleting}
+                        >
+                            {gLang('shopAdmin.button.viewWeeklyStats')}
+                        </Button>
+                    )}
+                    {import.meta.env.DEV && (
+                        <Button
+                            icon={<ShopOutlined />}
+                            onClick={() => {
+                                modal.confirm({
+                                    title: gLang('shopAdmin.tools.downloadImages.title'),
+                                    content: gLang('shopAdmin.tools.downloadImages.desc'),
+                                    okText: gLang('common.confirm'),
+                                    cancelText: gLang('common.cancel'),
+                                    onOk: () => handleDownloadAllImages(),
+                                });
+                            }}
+                            disabled={downloadLoading || batchDeleting}
+                        >
+                            {gLang('shopAdmin.tools.downloadImages.title')}
+                        </Button>
+                    )}
+                    {batchMode ? (
+                        <Space wrap>
                             <Button
-                                type="primary"
-                                icon={<PlusOutlined />}
-                                onClick={() => setIsAddModalVisible(true)}
-                                disabled={downloadLoading}
+                                onClick={handleSelectAllVisible}
+                                disabled={batchDeleting || visibleProductIds.length === 0}
                             >
-                                {gLang('shopAdmin.button.add')}
+                                {gLang('shopAdmin.batch.selectAll')}
                             </Button>
                             <Button
-                                type="default"
-                                icon={<BarChartOutlined />}
-                                onClick={openWeeklyStats}
-                                disabled={downloadLoading}
+                                onClick={handleClearSelection}
+                                disabled={batchDeleting || selectedIds.length === 0}
                             >
-                                {gLang('shopAdmin.button.viewWeeklyStats')}
+                                {gLang('shopAdmin.batch.clearSelection')}
                             </Button>
-                            {import.meta.env.DEV && (
-                                <Button
-                                    type="default"
-                                    icon={<ShopOutlined />}
-                                    onClick={() => {
-                                        modal.confirm({
-                                            title: gLang('shopAdmin.tools.downloadImages.title'),
-                                            content: gLang('shopAdmin.tools.downloadImages.desc'),
-                                            okText: gLang('common.confirm'),
-                                            cancelText: gLang('common.cancel'),
-                                            onOk: () => handleDownloadAllImages(),
-                                        });
-                                    }}
-                                    disabled={downloadLoading}
-                                >
-                                    {gLang('shopAdmin.tools.downloadImages.title')}
-                                </Button>
-                            )}
+                            <Button
+                                danger
+                                icon={<DeleteOutlined />}
+                                loading={batchDeleting}
+                                disabled={selectedIds.length === 0}
+                                onClick={handleBatchDelete}
+                            >
+                                {gLang('shopAdmin.batch.deleteSelected', {
+                                    count: selectedIds.length,
+                                })}
+                            </Button>
+                            <Button onClick={toggleBatchMode} disabled={batchDeleting}>
+                                {gLang('shopAdmin.batch.exit')}
+                            </Button>
                         </Space>
-                    </Col>
-                    <Col xs={24} md={12} />
-                </Row>
-
+                    ) : (
+                        <Button
+                            icon={<CheckSquareOutlined />}
+                            onClick={toggleBatchMode}
+                            disabled={downloadLoading || products.length === 0}
+                        >
+                            {gLang('shopAdmin.batch.enter')}
+                        </Button>
+                    )}
+                    <Button
+                        type="primary"
+                        icon={<PlusOutlined />}
+                        onClick={() => setIsAddModalVisible(true)}
+                        disabled={downloadLoading || batchMode || batchDeleting}
+                    >
+                        {gLang(
+                            isFeedbackDrawVariant
+                                ? 'feedback.drawAdmin.addButton'
+                                : 'shopAdmin.button.add'
+                        )}
+                    </Button>
+                </>
+            }
+        >
+            <>
                 {loading ? (
                     <Skeleton active paragraph={{ rows: 8 }} />
                 ) : (
@@ -603,14 +766,32 @@ export default function ProductManagementPage() {
                                 const json = parseProductJson(product.json);
                                 const itemImage = `/merchandise/${json.category}.${json.idItem}.png`;
                                 const isHidden = Number((product as any).is_hidden ?? 0) === 1;
+                                const productId = getProductId(product);
                                 const card = (
                                     <ProductCard
-                                        key={(product as any).id}
+                                        key={productId}
                                         product={product as any}
                                         itemImage={itemImage}
                                         screens={screens}
-                                        itemIdText={`${json.category}.${json.idItem}:${Math.floor(json.data ?? 0)}`}
+                                        selectable={batchMode}
+                                        selected={selectedIds.includes(productId)}
+                                        onSelectChange={selected =>
+                                            toggleProductSelected(productId, selected)
+                                        }
+                                        itemIdText={
+                                            isFeedbackDrawVariant
+                                                ? `${gLang('feedback.drawAdmin.seedCost')}: ${Number(product.price ?? 0)}`
+                                                : `${json.category}.${json.idItem}:${Math.floor(json.data ?? 0)}`
+                                        }
+                                        priceText={
+                                            isFeedbackDrawVariant
+                                                ? `${Number(product.price ?? 0)} ${gLang('feedback.drawAdmin.seedUnit')}`
+                                                : undefined
+                                        }
                                         onClick={() => {
+                                            if (batchMode) {
+                                                return;
+                                            }
                                             const normalizedId = String(
                                                 (product as any).id ?? (product as any).ID
                                             );
@@ -631,57 +812,80 @@ export default function ProductManagementPage() {
                                                     normalized.extra_config?.homepage_featured ??
                                                     false,
                                                 product_mode:
-                                                    normalized.extra_config?.product_mode ?? 'normal',
+                                                    normalized.extra_config?.product_mode ??
+                                                    'normal',
                                                 draw_at: normalized.extra_config?.lottery?.draw_at
                                                     ? dayjs(normalized.extra_config.lottery.draw_at)
                                                     : undefined,
                                                 winner_count:
-                                                    normalized.extra_config?.lottery?.winner_count ?? undefined,
+                                                    normalized.extra_config?.lottery
+                                                        ?.winner_count ?? undefined,
                                                 pricing_mode:
-                                                    normalized.extra_config?.pricing?.mode ?? 'fixed',
+                                                    normalized.extra_config?.pricing?.mode ??
+                                                    'fixed',
                                                 sales_threshold:
-                                                    normalized.extra_config?.pricing?.mode === 'market'
-                                                        ? normalized.extra_config.pricing.sales_threshold
+                                                    normalized.extra_config?.pricing?.mode ===
+                                                    'market'
+                                                        ? normalized.extra_config.pricing
+                                                              .sales_threshold
                                                         : undefined,
                                                 sales_step_percent:
-                                                    normalized.extra_config?.pricing?.mode === 'market'
-                                                        ? normalized.extra_config.pricing.sales_step_percent
+                                                    normalized.extra_config?.pricing?.mode ===
+                                                    'market'
+                                                        ? normalized.extra_config.pricing
+                                                              .sales_step_percent
                                                         : undefined,
                                                 weekend_markup_percent:
-                                                    normalized.extra_config?.pricing?.mode === 'market'
-                                                        ? normalized.extra_config.pricing.weekend_markup_percent
+                                                    normalized.extra_config?.pricing?.mode ===
+                                                    'market'
+                                                        ? normalized.extra_config.pricing
+                                                              .weekend_markup_percent
                                                         : undefined,
                                                 weekday_night_markup_percent:
-                                                    normalized.extra_config?.pricing?.mode === 'market'
-                                                        ? normalized.extra_config.pricing.weekday_night_markup_percent
+                                                    normalized.extra_config?.pricing?.mode ===
+                                                    'market'
+                                                        ? normalized.extra_config.pricing
+                                                              .weekday_night_markup_percent
                                                         : undefined,
                                                 min_adjustment_percent:
-                                                    normalized.extra_config?.pricing?.mode === 'market'
-                                                        ? normalized.extra_config.pricing.min_adjustment_percent
+                                                    normalized.extra_config?.pricing?.mode ===
+                                                    'market'
+                                                        ? normalized.extra_config.pricing
+                                                              .min_adjustment_percent
                                                         : undefined,
                                                 max_adjustment_percent:
-                                                    normalized.extra_config?.pricing?.mode === 'market'
-                                                        ? normalized.extra_config.pricing.max_adjustment_percent
+                                                    normalized.extra_config?.pricing?.mode ===
+                                                    'market'
+                                                        ? normalized.extra_config.pricing
+                                                              .max_adjustment_percent
                                                         : undefined,
                                                 high_price:
-                                                    normalized.extra_config?.pricing?.mode === 'discriminatory'
+                                                    normalized.extra_config?.pricing?.mode ===
+                                                    'discriminatory'
                                                         ? normalized.extra_config.pricing.high_price
                                                         : undefined,
                                                 low_price:
-                                                    normalized.extra_config?.pricing?.mode === 'discriminatory'
+                                                    normalized.extra_config?.pricing?.mode ===
+                                                    'discriminatory'
                                                         ? normalized.extra_config.pricing.low_price
                                                         : undefined,
                                                 spin_chance_per_share:
-                                                    normalized.extra_config?.product_mode === 'spin_lottery'
-                                                        ? normalized.extra_config.spin_lottery?.chance_per_share
+                                                    normalized.extra_config?.product_mode ===
+                                                    'spin_lottery'
+                                                        ? normalized.extra_config.spin_lottery
+                                                              ?.chance_per_share
                                                         : undefined,
                                                 spin_daily_share_limit:
-                                                    normalized.extra_config?.product_mode === 'spin_lottery'
-                                                        ? normalized.extra_config.spin_lottery?.daily_share_limit
+                                                    normalized.extra_config?.product_mode ===
+                                                    'spin_lottery'
+                                                        ? normalized.extra_config.spin_lottery
+                                                              ?.daily_share_limit
                                                         : undefined,
                                                 spin_rewards:
-                                                    normalized.extra_config?.product_mode === 'spin_lottery'
-                                                        ? normalized.extra_config.spin_lottery?.rewards
+                                                    normalized.extra_config?.product_mode ===
+                                                    'spin_lottery'
+                                                        ? normalized.extra_config.spin_lottery
+                                                              ?.rewards
                                                         : undefined,
                                             });
                                         }}
@@ -721,6 +925,24 @@ export default function ProductManagementPage() {
                     onOk={handleAddSubmit}
                     confirmLoading={confirmLoading}
                     spinRewardProductOptions={spinRewardProductOptions}
+                    feedbackSeedMode={isFeedbackDrawVariant}
+                    initialValues={
+                        isFeedbackDrawVariant
+                            ? {
+                                  product_mode: 'spin_lottery',
+                              }
+                            : {}
+                    }
+                    priceLabelKey={
+                        isFeedbackDrawVariant
+                            ? 'feedback.drawAdmin.seedCost'
+                            : 'shopAdmin.label.price'
+                    }
+                    spinLotteryHintKey={
+                        isFeedbackDrawVariant
+                            ? 'feedback.drawAdmin.spinHint'
+                            : 'shopAdmin.hint.spinLottery'
+                    }
                 />
 
                 {/* 编辑商品 Modal */}
@@ -735,6 +957,17 @@ export default function ProductManagementPage() {
                     product={editingProduct}
                     initialFormValues={editFormValues}
                     spinRewardProductOptions={spinRewardProductOptions}
+                    feedbackSeedMode={isFeedbackDrawVariant}
+                    priceLabelKey={
+                        isFeedbackDrawVariant
+                            ? 'feedback.drawAdmin.seedCost'
+                            : 'shopAdmin.label.price'
+                    }
+                    spinLotteryHintKey={
+                        isFeedbackDrawVariant
+                            ? 'feedback.drawAdmin.spinHint'
+                            : 'shopAdmin.hint.spinLottery'
+                    }
                     onDelete={() => {
                         if (!editingProduct) return;
                         const currentId = (editingProduct as any).id ?? (editingProduct as any).ID;
@@ -776,7 +1009,9 @@ export default function ProductManagementPage() {
                                       method: 'POST',
                                       data: {},
                                       setData: () => {
-                                          messageApi.success(gLang('shopAdmin.drawLottery.success'));
+                                          messageApi.success(
+                                              gLang('shopAdmin.drawLottery.success')
+                                          );
                                           loadProducts(searchValue);
                                           setEditingProduct(null);
                                       },
@@ -790,14 +1025,15 @@ export default function ProductManagementPage() {
 
                 {/* 删除确认改为使用 modal.confirm */}
 
-                <Modal
-                    title={gLang('shopAdmin.stats.weekly.title')}
+                <ResponsiveModal
+                    size="standard"
+                    title={gLang('shopAdmin.stats.title')}
                     open={statsVisible}
                     onCancel={() => setStatsVisible(false)}
                     footer={null}
                 >
                     {statsLoading ? (
-                        <Skeleton active paragraph={{ rows: 4 }} />
+                        <Skeleton active paragraph={{ rows: 6 }} />
                     ) : (
                         <div style={{ overflowX: 'auto' }}>
                             <div
@@ -806,74 +1042,278 @@ export default function ProductManagementPage() {
                                     padding: '8px 12px',
                                     backgroundColor: token.colorBgContainer,
                                     borderRadius: 6,
-                                    fontSize: '12px',
+                                    fontSize: 'var(--ec-font-xs)',
                                     color: token.colorTextSecondary,
                                 }}
                             >
                                 {gLang('shopAdmin.stats.weekly.excludeECStaff')}
                             </div>
-                            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                                <tbody>
-                                    <tr>
-                                        <td
-                                            style={{
-                                                padding: '8px 8px',
-                                                color: 'var(--ant-color-text-secondary)',
-                                            }}
-                                        >
-                                            {gLang('shopAdmin.stats.weekly.totalPurchases')}
-                                        </td>
-                                        <td style={{ padding: '8px 8px' }}>
-                                            {weeklyStats?.totalPurchases ?? 0}
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td
-                                            style={{
-                                                padding: '8px 8px',
-                                                color: 'var(--ant-color-text-secondary)',
-                                            }}
-                                        >
-                                            {gLang('shopAdmin.stats.weekly.totalSpent')}
-                                        </td>
-                                        <td style={{ padding: '8px 8px' }}>
-                                            {weeklyStats?.totalEBalanceSpent ?? 0}
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td
-                                            style={{
-                                                padding: '8px 8px',
-                                                color: 'var(--ant-color-text-secondary)',
-                                            }}
-                                        >
-                                            {gLang('shopAdmin.stats.weekly.topItem')}
-                                        </td>
-                                        <td style={{ padding: '8px 8px' }}>
-                                            {weeklyStats?.topItem
-                                                ? (() => {
-                                                      const top = weeklyStats?.topItem;
-                                                      if (!top) return null;
-                                                      const found = products.find(
-                                                          p =>
-                                                              Number(
-                                                                  (p as any).id ?? (p as any).ID
-                                                              ) === top.itemId
-                                                      );
-                                                      const title = found?.title || top.title || '';
-                                                      return `${title} x${top.quantity}`;
-                                                  })()
-                                                : gLang('shopAdmin.stats.weekly.none')}
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                            <Tabs
+                                defaultActiveKey="all"
+                                items={[
+                                    {
+                                        key: 'all',
+                                        label: gLang('shopAdmin.stats.all.title'),
+                                        children: (
+                                            <Space
+                                                direction="vertical"
+                                                style={{ width: '100%' }}
+                                                size="middle"
+                                            >
+                                                <table
+                                                    style={{
+                                                        width: '100%',
+                                                        borderCollapse: 'collapse',
+                                                    }}
+                                                >
+                                                    <tbody>
+                                                        <tr>
+                                                            <td
+                                                                style={{
+                                                                    padding: '8px 8px',
+                                                                    color: token.colorTextSecondary,
+                                                                }}
+                                                            >
+                                                                {gLang(
+                                                                    'shopAdmin.stats.all.totalPurchases'
+                                                                )}
+                                                            </td>
+                                                            <td
+                                                                style={{
+                                                                    padding: '8px 8px',
+                                                                    fontWeight: 600,
+                                                                }}
+                                                            >
+                                                                {allSalesStats?.totalPurchases ?? 0}
+                                                            </td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td
+                                                                style={{
+                                                                    padding: '8px 8px',
+                                                                    color: token.colorTextSecondary,
+                                                                }}
+                                                            >
+                                                                {gLang(
+                                                                    'shopAdmin.stats.all.totalSpent'
+                                                                )}
+                                                            </td>
+                                                            <td
+                                                                style={{
+                                                                    padding: '8px 8px',
+                                                                    fontWeight: 600,
+                                                                }}
+                                                            >
+                                                                {allSalesStats?.totalEBalanceSpent ??
+                                                                    0}
+                                                            </td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td
+                                                                style={{
+                                                                    padding: '8px 8px',
+                                                                    color: token.colorTextSecondary,
+                                                                }}
+                                                            >
+                                                                {gLang(
+                                                                    'shopAdmin.stats.all.productSalesTotal'
+                                                                )}
+                                                            </td>
+                                                            <td
+                                                                style={{
+                                                                    padding: '8px 8px',
+                                                                    fontWeight: 600,
+                                                                }}
+                                                            >
+                                                                {allSalesStats?.productSalesTotal ??
+                                                                    0}
+                                                            </td>
+                                                        </tr>
+                                                    </tbody>
+                                                </table>
+                                                <table
+                                                    style={{
+                                                        width: '100%',
+                                                        borderCollapse: 'collapse',
+                                                    }}
+                                                >
+                                                    <thead>
+                                                        <tr>
+                                                            <th
+                                                                style={{
+                                                                    padding: '8px',
+                                                                    textAlign: 'left',
+                                                                    color: token.colorTextSecondary,
+                                                                }}
+                                                            >
+                                                                {gLang('shopAdmin.stats.all.item')}
+                                                            </th>
+                                                            <th
+                                                                style={{
+                                                                    padding: '8px',
+                                                                    textAlign: 'right',
+                                                                    color: token.colorTextSecondary,
+                                                                }}
+                                                            >
+                                                                {gLang(
+                                                                    'shopAdmin.stats.all.quantity'
+                                                                )}
+                                                            </th>
+                                                            <th
+                                                                style={{
+                                                                    padding: '8px',
+                                                                    textAlign: 'right',
+                                                                    color: token.colorTextSecondary,
+                                                                }}
+                                                            >
+                                                                {gLang('shopAdmin.stats.all.spent')}
+                                                            </th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        {(allSalesStats?.items ?? [])
+                                                            .slice(0, 10)
+                                                            .map(item => (
+                                                                <tr key={item.itemId}>
+                                                                    <td
+                                                                        style={{
+                                                                            padding: '8px',
+                                                                            borderTop: `1px solid ${token.colorSplit}`,
+                                                                        }}
+                                                                    >
+                                                                        {item.title ||
+                                                                            `#${item.itemId}`}
+                                                                    </td>
+                                                                    <td
+                                                                        style={{
+                                                                            padding: '8px',
+                                                                            borderTop: `1px solid ${token.colorSplit}`,
+                                                                            textAlign: 'right',
+                                                                        }}
+                                                                    >
+                                                                        {item.quantity}
+                                                                    </td>
+                                                                    <td
+                                                                        style={{
+                                                                            padding: '8px',
+                                                                            borderTop: `1px solid ${token.colorSplit}`,
+                                                                            textAlign: 'right',
+                                                                        }}
+                                                                    >
+                                                                        {item.totalSpent}
+                                                                    </td>
+                                                                </tr>
+                                                            ))}
+                                                        {(allSalesStats?.items ?? []).length ===
+                                                            0 && (
+                                                            <tr>
+                                                                <td
+                                                                    colSpan={3}
+                                                                    style={{
+                                                                        padding: '16px 8px',
+                                                                        textAlign: 'center',
+                                                                        color: token.colorTextSecondary,
+                                                                    }}
+                                                                >
+                                                                    {gLang(
+                                                                        'shopAdmin.stats.weekly.none'
+                                                                    )}
+                                                                </td>
+                                                            </tr>
+                                                        )}
+                                                    </tbody>
+                                                </table>
+                                            </Space>
+                                        ),
+                                    },
+                                    {
+                                        key: 'weekly',
+                                        label: gLang('shopAdmin.stats.weekly.title'),
+                                        children: (
+                                            <table
+                                                style={{
+                                                    width: '100%',
+                                                    borderCollapse: 'collapse',
+                                                }}
+                                            >
+                                                <tbody>
+                                                    <tr>
+                                                        <td
+                                                            style={{
+                                                                padding: '8px 8px',
+                                                                color: token.colorTextSecondary,
+                                                            }}
+                                                        >
+                                                            {gLang(
+                                                                'shopAdmin.stats.weekly.totalPurchases'
+                                                            )}
+                                                        </td>
+                                                        <td style={{ padding: '8px 8px' }}>
+                                                            {weeklyStats?.totalPurchases ?? 0}
+                                                        </td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td
+                                                            style={{
+                                                                padding: '8px 8px',
+                                                                color: token.colorTextSecondary,
+                                                            }}
+                                                        >
+                                                            {gLang(
+                                                                'shopAdmin.stats.weekly.totalSpent'
+                                                            )}
+                                                        </td>
+                                                        <td style={{ padding: '8px 8px' }}>
+                                                            {weeklyStats?.totalEBalanceSpent ?? 0}
+                                                        </td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td
+                                                            style={{
+                                                                padding: '8px 8px',
+                                                                color: token.colorTextSecondary,
+                                                            }}
+                                                        >
+                                                            {gLang(
+                                                                'shopAdmin.stats.weekly.topItem'
+                                                            )}
+                                                        </td>
+                                                        <td style={{ padding: '8px 8px' }}>
+                                                            {weeklyStats?.topItem
+                                                                ? (() => {
+                                                                      const top =
+                                                                          weeklyStats?.topItem;
+                                                                      if (!top) return null;
+                                                                      const found = products.find(
+                                                                          p =>
+                                                                              Number(
+                                                                                  (p as any).id ??
+                                                                                      (p as any).ID
+                                                                              ) === top.itemId
+                                                                      );
+                                                                      const title =
+                                                                          found?.title ||
+                                                                          top.title ||
+                                                                          '';
+                                                                      return `${title} x${top.quantity}`;
+                                                                  })()
+                                                                : gLang(
+                                                                      'shopAdmin.stats.weekly.none'
+                                                                  )}
+                                                        </td>
+                                                    </tr>
+                                                </tbody>
+                                            </table>
+                                        ),
+                                    },
+                                ]}
+                            />
                         </div>
                     )}
-                </Modal>
+                </ResponsiveModal>
 
                 {/* 工具弹窗已移除，改为二次确认直接执行 */}
             </>
-        </div>
+        </AdminPage>
     );
 }

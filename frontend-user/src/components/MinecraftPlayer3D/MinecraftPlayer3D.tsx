@@ -586,7 +586,7 @@ const MinecraftPlayer3D: React.FC<MinecraftPlayer3DProps> = ({
     const getPositionStyles = (): React.CSSProperties => {
         const baseStyle: React.CSSProperties = {
             position: 'fixed',
-            zIndex: 10,
+            zIndex: 'var(--ec-z-sticky)',
             pointerEvents: interactive ? 'auto' : 'none',
             cursor: interactive ? 'grab' : 'default',
         };

@@ -3,23 +3,24 @@
  */
 import React, { useState, useEffect, useRef } from 'react';
 import {
+    App,
     Tabs,
     Card,
     Table,
     Form,
     Input,
     Button,
-    message,
     Space,
     Typography,
     AutoComplete,
     Popconfirm,
-    Modal,
     InputNumber,
 } from 'antd';
 import { PlusOutlined, UploadOutlined } from '@ant-design/icons';
-import axiosInstance from '@common/axiosConfig';
+import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
+import { AdminPage } from '@common/components/PageLayout';
+import { ResponsiveModal } from '@common/components/Overlay';
 
 interface TlgiftLog {
     id: number;
@@ -48,6 +49,12 @@ interface TlgiftItemRow {
     json?: string | null;
 }
 
+type TlgiftResponse<T = unknown> = {
+    EPF_code?: number;
+    EPF_description?: string;
+    data?: T;
+};
+
 const TlgiftMall: React.FC = () => {
     const [logs, setLogs] = useState<TlgiftLog[]>([]);
     const [queryOpenid, setQueryOpenid] = useState('');
@@ -71,19 +78,24 @@ const TlgiftMall: React.FC = () => {
     } | null>(null);
     const [uploadCsvLoading, setUploadCsvLoading] = useState(false);
     const uploadCsvInputRef = useRef<HTMLInputElement>(null);
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
 
     const loadAliases = async () => {
-        const res = await axiosInstance.get('/tlgift/aliases');
-        if (res.data?.EPF_code === 200 && res.data?.data) setAliases(res.data.data);
+        const res = await fetchData<TlgiftResponse<AliasItem[]>>({
+            url: '/tlgift/aliases',
+            method: 'GET',
+        });
+        if (res.EPF_code === 200 && res.data) setAliases(res.data);
     };
 
     const loadItems = async () => {
         setItemsLoading(true);
         try {
-            const res = await axiosInstance.get('/tlgift/items');
-            if (res.data?.EPF_code === 200 && Array.isArray(res.data?.data))
-                setItems(res.data.data);
+            const res = await fetchData<TlgiftResponse<TlgiftItemRow[]>>({
+                url: '/tlgift/items',
+                method: 'GET',
+            });
+            if (res.EPF_code === 200 && Array.isArray(res.data)) setItems(res.data);
             else setItems([]);
         } catch {
             setItems([]);
@@ -110,8 +122,12 @@ const TlgiftMall: React.FC = () => {
         }
         setLoading(true);
         try {
-            const res = await axiosInstance.get('/tlgift/logs', { params: { openid: o } });
-            if (res.data?.EPF_code === 200 && res.data?.data) setLogs(res.data.data);
+            const res = await fetchData<TlgiftResponse<TlgiftLog[]>>({
+                url: '/tlgift/logs',
+                method: 'GET',
+                data: { openid: o },
+            });
+            if (res.EPF_code === 200 && res.data) setLogs(res.data);
             else setLogs([]);
         } catch {
             setLogs([]);
@@ -127,15 +143,19 @@ const TlgiftMall: React.FC = () => {
             return;
         }
         try {
-            const res = await axiosInstance.put('/tlgift/balance', {
-                openid: openidStr,
-                amount: v.amount,
+            const res = await fetchData<TlgiftResponse>({
+                url: '/tlgift/balance',
+                method: 'PUT',
+                data: {
+                    openid: openidStr,
+                    amount: v.amount,
+                },
             });
-            if (res.data?.EPF_code === 200) {
+            if (res.EPF_code === 200) {
                 messageApi.success(gLang('tlgiftAdmin.balanceUpdated'));
                 (balanceForm as unknown as { resetFields: () => void }).resetFields();
             } else {
-                messageApi.error(res.data?.EPF_description || gLang('tlgiftAdmin.failed'));
+                messageApi.error(res.EPF_description || gLang('tlgiftAdmin.failed'));
             }
         } catch (e: any) {
             messageApi.error(
@@ -153,13 +173,17 @@ const TlgiftMall: React.FC = () => {
         }
         setAliasLoading(true);
         try {
-            const res = await axiosInstance.post('/tlgift/aliases', { alias: a, openid: o });
-            if (res.data?.EPF_code === 200) {
+            const res = await fetchData<TlgiftResponse>({
+                url: '/tlgift/aliases',
+                method: 'POST',
+                data: { alias: a, openid: o },
+            });
+            if (res.EPF_code === 200) {
                 messageApi.success(gLang('tlgiftAdmin.added'));
                 (aliasForm as unknown as { resetFields: () => void }).resetFields();
                 loadAliases();
             } else {
-                messageApi.error(res.data?.EPF_description || gLang('tlgiftAdmin.failed'));
+                messageApi.error(res.EPF_description || gLang('tlgiftAdmin.failed'));
             }
         } catch (e: any) {
             messageApi.error(
@@ -172,12 +196,15 @@ const TlgiftMall: React.FC = () => {
 
     const onDeleteAlias = async (alias: string) => {
         try {
-            const res = await axiosInstance.delete(`/tlgift/aliases/${encodeURIComponent(alias)}`);
-            if (res.data?.EPF_code === 200) {
+            const res = await fetchData<TlgiftResponse>({
+                url: `/tlgift/aliases/${encodeURIComponent(alias)}`,
+                method: 'DELETE',
+            });
+            if (res.EPF_code === 200) {
                 messageApi.success(gLang('tlgiftAdmin.deleted'));
                 loadAliases();
             } else {
-                messageApi.error(res.data?.EPF_description || gLang('tlgiftAdmin.failed'));
+                messageApi.error(res.EPF_description || gLang('tlgiftAdmin.failed'));
             }
         } catch (e: any) {
             messageApi.error(
@@ -223,9 +250,10 @@ const TlgiftMall: React.FC = () => {
         setItemSubmitLoading(true);
         try {
             if (itemEditId) {
-                const res = await axiosInstance.put(
-                    `/tlgift/items/${encodeURIComponent(itemEditId)}`,
-                    {
+                const res = await fetchData<TlgiftResponse>({
+                    url: `/tlgift/items/${encodeURIComponent(itemEditId)}`,
+                    method: 'PUT',
+                    data: {
                         title: v.title,
                         price: v.price,
                         total_limit: v.total_limit,
@@ -233,32 +261,36 @@ const TlgiftMall: React.FC = () => {
                         user_limit: v.user_limit,
                         sales: v.sales,
                         json: v.json || undefined,
-                    }
-                );
-                if (res.data?.EPF_code === 200) {
+                    },
+                });
+                if (res.EPF_code === 200) {
                     messageApi.success(gLang('tlgiftAdmin.updated'));
                     setItemModalOpen(false);
                     loadItems();
                 } else {
-                    messageApi.error(res.data?.EPF_description || gLang('tlgiftAdmin.failed'));
+                    messageApi.error(res.EPF_description || gLang('tlgiftAdmin.failed'));
                 }
             } else {
-                const res = await axiosInstance.post('/tlgift/items', {
-                    id: v.id,
-                    title: v.title,
-                    price: v.price,
-                    total_limit: v.total_limit,
-                    person_limit: v.person_limit,
-                    user_limit: v.user_limit,
-                    sales: v.sales ?? 0,
-                    json: v.json || undefined,
+                const res = await fetchData<TlgiftResponse>({
+                    url: '/tlgift/items',
+                    method: 'POST',
+                    data: {
+                        id: v.id,
+                        title: v.title,
+                        price: v.price,
+                        total_limit: v.total_limit,
+                        person_limit: v.person_limit,
+                        user_limit: v.user_limit,
+                        sales: v.sales ?? 0,
+                        json: v.json || undefined,
+                    },
                 });
-                if (res.data?.EPF_code === 200) {
+                if (res.EPF_code === 200) {
                     messageApi.success(gLang('tlgiftAdmin.added'));
                     setItemModalOpen(false);
                     loadItems();
                 } else {
-                    messageApi.error(res.data?.EPF_description || gLang('tlgiftAdmin.failed'));
+                    messageApi.error(res.EPF_description || gLang('tlgiftAdmin.failed'));
                 }
             }
         } catch (e: any) {
@@ -272,12 +304,15 @@ const TlgiftMall: React.FC = () => {
 
     const onDeleteItem = async (id: string) => {
         try {
-            const res = await axiosInstance.delete(`/tlgift/items/${encodeURIComponent(id)}`);
-            if (res.data?.EPF_code === 200) {
+            const res = await fetchData<TlgiftResponse>({
+                url: `/tlgift/items/${encodeURIComponent(id)}`,
+                method: 'DELETE',
+            });
+            if (res.EPF_code === 200) {
                 messageApi.success(gLang('tlgiftAdmin.deleted'));
                 loadItems();
             } else {
-                messageApi.error(res.data?.EPF_description || gLang('tlgiftAdmin.failed'));
+                messageApi.error(res.EPF_description || gLang('tlgiftAdmin.failed'));
             }
         } catch (e: any) {
             messageApi.error(
@@ -510,7 +545,8 @@ const TlgiftMall: React.FC = () => {
                 ]}
                 pagination={{ pageSize: 20 }}
             />
-            <Modal
+            <ResponsiveModal
+                size="compact"
                 title={
                     itemEditId
                         ? gLang('tlgiftAdmin.itemModalEdit')
@@ -520,10 +556,9 @@ const TlgiftMall: React.FC = () => {
                 onCancel={() => setItemModalOpen(false)}
                 onOk={onItemModalOk}
                 confirmLoading={itemSubmitLoading}
-                width={520}
-                destroyOnClose
             >
                 <Form
+                    preserve={false}
                     form={itemForm}
                     layout="vertical"
                     initialValues={{ sales: 0, total_limit: 0, person_limit: 0, user_limit: 0 }}
@@ -571,24 +606,28 @@ const TlgiftMall: React.FC = () => {
                         />
                     </Form.Item>
                 </Form>
-            </Modal>
-            <Modal
+            </ResponsiveModal>
+            <ResponsiveModal
+                size="compact"
                 title={gLang('tlgiftAdmin.loadCsvModalTitle')}
                 open={loadCsvModalOpen}
                 onCancel={() => !loadCsvLoading && setLoadCsvModalOpen(false)}
                 onOk={async () => {
                     setLoadCsvLoading(true);
                     try {
-                        const res = await axiosInstance.post('/tlgift/items/load-from-csv');
-                        if (res.data?.EPF_code === 200) {
+                        const res = await fetchData<TlgiftResponse>({
+                            url: '/tlgift/items/load-from-csv',
+                            method: 'POST',
+                        });
+                        if (res.EPF_code === 200) {
                             messageApi.success(
-                                res.data?.EPF_description ?? gLang('tlgiftAdmin.loadCsvSuccess')
+                                res.EPF_description ?? gLang('tlgiftAdmin.loadCsvSuccess')
                             );
                             setLoadCsvModalOpen(false);
                             loadItems();
                         } else {
                             messageApi.error(
-                                res.data?.EPF_description ?? gLang('tlgiftAdmin.loadCsvFailed')
+                                res.EPF_description ?? gLang('tlgiftAdmin.loadCsvFailed')
                             );
                         }
                     } catch (e: unknown) {
@@ -604,8 +643,9 @@ const TlgiftMall: React.FC = () => {
                 okText={gLang('tlgiftAdmin.loadCsvOk')}
             >
                 <Typography.Paragraph>{gLang('tlgiftAdmin.loadCsvConfirm')}</Typography.Paragraph>
-            </Modal>
-            <Modal
+            </ResponsiveModal>
+            <ResponsiveModal
+                size="compact"
                 title={gLang('tlgiftAdmin.uploadCsvModalTitle')}
                 open={uploadCsvModalOpen}
                 onCancel={() => {
@@ -618,19 +658,23 @@ const TlgiftMall: React.FC = () => {
                     if (!uploadCsvPending) return;
                     setUploadCsvLoading(true);
                     try {
-                        const res = await axiosInstance.post('/tlgift/items/upload-csv', {
-                            csvContent: uploadCsvPending.content,
+                        const res = await fetchData<TlgiftResponse>({
+                            url: '/tlgift/items/upload-csv',
+                            method: 'POST',
+                            data: {
+                                csvContent: uploadCsvPending.content,
+                            },
                         });
-                        if (res.data?.EPF_code === 200) {
+                        if (res.EPF_code === 200) {
                             messageApi.success(
-                                res.data?.EPF_description ?? gLang('tlgiftAdmin.uploadCsvSuccess')
+                                res.EPF_description ?? gLang('tlgiftAdmin.uploadCsvSuccess')
                             );
                             setUploadCsvModalOpen(false);
                             setUploadCsvPending(null);
                             loadItems();
                         } else {
                             messageApi.error(
-                                res.data?.EPF_description ?? gLang('tlgiftAdmin.uploadCsvFailed')
+                                res.EPF_description ?? gLang('tlgiftAdmin.uploadCsvFailed')
                             );
                         }
                     } catch (e: unknown) {
@@ -650,7 +694,7 @@ const TlgiftMall: React.FC = () => {
                         ? gLang('tlgiftAdmin.uploadCsvConfirm', { name: uploadCsvPending.name })
                         : gLang('tlgiftAdmin.uploadCsvConfirm', { name: '' })}
                 </Typography.Paragraph>
-            </Modal>
+            </ResponsiveModal>
         </Card>
     );
 
@@ -716,8 +760,11 @@ const TlgiftMall: React.FC = () => {
     );
 
     return (
-        <Space direction="vertical" style={{ width: '100%' }}>
-            {contextHolder}
+        <AdminPage
+            variant="wide"
+            title={gLang('utilityTools.tlgift.title')}
+            description={gLang('utilityTools.tlgift.desc')}
+        >
             <Tabs
                 items={[
                     { key: 'logs', label: gLang('tlgiftAdmin.tabLabelLogs'), children: tabLogs },
@@ -726,7 +773,7 @@ const TlgiftMall: React.FC = () => {
                     { key: 'alias', label: gLang('tlgiftAdmin.tabLabelAlias'), children: tabAlias },
                 ]}
             />
-        </Space>
+        </AdminPage>
     );
 };
 

@@ -69,7 +69,7 @@ const SummaryTagButton: React.FC<{ chip: SummaryChip }> = ({ chip }) => (
                 />
             ) : null}
             <span>{chip.label}</span>
-            <Text type="secondary" style={{ fontSize: 11 }}>
+            <Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                 {chip.count}
             </Text>
         </Space>
@@ -78,10 +78,10 @@ const SummaryTagButton: React.FC<{ chip: SummaryChip }> = ({ chip }) => (
 
 const SummaryMetric: React.FC<{ label: string; value: number }> = ({ label, value }) => (
     <Space size={4}>
-        <Text type="secondary" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>
+        <Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)', whiteSpace: 'nowrap' }}>
             {label}
         </Text>
-        <Text strong style={{ fontSize: 13 }}>
+        <Text strong style={{ fontSize: 'var(--ec-font-sm)' }}>
             {value}
         </Text>
     </Space>
@@ -93,27 +93,31 @@ const TagRow: React.FC<{ label: string; chips: SummaryChip[]; hiddenChips?: Summ
     hiddenChips,
 }) => (
     <Flex align="center" gap={6} wrap="wrap">
-        <Text type="secondary" style={{ fontSize: 12, whiteSpace: 'nowrap', flexShrink: 0 }}>
+        <Text
+            type="secondary"
+            style={{ fontSize: 'var(--ec-font-xs)', whiteSpace: 'nowrap', flexShrink: 0 }}
+        >
             {label}
         </Text>
         {chips.length > 0 ? (
             chips.map(chip => <SummaryTagButton chip={chip} key={chip.key} />)
         ) : (
-            <Text type="secondary" style={{ fontSize: 12 }}>
+            <Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                 —
             </Text>
         )}
         {hiddenChips && hiddenChips.length > 0 ? (
             <Popover
                 trigger="click"
-                placement="bottom"
-                content={(
+                placement="bottomLeft"
+                destroyOnHidden
+                content={
                     <Flex gap={6} wrap="wrap" style={{ maxWidth: 320 }}>
                         {hiddenChips.map(chip => (
                             <SummaryTagButton chip={chip} key={chip.key} />
                         ))}
                     </Flex>
-                )}
+                }
             >
                 <Button type="link" size="small" style={{ padding: 0, height: 'auto' }}>
                     +{hiddenChips.length}
@@ -166,10 +170,26 @@ const FeedbackTableSummary: React.FC<FeedbackTableSummaryProps> = ({
         }));
     };
 
-    const publicVisible = getVisibleTagStats(summary.publicTags, publicTagIds ?? [], maxTagsPerSection);
-    const internalVisible = getVisibleTagStats(summary.internalTags, internalTagIds ?? [], maxTagsPerSection);
-    const developerVisible = getVisibleTagStats(summary.developerTags, developerTagIds ?? [], maxTagsPerSection);
-    const progressVisible = getVisibleTagStats(sortedProgressTags, progressTagIds ?? [], maxTagsPerSection);
+    const publicVisible = getVisibleTagStats(
+        summary.publicTags,
+        publicTagIds ?? [],
+        maxTagsPerSection
+    );
+    const internalVisible = getVisibleTagStats(
+        summary.internalTags,
+        internalTagIds ?? [],
+        maxTagsPerSection
+    );
+    const developerVisible = getVisibleTagStats(
+        summary.developerTags,
+        developerTagIds ?? [],
+        maxTagsPerSection
+    );
+    const progressVisible = getVisibleTagStats(
+        sortedProgressTags,
+        progressTagIds ?? [],
+        maxTagsPerSection
+    );
 
     const publicChips = buildChips(
         'public',

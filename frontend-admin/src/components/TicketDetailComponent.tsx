@@ -1,18 +1,16 @@
 // noinspection SpellCheckingInspection
 
-import React, { ReactNode, useEffect, useState } from 'react';
-import dayjs from 'dayjs';
+import React, { ReactNode, useEffect, useMemo, useState } from 'react';
 
 import {
+    App,
     Button,
     ConfigProvider,
     Descriptions,
     Flex,
-    Image,
     Input,
     Skeleton,
     Space,
-    Spin,
     Statistic,
     Steps,
     Tag,
@@ -20,13 +18,19 @@ import {
     Tooltip,
     Popover,
     Typography,
-    Modal,
-    message,
+    Alert,
+    Grid,
+    theme,
 } from 'antd';
-import { EditOutlined, EyeOutlined, UserOutlined } from '@ant-design/icons';
+import {
+    CheckCircleFilled,
+    ClockCircleOutlined,
+    EditOutlined,
+    EyeOutlined,
+    UserOutlined,
+} from '@ant-design/icons';
 import OpenIDPanel from '../pages/admin/ticket/ticket-operate/components/openid-panel/OpenIDPanel';
 import { gLang } from '@common/language';
-import VideoPlayerComponent from './VideoPlayerComponent';
 import { fetchData } from '@common/axiosConfig';
 import {
     ltransTicketDetailDotColor,
@@ -39,7 +43,7 @@ import {
 } from '@common/languageTrans';
 import { getMessageStyleConfig } from '@ecuc/shared/constants/system-message.constants';
 import { SystemMessageDisplay } from '@common/components/SystemMessageDisplay';
-import { generateTemporaryUrl } from '@common/utils/uploadUtils';
+import { AttachmentPreview } from '@common/components/AttachmentPreview';
 import { isValidOpenid } from '@common/utils/openidUtils';
 import HTMLComponent from './HtmlComponent';
 import { ArrowUpOutlined, DeleteOutlined } from '@ant-design/icons';
@@ -53,6 +57,48 @@ import {
 } from '@ecuc/shared/types/ticket.types';
 import { TICKET_TYPES_OWN_STATUS_FLOW } from '@ecuc/shared/constants/ticket.constants';
 import MonthlyLinkVideoModal from '../pages/admin/media/components/MonthlyLinkVideoModal';
+// 抖音作品链接解析按钮（与 B 站 BV 预览同模式）
+import { extractDouyinAwemeId, extractDouyinUrlFromText } from '@common/utils/mediaVideoLink';
+import { usePlayerBasicCache } from '@common/hooks/usePlayerBasicCache';
+import { useOpenidNotes } from '@common/hooks/useOpenidNotes';
+import { TimeConverter } from '@common/components/TimeConverter';
+import { mergeTicketTopNotes } from '../utils/ticketTopNotes';
+import {
+    getSpecialTicketChannel,
+    isSpecialTicketChannel,
+    SPECIAL_TICKET_UI_COPY,
+} from '@ecuc/shared/constants/special-ticket-channel.constants';
+import { ResponsiveModal, ResponsiveDrawer } from '@common/components/Overlay';
+import { sanitizeUserHtml } from '@common/utils/sanitizeUserHtml';
+
+interface InitiatorReputationWarning {
+    score: number;
+    hasDeduction: boolean;
+    latestDeduction?: {
+        delta: number;
+        reason: string;
+        createdAt?: string;
+    };
+}
+
+interface ReputationLogItem {
+    delta?: number;
+    scoreBefore?: number;
+    scoreAfter?: number;
+    reason?: string;
+    createdAt?: string;
+}
+
+const inlineAlertContentStyle: React.CSSProperties = {
+    minWidth: 0,
+    width: '100%',
+};
+
+const wrappingTextStyle: React.CSSProperties = {
+    minWidth: 0,
+    overflowWrap: 'anywhere',
+    wordBreak: 'break-word',
+};
 
 const TicketDetailComponent: React.FC<{
     ticket?: Ticket;
@@ -62,15 +108,100 @@ const TicketDetailComponent: React.FC<{
     onExecuteAIAction?: (actionJson: string) => void;
 }> = ({ ticket, isAdmin, onRefresh, onApplyAIDraft, onExecuteAIAction }) => {
     const { Paragraph, Text } = Typography;
+    const { token } = theme.useToken();
+    const screens = Grid.useBreakpoint();
+    const isMobile = !screens.sm;
+    const noteEcid =
+        isAdmin && ticket
+            ? isSpecialTicketChannel(ticket.type)
+                ? ticket.initiator || ticket.target || undefined
+                : ticket.initiator || undefined
+            : undefined;
+    const noteOpenid = isAdmin && ticket?.creator_openid ? ticket.creator_openid : undefined;
+    const { player: ticketPlayerBasic } = usePlayerBasicCache(noteEcid);
+    const { notes: creatorOpenidNotes } = useOpenidNotes(noteOpenid);
+    const ticketNotes = useMemo(() => {
+        const playerNotes =
+            ticketPlayerBasic && ticketPlayerBasic.ecid === noteEcid
+                ? ticketPlayerBasic.ticket_notes
+                : [];
+        return mergeTicketTopNotes(playerNotes, creatorOpenidNotes);
+    }, [creatorOpenidNotes, noteEcid, ticketPlayerBasic]);
 
-    const [messageApi, contextHolder] = message.useMessage();
-    const [modal, modalContextHolder] = Modal.useModal();
+    const { message: messageApi } = App.useApp();
+    const { modal } = App.useApp();
     const [revokeModalVisible, setRevokeModalVisible] = useState(false);
     const [revokeId, setRevokeId] = useState<number | null>(null);
     const [openidModalVisible, setOpenidModalVisible] = useState(false);
     const [currentOpenid, setCurrentOpenid] = useState<string>('');
+    const [initiatorReputationWarning, setInitiatorReputationWarning] =
+        useState<InitiatorReputationWarning | null>(null);
 
+    useEffect(() => {
+        if (!isAdmin || !noteEcid) {
+            setInitiatorReputationWarning(null);
+            return;
+        }
 
+        let cancelled = false;
+        const fetchInitiatorReputation = async () => {
+            try {
+                const data = await fetchData<{
+                    EPF_code?: number;
+                    reputation?: { score?: number };
+                    logs?: ReputationLogItem[];
+                }>({
+                    url: `/ticket-reputation/admin/player/${noteEcid}`,
+                    method: 'GET',
+                    data: { limit: 100 },
+                });
+                if (cancelled) return;
+
+                const reputation = data?.reputation;
+                if (data?.EPF_code !== 200 || !reputation) {
+                    setInitiatorReputationWarning(null);
+                    return;
+                }
+
+                const logs: ReputationLogItem[] = Array.isArray(data.logs) ? data.logs : [];
+                const latestDeduction = logs.find(
+                    log =>
+                        Number(log.delta ?? 0) < 0 ||
+                        Number(log.scoreAfter ?? 0) < Number(log.scoreBefore ?? 0)
+                );
+                const score = Number(reputation.score ?? 100);
+
+                setInitiatorReputationWarning(
+                    score !== 100 || latestDeduction
+                        ? {
+                              score,
+                              hasDeduction: Boolean(latestDeduction),
+                              latestDeduction: latestDeduction
+                                  ? {
+                                        delta: Number(
+                                            latestDeduction.delta ??
+                                                Number(latestDeduction.scoreAfter ?? 0) -
+                                                    Number(latestDeduction.scoreBefore ?? 0)
+                                        ),
+                                        reason: latestDeduction.reason || '',
+                                        createdAt: latestDeduction.createdAt,
+                                    }
+                                  : undefined,
+                          }
+                        : null
+                );
+            } catch {
+                if (!cancelled) {
+                    setInitiatorReputationWarning(null);
+                }
+            }
+        };
+
+        fetchInitiatorReputation();
+        return () => {
+            cancelled = true;
+        };
+    }, [isAdmin, noteEcid]);
 
     const handleOpenOpenidModal = (openid: string) => {
         setCurrentOpenid(openid);
@@ -108,6 +239,8 @@ const TicketDetailComponent: React.FC<{
     };
     const [modalOpen, setModalOpen] = useState(false);
     const [bv, setBv] = useState<string | null>(null);
+    const [awemeId, setAwemeId] = useState<string | null>(null);
+    const [douyinUrl, setDouyinUrl] = useState<string | null>(null);
 
     const [editNoteModalVisible, setEditNoteModalVisible] = useState(false);
     const [editingNoteDetail, setEditingNoteDetail] = useState<TicketDetail | null>(null);
@@ -316,6 +449,58 @@ const TicketDetailComponent: React.FC<{
 
     const { steps, current, status = 'wait' } = generateSteps(ticket);
 
+    const renderRelatedReportWarning = (): ReactNode => {
+        if (
+            !isAdmin ||
+            !ticket ||
+            ticket.type !== TicketType.Argument ||
+            !ticket.related_report_warnings?.length
+        ) {
+            return null;
+        }
+
+        const warningContent = (
+            <Space direction="vertical" size={4} style={{ width: '100%' }}>
+                <Text strong>
+                    {gLang('ticketDetail.relatedReportWarning.title', {
+                        count: ticket.related_report_warnings.length,
+                    })}
+                </Text>
+                <Text>{gLang('ticketDetail.relatedReportWarning.desc')}</Text>
+                <Space direction="vertical" size={2} style={{ width: '100%' }}>
+                    {ticket.related_report_warnings.map(related => (
+                        <Text key={related.tid}>
+                            <Button
+                                type="link"
+                                size="small"
+                                style={{ padding: 0, height: 'auto', lineHeight: 1 }}
+                                onClick={() => {
+                                    const evt = new CustomEvent('openTidFromDetail', {
+                                        detail: { tid: related.tid },
+                                    });
+                                    window.dispatchEvent(evt);
+                                }}
+                            >
+                                {gLang('ticket.TID')}
+                                {related.tid}
+                            </Button>
+                            {` ${ltransTicketStatusForUser(
+                                related.status,
+                                undefined,
+                                true,
+                                TicketType.ReportPlayer
+                            )} / ${related.complete_time || gLang('time.unknown')} / ${
+                                related.title
+                            }`}
+                        </Text>
+                    ))}
+                </Space>
+            </Space>
+        );
+
+        return <Alert type="warning" showIcon message={warningContent} />;
+    };
+
     // 解析纯文本中的 1 开头六位数字为可点击的 TID 链接（仅管理员）
     const renderTextWithTidLinks = (text?: string, isTitle: boolean = false): ReactNode => {
         const raw = text ?? '';
@@ -366,41 +551,83 @@ const TicketDetailComponent: React.FC<{
 
         // 不在此处插入内联链接，统一在后续拆分渲染阶段处理
 
-        const displayedContentPattern =
-            />(https?:\/\/www\.bilibili\.com\/video\/BV([a-zA-Z0-9]+))</g;
-        if (displayedContentPattern.test(processed)) {
-            const bvs = processed
-                .match(displayedContentPattern)
-                ?.map(match =>
-                    match.replace(/>|</g, '').replace(/https?:\/\/www\.bilibili\.com\/video\//, '')
+        const previewButtons: ReactNode[] = [];
+
+        const bilibiliPattern = />(https?:\/\/(?:www\.)?bilibili\.com\/video\/(BV[a-zA-Z0-9]+))</g;
+        const biliMatches = processed.match(bilibiliPattern);
+        if (biliMatches) {
+            const bvs = biliMatches.map(match =>
+                match.replace(/>|</g, '').replace(/https?:\/\/(?:www\.)?bilibili\.com\/video\//, '')
+            );
+            bvs.forEach(id => {
+                previewButtons.push(
+                    <span key={`bv_${id}`} style={{ display: 'inline-flex', alignItems: 'center' }}>
+                        <span
+                            style={{ marginLeft: 8, cursor: 'pointer' }}
+                            onClick={() => {
+                                setAwemeId(null);
+                                setBv(id);
+                                setModalOpen(true);
+                            }}
+                        >
+                            <svg width="30" height="30" viewBox="0 0 1024 1024" fill="currentColor">
+                                <path d="M512 128C300.3 128 128 300.3 128 512s172.3 384 384 384 384-172.3 384-384S723.7 128 512 128zm0 704c-176.7 0-320-143.3-320-320s143.3-320 320-320 320 143.3 320 320-143.3 320-320 320zm0-480c-88.4 0-160 71.6-160 160s71.6 160 160 160 160-71.6 160-160-71.6-160-160-160zm0 256c-53 0-96-43-96-96s43-96 96-96 96 43 96 96-43 96-96 96z" />
+                            </svg>
+                        </span>
+                    </span>
                 );
+            });
+        }
+
+        const douyinPattern = />(https?:\/\/(?:[\w.-]+\.)?(?:douyin\.com|iesdouyin\.com)[^<\s]*)/g;
+        const douyinMatches = processed.match(douyinPattern);
+        if (douyinMatches) {
+            const urls = Array.from(
+                new Set(
+                    douyinMatches
+                        .map(match => {
+                            const raw = match.replace(/>|</g, '');
+                            return extractDouyinUrlFromText(raw) || raw;
+                        })
+                        .filter(Boolean)
+                )
+            );
+            urls.forEach(url => {
+                const id = extractDouyinAwemeId(url);
+                previewButtons.push(
+                    <span
+                        key={`dy_${id || url}`}
+                        style={{ display: 'inline-flex', alignItems: 'center' }}
+                    >
+                        <span
+                            style={{ marginLeft: 8, cursor: 'pointer' }}
+                            onClick={() => {
+                                setBv(null);
+                                if (id) {
+                                    setAwemeId(id);
+                                    setDouyinUrl(null);
+                                } else {
+                                    setAwemeId(null);
+                                    setDouyinUrl(url);
+                                }
+                                setModalOpen(true);
+                            }}
+                        >
+                            <svg width="30" height="30" viewBox="0 0 1024 1024" fill="currentColor">
+                                <path d="M512 128C300.3 128 128 300.3 128 512s172.3 384 384 384 384-172.3 384-384S723.7 128 512 128zm0 704c-176.7 0-320-143.3-320-320s143.3-320 320-320 320 143.3 320 320-143.3 320-320 320zm0-480c-88.4 0-160 71.6-160 160s71.6 160 160 160 160-71.6 160-160-71.6-160-160-160zm0 256c-53 0-96-43-96-96s43-96 96-96 96 43 96 96-43 96-96 96z" />
+                            </svg>
+                        </span>
+                    </span>
+                );
+            });
+        }
+
+        if (previewButtons.length > 0) {
             return (
                 <Space direction="horizontal" size="small" align="center">
                     <HTMLComponent content={processed} />
                     <Space direction="horizontal" size="small">
-                        {bvs?.map(bv => (
-                            <span
-                                key={`bv_${bv}`}
-                                style={{ display: 'inline-flex', alignItems: 'center' }}
-                            >
-                                <span
-                                    style={{ marginLeft: 8, cursor: 'pointer' }}
-                                    onClick={() => {
-                                        setModalOpen(true);
-                                        setBv(bv);
-                                    }}
-                                >
-                                    <svg
-                                        width="30"
-                                        height="30"
-                                        viewBox="0 0 1024 1024"
-                                        fill="currentColor"
-                                    >
-                                        <path d="M512 128C300.3 128 128 300.3 128 512s172.3 384 384 384 384-172.3 384-384S723.7 128 512 128zm0 704c-176.7 0-320-143.3-320-320s143.3-320 320-320 320 143.3 320 320-143.3 320-320 320zm0-480c-88.4 0-160 71.6-160 160s71.6 160 160 160 160-71.6 160-160-71.6-160-160-160zm0 256c-53 0-96-43-96-96s43-96 96-96 96 43 96 96-43 96-96 96z" />
-                                    </svg>
-                                </span>
-                            </span>
-                        ))}
+                        {previewButtons}
                     </Space>
                 </Space>
             );
@@ -420,7 +647,12 @@ const TicketDetailComponent: React.FC<{
                             const prevPart = parts[idx - 1] || '';
                             if (prevPart.includes(gLang('staff'))) {
                                 return (
-                                    <span key={`staff_${idx}_${part}`} dangerouslySetInnerHTML={{ __html: part }} />
+                                    <span
+                                        key={`staff_${idx}_${part}`}
+                                        dangerouslySetInnerHTML={{
+                                            __html: sanitizeUserHtml(part),
+                                        }}
+                                    />
                                 );
                             }
                             const tidNum = Number(hashMatch[1]);
@@ -461,7 +693,10 @@ const TicketDetailComponent: React.FC<{
                             );
                         }
                         return (
-                            <span key={`txt_${idx}`} dangerouslySetInnerHTML={{ __html: part }} />
+                            <span
+                                key={`txt_${idx}`}
+                                dangerouslySetInnerHTML={{ __html: sanitizeUserHtml(part) }}
+                            />
                         );
                     })}
                 </span>
@@ -473,9 +708,8 @@ const TicketDetailComponent: React.FC<{
 
     return (
         <>
-            {contextHolder}
-            {modalContextHolder}
-            <Modal
+            <ResponsiveModal
+                size="compact"
                 title={gLang('ticketDetail.revokeConfirmTitle')}
                 open={revokeModalVisible}
                 onOk={handleRevoke}
@@ -488,8 +722,9 @@ const TicketDetailComponent: React.FC<{
                 okButtonProps={{ danger: true }}
             >
                 <p>{gLang('ticketDetail.revokeConfirm')}</p>
-            </Modal>
-            <Modal
+            </ResponsiveModal>
+            <ResponsiveModal
+                size="compact"
                 title={gLang('ticketDetail.editNote')}
                 open={editNoteModalVisible}
                 onOk={handleEditNoteSubmit}
@@ -499,7 +734,6 @@ const TicketDetailComponent: React.FC<{
                 }}
                 okText={gLang('common.confirm')}
                 cancelText={gLang('common.cancel')}
-                destroyOnClose={true}
             >
                 <Input.TextArea
                     rows={6}
@@ -507,7 +741,7 @@ const TicketDetailComponent: React.FC<{
                     onChange={e => setEditNoteContent(e.target.value)}
                     placeholder={gLang('ticketDetail.internalNote')}
                 />
-            </Modal>
+            </ResponsiveModal>
             <Space style={{ width: '100%' }} vertical>
                 <Space size="small" wrap>
                     <Tag color={ltransTicketStatusColor(ticket?.status)}>
@@ -523,6 +757,9 @@ const TicketDetailComponent: React.FC<{
                     <Tag color={ltransTicketPriorityColor(ticket?.priority)}>
                         {ticket ? ltransTicketPriority(ticket.priority) : '...'}
                     </Tag>
+                    {ticket && isSpecialTicketChannel(ticket.type) && (
+                        <Tag color="red">{SPECIAL_TICKET_UI_COPY.specialTicketTag}</Tag>
+                    )}
                 </Space>
                 <Statistic
                     loading={!ticket}
@@ -531,6 +768,11 @@ const TicketDetailComponent: React.FC<{
                             // 反馈类型不显示 TID
                             ticket.type === TicketType.Feedback ? (
                                 ltransTicketType(ticket.type)
+                            ) : isSpecialTicketChannel(ticket.type) ? (
+                                gLang('ticket.TID') +
+                                ticket.tid +
+                                ' - ' +
+                                getSpecialTicketChannel(ticket.type)?.name
                             ) : (
                                 gLang('ticket.TID') +
                                 ticket.tid +
@@ -542,53 +784,198 @@ const TicketDetailComponent: React.FC<{
                         )
                     }
                     value={ticket ? (ticket.title ?? '') : 'Loading...'}
+                    valueStyle={{
+                        fontSize: isMobile ? 24 : 32,
+                        lineHeight: 1.32,
+                        overflowWrap: 'anywhere',
+                        wordBreak: 'break-word',
+                    }}
                     formatter={(val: any) => renderTextWithTidLinks(String(val), true)}
                 />
+                {renderRelatedReportWarning()}
                 {ticket && (
-                    <Descriptions>
-                        {![TicketType.Consultation].includes(ticket.type) && (
-                            <Descriptions.Item label={gLang('ticketList.account.' + ticket.type)}>
-                                {ticket.initiator == '' ? 'N/A' : ticket.initiator}
+                    <Descriptions column={isMobile ? 1 : undefined}>
+                        {isSpecialTicketChannel(ticket.type) && ticket.initiator && (
+                            <Descriptions.Item label={gLang('ticketList.account.special')}>
+                                {ticket.initiator}
                             </Descriptions.Item>
                         )}
-                        {[
-                            TicketType.ReportPlayer,
-                            TicketType.ReportStaff,
-                            TicketType.Others,
-                            TicketType.MediaMonthlyReport,
-                            TicketType.MediaAudit,
-                        ].includes(ticket.type) && (
-                            <Descriptions.Item label={gLang('ticketList.target.' + ticket.type)}>
-                                {ticket.target == ''
-                                    ? 'N/A'
-                                    : renderTextWithTidLinks(ticket.target)}
+                        {isSpecialTicketChannel(ticket.type) && ticket.target && (
+                            <Descriptions.Item label={gLang('ticketList.target.special')}>
+                                {renderTextWithTidLinks(ticket.target)}
                             </Descriptions.Item>
                         )}
-                        {ticket.type === TicketType.WikiBinding && (
-                            <Descriptions.Item label={gLang('ticketList.target.' + ticket.type)}>
-                                {(() => {
-                                    const wikiUsername = ticket.target || 'N/A';
-                                    // 从工单详情中提取WIKI用户ID
-                                    let wikiUserid: number | null = null;
-                                    if (ticket.details && ticket.details.length > 0) {
-                                        const firstDetail = ticket.details[0];
-                                        if (firstDetail && firstDetail.content) {
-                                            const useridMatch =
-                                                firstDetail.content.match(/WIKI用户ID:\s*(\d+)/);
-                                            if (useridMatch && useridMatch[1]) {
-                                                wikiUserid = parseInt(useridMatch[1], 10);
+                        {!isSpecialTicketChannel(ticket.type) &&
+                            ![TicketType.Consultation].includes(ticket.type) && (
+                                <Descriptions.Item
+                                    label={gLang('ticketList.account.' + ticket.type)}
+                                >
+                                    {ticket.initiator == '' ? 'N/A' : ticket.initiator}
+                                </Descriptions.Item>
+                            )}
+                        {!isSpecialTicketChannel(ticket.type) &&
+                            [
+                                TicketType.ReportPlayer,
+                                TicketType.ReportStaff,
+                                TicketType.Others,
+                                TicketType.MediaMonthlyReport,
+                                TicketType.MediaAudit,
+                            ].includes(ticket.type) && (
+                                <Descriptions.Item
+                                    label={gLang('ticketList.target.' + ticket.type)}
+                                >
+                                    {ticket.target == ''
+                                        ? 'N/A'
+                                        : renderTextWithTidLinks(ticket.target)}
+                                </Descriptions.Item>
+                            )}
+                        {!isSpecialTicketChannel(ticket.type) &&
+                            ticket.type === TicketType.WikiBinding && (
+                                <Descriptions.Item
+                                    label={gLang('ticketList.target.' + ticket.type)}
+                                >
+                                    {(() => {
+                                        const wikiUsername = ticket.target || 'N/A';
+                                        // 从工单详情中提取WIKI用户ID
+                                        let wikiUserid: number | null = null;
+                                        if (ticket.details && ticket.details.length > 0) {
+                                            const firstDetail = ticket.details[0];
+                                            if (firstDetail && firstDetail.content) {
+                                                const useridMatch =
+                                                    firstDetail.content.match(
+                                                        /WIKI用户ID:\s*(\d+)/
+                                                    );
+                                                if (useridMatch && useridMatch[1]) {
+                                                    wikiUserid = parseInt(useridMatch[1], 10);
+                                                }
                                             }
                                         }
-                                    }
-                                    return wikiUserid
-                                        ? `${wikiUsername} (ID: ${wikiUserid})`
-                                        : wikiUsername;
-                                })()}
-                            </Descriptions.Item>
-                        )}
+                                        return wikiUserid
+                                            ? `${wikiUsername} (ID: ${wikiUserid})`
+                                            : wikiUsername;
+                                    })()}
+                                </Descriptions.Item>
+                            )}
                     </Descriptions>
                 )}
-                <Steps current={current} status={status} items={steps} />
+                {isAdmin && ticketNotes.length > 0 && (
+                    <Space direction="vertical" size="small" style={{ width: '100%' }}>
+                        {ticketNotes.map(note => (
+                            <Alert
+                                key={note.note_id}
+                                message={
+                                    <Flex
+                                        align="center"
+                                        gap={6}
+                                        wrap="wrap"
+                                        style={inlineAlertContentStyle}
+                                    >
+                                        <Tag
+                                            color={note.note_scope === 'openid' ? 'blue' : 'purple'}
+                                            style={{ flexShrink: 0 }}
+                                        >
+                                            {gLang(
+                                                note.note_scope === 'openid'
+                                                    ? 'openidPanel.openidNoteLabel'
+                                                    : 'openidPanel.ecidNoteLabel'
+                                            )}
+                                        </Tag>
+                                        {note.openid_binding_status && (
+                                            <Tag
+                                                color={
+                                                    note.openid_binding_status === 'current'
+                                                        ? 'green'
+                                                        : 'default'
+                                                }
+                                                style={{ flexShrink: 0 }}
+                                            >
+                                                {gLang(
+                                                    note.openid_binding_status === 'current'
+                                                        ? 'openidPanel.currentBinding'
+                                                        : 'openidPanel.unboundBinding'
+                                                )}
+                                            </Tag>
+                                        )}
+                                        <Text style={wrappingTextStyle}>{note.note}</Text>
+                                        <Text disabled>
+                                            @ <TimeConverter utcTime={note.create_time} />
+                                        </Text>
+                                    </Flex>
+                                }
+                                type="info"
+                                showIcon
+                                style={{ width: '100%' }}
+                            />
+                        ))}
+                    </Space>
+                )}
+                {isAdmin && initiatorReputationWarning && (
+                    <Alert
+                        message={
+                            <Flex
+                                align="center"
+                                gap={6}
+                                wrap="wrap"
+                                style={inlineAlertContentStyle}
+                            >
+                                <Text strong style={{ flexShrink: 0 }}>
+                                    {gLang('ticketDetail.initiatorReputationWarningTitle')}
+                                </Text>
+                                <Text style={wrappingTextStyle}>
+                                    {gLang('ticketDetail.initiatorReputationCurrentScore', {
+                                        score: String(initiatorReputationWarning.score),
+                                    })}
+                                    {initiatorReputationWarning.hasDeduction
+                                        ? gLang('ticketDetail.initiatorReputationHasDeduction')
+                                        : gLang('ticketDetail.initiatorReputationNotFull')}
+                                </Text>
+                                {initiatorReputationWarning.latestDeduction && (
+                                    <>
+                                        <Text>
+                                            {gLang(
+                                                'ticketDetail.initiatorReputationLatestDeduction',
+                                                {
+                                                    delta: String(
+                                                        initiatorReputationWarning.latestDeduction
+                                                            .delta
+                                                    ),
+                                                }
+                                            )}
+                                        </Text>
+                                        {initiatorReputationWarning.latestDeduction.reason && (
+                                            <Text style={wrappingTextStyle}>
+                                                {gLang(
+                                                    'ticketDetail.initiatorReputationReasonPrefix'
+                                                )}
+                                                {initiatorReputationWarning.latestDeduction.reason}
+                                            </Text>
+                                        )}
+                                        {initiatorReputationWarning.latestDeduction.createdAt && (
+                                            <Text disabled>
+                                                @{' '}
+                                                <TimeConverter
+                                                    utcTime={
+                                                        initiatorReputationWarning.latestDeduction
+                                                            .createdAt
+                                                    }
+                                                />
+                                            </Text>
+                                        )}
+                                    </>
+                                )}
+                            </Flex>
+                        }
+                        type="warning"
+                        showIcon
+                        style={{ width: '100%' }}
+                    />
+                )}
+                <Steps
+                    current={current}
+                    status={status}
+                    items={steps}
+                    direction={isMobile ? 'vertical' : 'horizontal'}
+                />
 
                 <ConfigProvider
                     theme={{
@@ -745,10 +1132,44 @@ const TicketDetailComponent: React.FC<{
                                                                 {gLang('ticketDetail.internalNote')}
                                                             </Tag>
                                                         )}
+                                                        {detail.userReadStatus && (
+                                                            <Tooltip
+                                                                title={
+                                                                    detail.userReadStatus === 'READ'
+                                                                        ? gLang(
+                                                                              'ticketDetail.userReadStatus.read'
+                                                                          )
+                                                                        : gLang(
+                                                                              'ticketDetail.userReadStatus.unread'
+                                                                          )
+                                                                }
+                                                            >
+                                                                {detail.userReadStatus ===
+                                                                'READ' ? (
+                                                                    <CheckCircleFilled
+                                                                        aria-label={gLang(
+                                                                            'ticketDetail.userReadStatus.read'
+                                                                        )}
+                                                                        style={{
+                                                                            color: token.colorSuccess,
+                                                                        }}
+                                                                    />
+                                                                ) : (
+                                                                    <ClockCircleOutlined
+                                                                        aria-label={gLang(
+                                                                            'ticketDetail.userReadStatus.unread'
+                                                                        )}
+                                                                        style={{
+                                                                            color: token.colorWarning,
+                                                                        }}
+                                                                    />
+                                                                )}
+                                                            </Tooltip>
+                                                        )}
                                                         <Text
                                                             disabled
                                                             style={{
-                                                                fontSize: '12px',
+                                                                fontSize: 'var(--ec-font-xs)',
                                                                 color: '#999',
                                                             }}
                                                         >
@@ -778,7 +1199,8 @@ const TicketDetailComponent: React.FC<{
                                                                         icon={<DeleteOutlined />}
                                                                         style={{
                                                                             padding: '2px 4px',
-                                                                            fontSize: '12px',
+                                                                            fontSize:
+                                                                                'var(--ec-font-xs)',
                                                                             height: '20px',
                                                                             minWidth: '20px',
                                                                             color: '#999',
@@ -809,7 +1231,8 @@ const TicketDetailComponent: React.FC<{
                                                                             icon={<EditOutlined />}
                                                                             style={{
                                                                                 padding: '2px 4px',
-                                                                                fontSize: '12px',
+                                                                                fontSize:
+                                                                                    'var(--ec-font-xs)',
                                                                                 height: '20px',
                                                                                 minWidth: '20px',
                                                                                 color: '#999',
@@ -833,7 +1256,8 @@ const TicketDetailComponent: React.FC<{
                                                                             icon={<EyeOutlined />}
                                                                             style={{
                                                                                 padding: '2px 4px',
-                                                                                fontSize: '12px',
+                                                                                fontSize:
+                                                                                    'var(--ec-font-xs)',
                                                                                 height: '20px',
                                                                                 minWidth: '20px',
                                                                                 color: '#999',
@@ -1000,19 +1424,24 @@ const TicketDetailComponent: React.FC<{
                     )}
                 </ConfigProvider>
 
-                {modalOpen && bv && (
+                {modalOpen && (bv || awemeId || douyinUrl) && (
                     <MonthlyLinkVideoModal
                         bv={bv}
+                        awemeId={awemeId}
+                        douyinUrl={douyinUrl}
                         open={modalOpen}
                         onCancel={() => {
                             setModalOpen(false);
                             setBv(null);
+                            setAwemeId(null);
+                            setDouyinUrl(null);
                         }}
                     />
                 )}
 
                 {/* 确认执行AI操作建议（受控 Modal，继承主题以适配暗黑模式） */}
-                <Modal
+                <ResponsiveModal
+                    size="compact"
                     title={gLang('admin.ticketConfirmAiAction')}
                     open={aiConfirmOpen}
                     onOk={() => {
@@ -1030,111 +1459,24 @@ const TicketDetailComponent: React.FC<{
                     cancelText={gLang('cancel')}
                 >
                     {gLang('admin.ticketConfirmAiContent')}
-                </Modal>
+                </ResponsiveModal>
 
                 {/* OpenID面板模态框 */}
-                <Modal
+                <ResponsiveDrawer
+                    size="large"
                     title={`OpenID: ${currentOpenid}`}
                     open={openidModalVisible}
-                    onCancel={() => setOpenidModalVisible(false)}
+                    onClose={() => setOpenidModalVisible(false)}
                     footer={[
                         <Button key="close" onClick={() => setOpenidModalVisible(false)}>
                             {gLang('adminMain.jwt.closeButton')}
                         </Button>,
                     ]}
-                    width={1200}
-                    style={{ top: 20 }}
                 >
                     {currentOpenid && <OpenIDPanel openid={currentOpenid} defaultExpanded={true} />}
-                </Modal>
+                </ResponsiveDrawer>
             </Space>
         </>
-    );
-};
-
-const AttachmentPreview: React.FC<{ attachments: string[] }> = ({ attachments }) => {
-    const [urls, setUrls] = useState<{ [key: string]: string }>({});
-    const [loading, setLoading] = useState<boolean>(true);
-
-    useEffect(() => {
-        const fetchUrls = async () => {
-            const urlPromises =
-                attachments?.map(async attachment => {
-                    const fullUrl = `https://ec-user-center.oss-cn-hangzhou.aliyuncs.com/${attachment}`;
-                    const tempUrl = await generateTemporaryUrl(fullUrl);
-                    return { [attachment]: tempUrl };
-                }) || [];
-
-            const results = await Promise.all(urlPromises);
-            const urlMap = results.reduce((acc, urlObj) => ({ ...acc, ...urlObj }), {});
-            setUrls(urlMap);
-            setLoading(false);
-        };
-
-        fetchUrls();
-    }, [attachments]);
-
-    return (
-        <Flex wrap gap="small">
-            <Image.PreviewGroup>
-                {attachments?.map(attachment => {
-                    const lowerAttachment = attachment.toLowerCase();
-                    if (loading) {
-                        return <Spin key={attachment} />;
-                    } else if (lowerAttachment.match(/\.(mp4|mov|webm)$/)) {
-                        return (
-                            <VideoPlayerComponent
-                                key={attachment}
-                                src={urls[attachment] || ''}
-                                width={50}
-                                height={50}
-                            />
-                        );
-                    } else if (lowerAttachment.match(/\.(jpg|jpeg|png|gif|bmp|webp|svg)$/)) {
-                        return (
-                            <Image
-                                key={attachment}
-                                width={50}
-                                height={50}
-                                src={urls[attachment] || ''}
-                            />
-                        );
-                    } else {
-                        return (
-                            <Button
-                                type="dashed"
-                                key={attachment}
-                                style={{
-                                    whiteSpace: 'normal',
-                                    wordBreak: 'break-all',
-                                    height: 'auto',
-                                    lineHeight: 'normal',
-                                    padding: '8px',
-                                }}
-                                onClick={() => window.open(urls[attachment] || '', '_blank')}
-                            >
-                                {gLang('common.download')}{' '}
-                                {(() => {
-                                    const fileName = attachment.substring(
-                                        attachment.lastIndexOf('/') + 1
-                                    );
-                                    const pattern = /^(\d{14})_(.+)$/;
-                                    const match = fileName.match(pattern);
-                                    if (match) {
-                                        const dateTime = dayjs(match[1], 'YYYYMMDDHHmmss').format(
-                                            'YYYY-MM-DD HH:mm:ss'
-                                        );
-                                        return `[${dateTime}] ${match[2]}`;
-                                    } else {
-                                        return fileName;
-                                    }
-                                })()}
-                            </Button>
-                        );
-                    }
-                })}
-            </Image.PreviewGroup>
-        </Flex>
     );
 };
 

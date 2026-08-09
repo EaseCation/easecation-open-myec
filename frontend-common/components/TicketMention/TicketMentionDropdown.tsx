@@ -7,6 +7,7 @@ import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Spin, theme } from 'antd';
 import type { GlobalToken } from 'antd';
+
 import { gLang } from '../../language';
 import {
     useTicketMention,
@@ -85,14 +86,15 @@ const TicketMentionDropdown: React.FC<TicketMentionDropdownProps> = ({
         position: 'fixed',
         top: taRect.top + mention.position.top + mention.position.height + 4,
         left: taRect.left + mention.position.left,
-        zIndex: 1050,
+        zIndex: 'var(--ec-z-popover)',
         minWidth: 280,
         maxWidth: 420,
         maxHeight: 320,
         overflowY: 'auto',
         background: token.colorBgElevated,
         borderRadius: token.borderRadiusLG,
-        boxShadow: '0 6px 16px 0 rgba(0, 0, 0, 0.08), 0 3px 6px -4px rgba(0, 0, 0, 0.12), 0 9px 28px 8px rgba(0, 0, 0, 0.05)',
+        boxShadow:
+            '0 6px 16px 0 rgba(0, 0, 0, 0.08), 0 3px 6px -4px rgba(0, 0, 0, 0.12), 0 9px 28px 8px rgba(0, 0, 0, 0.05)',
         border: `1px solid ${token.colorBorderSecondary}`,
         padding: '4px 0',
         fontSize: token.fontSize,
@@ -101,11 +103,24 @@ const TicketMentionDropdown: React.FC<TicketMentionDropdownProps> = ({
     const content = (
         <div ref={dropdownRef} style={dropdownStyle}>
             {mention.loading && mention.candidates.length === 0 ? (
-                <div style={{ padding: '12px 16px', textAlign: 'center', color: token.colorTextTertiary }}>
-                    <Spin size="small" /> <span style={{ marginLeft: 8 }}>{gLang('feedback.ticketRefLoading')}</span>
+                <div
+                    style={{
+                        padding: '12px 16px',
+                        textAlign: 'center',
+                        color: token.colorTextTertiary,
+                    }}
+                >
+                    <Spin size="small" />{' '}
+                    <span style={{ marginLeft: 8 }}>{gLang('feedback.ticketRefLoading')}</span>
                 </div>
             ) : mention.candidates.length === 0 ? (
-                <div style={{ padding: '12px 16px', textAlign: 'center', color: token.colorTextTertiary }}>
+                <div
+                    style={{
+                        padding: '12px 16px',
+                        textAlign: 'center',
+                        color: token.colorTextTertiary,
+                    }}
+                >
                     {gLang('feedback.ticketRefNoResults')}
                 </div>
             ) : (
@@ -115,7 +130,9 @@ const TicketMentionDropdown: React.FC<TicketMentionDropdownProps> = ({
                         item={item}
                         isSelected={index === mention.selectedIndex}
                         onClick={() => mention.selectCandidate(item)}
-                        onMouseEnter={() => {/* selectedIndex 由键盘控制，鼠标悬停不切换 */}}
+                        onMouseEnter={() => {
+                            /* selectedIndex 由键盘控制，鼠标悬停不切换 */
+                        }}
                         token={token}
                     />
                 ))
@@ -149,10 +166,15 @@ const CandidateItem: React.FC<{
                 alignItems: 'center',
                 gap: 8,
                 background: isSelected ? selectedBg : 'transparent',
-                transition: 'background 0.15s',
+                transition:
+                    'background-color var(--motion-duration-fast) var(--motion-ease-standard)',
             }}
-            onMouseOver={e => (e.currentTarget.style.background = isSelected ? selectedBg : hoverBg)}
-            onMouseOut={e => (e.currentTarget.style.background = isSelected ? selectedBg : 'transparent')}
+            onMouseOver={e =>
+                (e.currentTarget.style.background = isSelected ? selectedBg : hoverBg)
+            }
+            onMouseOut={e =>
+                (e.currentTarget.style.background = isSelected ? selectedBg : 'transparent')
+            }
         >
             <span
                 style={{
@@ -166,7 +188,14 @@ const CandidateItem: React.FC<{
             <span style={{ color: token.colorPrimary, fontWeight: 500, flexShrink: 0 }}>
                 #{item.tid}
             </span>
-            <span style={{ color: token.colorText, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <span
+                style={{
+                    color: token.colorText,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                }}
+            >
                 {title}
             </span>
         </div>

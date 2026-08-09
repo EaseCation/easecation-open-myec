@@ -115,7 +115,8 @@ export default function TlgiftProductCard({
                 },
             }}
             style={{
-                transition: 'all 0.2s ease',
+                transition:
+                    'transform var(--motion-duration-fast) var(--motion-ease-standard), border-color var(--motion-duration-fast) var(--motion-ease-standard), box-shadow var(--motion-duration-fast) var(--motion-ease-standard), opacity var(--motion-duration-fast) var(--motion-ease-standard)',
                 position: 'relative',
                 border: `1px solid ${cardBorder}`,
                 borderColor: isHover && !soldOut ? cardHoverBorder : cardBorder,
@@ -124,8 +125,7 @@ export default function TlgiftProductCard({
                 width: screens.xs ? '100%' : 'auto',
                 boxShadow: isHover && !soldOut ? cardShadow : undefined,
                 transform: isHover && !soldOut ? 'translateY(-1px)' : undefined,
-                willChange: 'transform, box-shadow, border-color',
-                zIndex: isHover ? 1 : 0,
+                zIndex: isHover ? 'var(--ec-z-raised)' : 'var(--ec-z-base)',
                 background: cardBackground,
                 opacity: soldOut ? 0.65 : 1,
                 filter: soldOut ? 'grayscale(0.8)' : 'none',
@@ -139,7 +139,7 @@ export default function TlgiftProductCard({
                         left: 0,
                         right: 0,
                         bottom: 0,
-                        zIndex: 20,
+                        zIndex: 'var(--ec-z-front)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -147,7 +147,7 @@ export default function TlgiftProductCard({
                         borderRadius: 8,
                     }}
                 >
-                    <Text strong style={{ color: '#fff', fontSize: 16 }}>
+                    <Text strong style={{ color: '#fff', fontSize: 'var(--ec-font-md)' }}>
                         {gLang('tlgift.soldOut')}
                     </Text>
                 </div>
@@ -157,7 +157,7 @@ export default function TlgiftProductCard({
                     position: 'absolute',
                     top: screens.xs ? 6 : 6,
                     right: screens.xs ? 6 : 6,
-                    zIndex: 10,
+                    zIndex: 'var(--ec-z-raised)',
                     pointerEvents: 'none',
                     display: 'flex',
                     alignItems: 'center',
@@ -194,7 +194,7 @@ export default function TlgiftProductCard({
                         <h4
                             style={{
                                 margin: 0,
-                                fontSize: 13,
+                                fontSize: 'var(--ec-font-sm)',
                                 lineHeight: '1.3',
                                 overflow: 'hidden',
                                 textOverflow: 'ellipsis',
@@ -227,7 +227,7 @@ export default function TlgiftProductCard({
                         <h4
                             style={{
                                 margin: 0,
-                                fontSize: 15,
+                                fontSize: 'var(--ec-font-md)',
                                 whiteSpace: 'nowrap',
                                 overflow: 'hidden',
                                 textOverflow: 'ellipsis',
@@ -246,14 +246,14 @@ export default function TlgiftProductCard({
                     right: 8,
                     bottom: screens.xs ? 8 : 6,
                     color: salesColor,
-                    fontSize: 12,
+                    fontSize: 'var(--ec-font-xs)',
                     pointerEvents: 'none',
                     display: 'flex',
                     alignItems: 'center',
                     gap: 4,
                 }}
             >
-                <FireOutlined style={{ fontSize: 12, color: salesIconColor }} />
+                <FireOutlined style={{ fontSize: 'var(--ec-font-xs)', color: salesIconColor }} />
                 <span>{gLang('tlgift.soldCount', { count: String(product.sales) })}</span>
             </div>
             {onAddToCart && (
@@ -262,7 +262,7 @@ export default function TlgiftProductCard({
                         position: 'absolute',
                         left: 8,
                         bottom: screens.xs ? 8 : 6,
-                        zIndex: 10,
+                        zIndex: 'var(--ec-z-raised)',
                     }}
                     onClick={e => {
                         e.stopPropagation();

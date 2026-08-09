@@ -1,18 +1,19 @@
-import { useState, useEffect } from 'react';
+import { useSyncExternalStore } from 'react';
 
-const useIsPC = () => {
-    const [isPC, setIsPC] = useState(window.innerWidth >= 768);
+export const PC_MIN_VIEWPORT_WIDTH = 1200;
 
-    useEffect(() => {
-        const handleResize = () => {
-            setIsPC(window.innerWidth >= 1200);
-        };
+export const isPcViewportWidth = (width: number) => width >= PC_MIN_VIEWPORT_WIDTH;
 
-        window.addEventListener('resize', handleResize);
-        return () => window.removeEventListener('resize', handleResize);
-    }, []);
-
-    return isPC;
+const subscribeToViewport = (onStoreChange: () => void) => {
+    window.addEventListener('resize', onStoreChange);
+    return () => window.removeEventListener('resize', onStoreChange);
 };
+
+const getViewportSnapshot = () => isPcViewportWidth(window.innerWidth);
+
+const getServerSnapshot = () => false;
+
+const useIsPC = () =>
+    useSyncExternalStore(subscribeToViewport, getViewportSnapshot, getServerSnapshot);
 
 export default useIsPC;

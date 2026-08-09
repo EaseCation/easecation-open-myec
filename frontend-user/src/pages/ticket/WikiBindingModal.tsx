@@ -1,10 +1,11 @@
 // WIKI绑定验证码弹窗组件
 
 import React, { useEffect, useState } from 'react';
-import { Modal, Form, Button, Select, message, Typography, Alert } from 'antd';
+import { App, Form, Select, Typography, Alert } from 'antd';
 import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
 import { PlayerBindListData } from '@ecuc/shared/types/player.types';
+import { ResponsiveModal } from '@common/components/Overlay';
 
 const { Paragraph } = Typography;
 
@@ -29,7 +30,7 @@ const WikiBindingModal: React.FC<WikiBindingModalProps> = ({
     const [loading, setLoading] = useState(false);
     const [bindPlayers, setBindPlayers] = useState<PlayerBindListData[]>([]);
     const [vercodeResult, setVercodeResult] = useState<VercodeResponse | null>(null);
-    const [messageApi, messageContextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
 
     // 获取用户绑定的账号列表
     useEffect(() => {
@@ -82,14 +83,15 @@ const WikiBindingModal: React.FC<WikiBindingModalProps> = ({
 
     return (
         <>
-            {messageContextHolder}
-            <Modal
+            <ResponsiveModal
+                size="standard"
                 title={gLang('wikiBinding.getCode')}
                 open={isOpen}
                 onCancel={handleClose}
-                footer={null}
-                width={600}
-                destroyOnClose
+                onOk={() => form.submit()}
+                okText={gLang('wikiBinding.getCodeButton')}
+                cancelText={gLang('cancel')}
+                confirmLoading={loading}
             >
                 <Typography>
                     <Paragraph>{gLang('wikiBinding.modalDesc')}</Paragraph>
@@ -100,6 +102,7 @@ const WikiBindingModal: React.FC<WikiBindingModalProps> = ({
                         onFinish={handleGetVerificationCode}
                         autoComplete="off"
                         disabled={loading}
+                        preserve={false}
                     >
                         <Form.Item
                             name="ecid"
@@ -137,7 +140,7 @@ const WikiBindingModal: React.FC<WikiBindingModalProps> = ({
                                                 </strong>{' '}
                                                 <span
                                                     style={{
-                                                        fontSize: '24px',
+                                                        fontSize: 'var(--ec-font-xl)',
                                                         fontWeight: 'bold',
                                                         color: '#1890ff',
                                                     }}
@@ -152,15 +155,9 @@ const WikiBindingModal: React.FC<WikiBindingModalProps> = ({
                                 />
                             </Form.Item>
                         )}
-
-                        <Form.Item>
-                            <Button type="primary" htmlType="submit" loading={loading} block>
-                                {gLang('wikiBinding.getCodeButton')}
-                            </Button>
-                        </Form.Item>
                     </Form>
                 </Typography>
-            </Modal>
+            </ResponsiveModal>
         </>
     );
 };

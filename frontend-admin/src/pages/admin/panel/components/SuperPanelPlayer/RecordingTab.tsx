@@ -127,7 +127,7 @@ export const RecordingTab: React.FC<RecordingTabProps> = ({
                                                     width: '100%',
                                                     cursor: 'text',
                                                     resize: 'none',
-                                                    fontSize: '12px',
+                                                    fontSize: 'var(--ec-font-xs)',
                                                     fontFamily: 'monospace',
                                                 }}
                                                 onClick={e => {

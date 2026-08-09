@@ -7,6 +7,10 @@ interface AddProductModalProps {
     readonly onOk: (values: AddFormValues) => void;
     readonly confirmLoading: boolean;
     readonly spinRewardProductOptions?: SpinRewardProductOption[];
+    readonly priceLabelKey?: string;
+    readonly spinLotteryHintKey?: string;
+    readonly initialValues?: Partial<AddFormValues>;
+    readonly feedbackSeedMode?: boolean;
 }
 
 export default function AddProductModal({
@@ -15,6 +19,10 @@ export default function AddProductModal({
     onOk,
     confirmLoading,
     spinRewardProductOptions = [],
+    priceLabelKey,
+    spinLotteryHintKey,
+    initialValues = {},
+    feedbackSeedMode = false,
 }: AddProductModalProps) {
     return (
         <ProductFormModal
@@ -23,8 +31,11 @@ export default function AddProductModal({
             onSubmit={onOk as any}
             confirmLoading={confirmLoading}
             mode={'add'}
-            initialValues={{}}
+            initialValues={initialValues}
             spinRewardProductOptions={spinRewardProductOptions}
+            priceLabelKey={priceLabelKey}
+            spinLotteryHintKey={spinLotteryHintKey}
+            feedbackSeedMode={feedbackSeedMode}
         />
     );
 }

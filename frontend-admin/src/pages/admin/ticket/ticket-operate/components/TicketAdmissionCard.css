@@ -1,0 +1,117 @@
+.ticket-admission-card {
+    width: 100%;
+    border-color: var(--ec-border);
+    border-radius: var(--ec-radius-lg);
+    background: var(--ec-surface);
+    box-shadow: var(--ec-shadow-card);
+}
+
+.ticket-admission-card__title,
+.ticket-admission-card__header,
+.ticket-admission-card__intro,
+.ticket-admission-card__state {
+    display: flex;
+    align-items: center;
+}
+
+.ticket-admission-card__title {
+    gap: var(--ec-space-2);
+}
+
+.ticket-admission-card__header {
+    justify-content: space-between;
+    width: 100%;
+}
+
+.ticket-admission-card__header .ant-tag {
+    margin-inline-end: 0;
+}
+
+.ticket-admission-card__title-icon {
+    flex: none;
+    color: var(--ec-text-secondary);
+    font-size: var(--ec-font-md);
+    line-height: 1;
+}
+
+.ticket-admission-card__content {
+    width: 100%;
+}
+
+.ticket-admission-card__intro,
+.ticket-admission-card__state,
+.ticket-admission-card__record {
+    border: 1px solid var(--ec-border);
+    border-radius: var(--ec-radius-md);
+    background: var(--ant-color-fill-quaternary);
+}
+
+.ticket-admission-card__intro,
+.ticket-admission-card__state {
+    align-items: flex-start;
+    gap: var(--ec-space-2);
+    padding: var(--ec-space-3);
+}
+
+.ticket-admission-card__intro > div,
+.ticket-admission-card__state > div {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+}
+
+.ticket-admission-card__intro-icon {
+    flex: none;
+    margin-top: 2px;
+    color: var(--ant-color-primary);
+}
+
+.ticket-admission-card__state--success > :first-child {
+    color: var(--ant-color-success);
+}
+
+.ticket-admission-card__state--pending > :first-child {
+    color: var(--ant-color-warning);
+}
+
+.ticket-admission-card__state--warning > :first-child {
+    color: var(--ant-color-warning);
+}
+
+.ticket-admission-card__record {
+    display: grid;
+    gap: var(--ec-space-3);
+    padding: var(--ec-space-3);
+}
+
+.ticket-admission-card__record .ticket-admission-card__state {
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+.ticket-admission-card__statement {
+    margin: 0;
+    white-space: pre-wrap;
+}
+
+.ticket-admission-card__form .ant-form-item {
+    margin-bottom: var(--ec-space-3);
+}
+
+.ticket-admission-card__helper {
+    display: block;
+    margin: calc(var(--ec-space-3) * -1) 0 var(--ec-space-3);
+}
+
+@media (max-width: 767px) {
+    .ticket-admission-card__intro,
+    .ticket-admission-card__state,
+    .ticket-admission-card__record {
+        padding: var(--ec-space-3);
+    }
+
+    .ticket-admission-card__form .ant-btn-primary {
+        width: 100%;
+    }
+}

@@ -41,6 +41,13 @@ export type PlayerNote = {
     ecid: string;
     note: string;
     create_time: string;
+    note_scope?: 'ecid' | 'openid';
+    openid_binding_status?: 'current' | 'unbound';
+};
+
+export type OpenidNote = Omit<PlayerNote, 'ecid' | 'note_scope' | 'openid_binding_status'> & {
+    openid: string;
+    note_scope: 'openid';
 };
 
 export type PlayerSearchEntry = {
@@ -176,7 +183,7 @@ export type PlayerExchangeLog = {
 };
 
 export type PlayerChatHistory = {
-    logid: number;
+    logid: number | string;
     time: string;
     type: 'LOBBY' | 'STAGE' | 'BUGLET' | 'HELPER';
     posType: string;
@@ -333,5 +340,112 @@ export type PublicStageDataSGScoreboardItem = {
     survivalScore: number; // 存活积分
     totalScore: number; // 总分 = 击杀积分 + 存活积分
     winTeam: boolean; // 是否获胜（可选）
-    playersRemainWhenDeath: number; // 死亡时场上剩余玩家数量（或 -1 表示未死亡/未统计）
+    playersRemainWhenDeath: number; // 死亡时场上剩余玩家数量（-1 表示未死亡或未统计）
 };
+
+// SkyWars Rating
+
+export type SwGameMode = 'solo' | 'duo' | 'team' | 'custom';
+
+export interface SwMatchPlayerInput {
+    ecid: string;
+    playerAlias?: string;
+    team?: string;
+    rank?: number; // 1-based rank in the match
+    winTeam?: boolean;
+    win?: boolean;
+    kills?: number;
+    kill?: number;
+    deaths?: number;
+    death?: number;
+    assists?: number;
+    finalKills?: number;
+    maxSeriesKill?: number; // max kill streak
+    firstBlood?: boolean;
+    damageDealt?: number;
+    attackHurt?: number;
+    damageHurt?: number;
+    arrowAttack?: number;
+    liveTime?: number; // survival time in seconds
+    deathOrder?: number;
+    playersRemainWhenDeath?: number;
+    resourcesGathered?: Array<string | { item?: string; count?: number }>;
+    boughtItems?: Array<string | { item?: string; count?: number }>;
+    chestOpen?: number;
+    useGoldenAxe?: boolean;
+    killedByGoldenAxe?: boolean;
+    useTotem?: boolean;
+    eatGoldenApple?: boolean;
+    placeInvisibleBlock?: boolean;
+    selfIntoVoid?: boolean;
+    killedIntoVoid?: boolean;
+    killPlayerByVoid?: boolean;
+    afk?: boolean;
+    escaped?: boolean;
+    addCoins?: number;
+    alive?: boolean;
+}
+
+export interface SwMatchContext {
+    sessionId: string;
+    gameMode?: string; // raw gameMode from gamelog
+    mapName?: string;
+    totalPlayers?: number;
+    startTime?: string;
+    endTime?: string;
+    roomType?: string; // 'normal' | 'custom' | 'party' | ...
+}
+
+export interface SwRatingBreakdown {
+    rankScore: number;
+    winBonus: number;
+    killScore: number;
+    damageScore: number;
+    survivalScore: number;
+    resourceScore: number;
+    specialScore: number;
+    penalty: number;
+    rawDelta: number;
+    playerCountFactor: number;
+    modeFactor: number;
+    opponentStrengthFactor: number;
+    tierFactor: number;
+    finalDelta: number;
+    mode: SwGameMode;
+    totalPlayers: number;
+    isWin: boolean;
+    kills: number;
+    rank: number;
+    afk: boolean;
+    escaped: boolean;
+}
+
+export interface SwModeRating {
+    mode: SwGameMode;
+    rating: number;
+    peakRating: number;
+    gamesPlayed: number;
+    wins: number;
+    kills: number;
+    deaths: number;
+    avgPlacement: number;
+    bestPlacement: number;
+    lastPlayedAt: string | null;
+}
+
+export interface SwOverallRating {
+    overallRating: number;
+    peakOverallRating: number;
+    modes: SwModeRating[];
+    lastCalculatedAt: string | null;
+}
+
+export interface SwRatingProcessResult {
+    ecid: string;
+    sessionId: string;
+    mode: SwGameMode;
+    previousRating: number;
+    newRating: number;
+    delta: number;
+    breakdown: SwRatingBreakdown;
+}

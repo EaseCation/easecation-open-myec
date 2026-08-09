@@ -2,12 +2,13 @@
 // 在 Feedback 主页和 FeedbackDetail 中直接弹出，不跳转到单独页面
 
 import React, { useState, useEffect } from 'react';
-import { Modal, Form, Select, Checkbox, Button, Space, Alert, Spin } from 'antd';
+import { Form, Select, Checkbox, Space, Alert, Spin } from 'antd';
 import { gLang } from '@common/language';
 import { PlayerBindListData } from '@ecuc/shared/types/player.types';
 import { fetchData, submitData } from '@common/axiosConfig';
 import { useTheme } from '@common/contexts/ThemeContext';
 import { useFeedbackEligibility } from '../../../contexts/FeedbackEligibilityContext';
+import { ResponsiveModal } from '@common/components/Overlay';
 
 interface FeedbackSettingsForm {
     account: string;
@@ -156,13 +157,16 @@ const FeedbackSettingsModal: React.FC<FeedbackSettingsModalProps> = ({ open, onC
     };
 
     return (
-        <Modal
+        <ResponsiveModal
+            size="compact"
             title={gLang('feedback.settings')}
             open={open}
             onCancel={handleClose}
-            footer={null}
-            destroyOnClose
-            width={480}
+            onOk={() => form.submit()}
+            okText={gLang('feedback.save')}
+            cancelText={gLang('feedback.cancel')}
+            confirmLoading={submitting}
+            okButtonProps={{ disabled: !isDataLoaded || ecList.length === 0 }}
         >
             {/* 数据加载完毕前显示 Spin，避免闪烁错误状态 */}
             {!isDataLoaded ? (
@@ -175,6 +179,7 @@ const FeedbackSettingsModal: React.FC<FeedbackSettingsModalProps> = ({ open, onC
                     layout="vertical"
                     onFinish={handleSubmit}
                     initialValues={{ account: undefined, notifications: [], inGameAccounts: [] }}
+                    preserve={false}
                 >
                     {/* 无 ECID 绑定时的提示 */}
                     {ecList.length === 0 && (
@@ -324,18 +329,9 @@ const FeedbackSettingsModal: React.FC<FeedbackSettingsModalProps> = ({ open, onC
                     <Form.Item name="inGameAccounts" hidden>
                         <input type="hidden" />
                     </Form.Item>
-
-                    <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>
-                        <Space>
-                            <Button onClick={handleClose}>{gLang('feedback.cancel')}</Button>
-                            <Button type="primary" htmlType="submit" loading={submitting}>
-                                {gLang('feedback.save')}
-                            </Button>
-                        </Space>
-                    </Form.Item>
                 </Form>
             )}
-        </Modal>
+        </ResponsiveModal>
     );
 };
 

@@ -4,14 +4,14 @@
 import React from 'react';
 import { Result } from 'antd';
 import { useTheme } from '@common/contexts/ThemeContext';
-import Wrapper from '@common/components/Wrapper/Wrapper';
+import { PageShell } from '@common/components/PageLayout';
 import { gLang } from '@common/language';
 
 const Maintenance: React.FC = () => {
     const { getThemeColor } = useTheme();
 
     return (
-        <Wrapper>
+        <PageShell variant="standard">
             <div
                 style={{
                     display: 'flex',
@@ -39,7 +39,7 @@ const Maintenance: React.FC = () => {
                     }
                 />
             </div>
-        </Wrapper>
+        </PageShell>
     );
 };
 

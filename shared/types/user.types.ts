@@ -120,6 +120,7 @@ export type EmailVerificationJwtPayload = {
     openid: string;
     action: EmailVerificationActionType;
     action_data?: any; // 如新邮箱地址等
+    hasActiveJudgementCases?: boolean;
     email: string;
     number: number; // 当前操作次数
     iat: number; // 生成时间

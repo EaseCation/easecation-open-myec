@@ -1,7 +1,7 @@
 // 工单操作页中的回复工单组件
 
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { Button, Card, Form, Skeleton, Space, Upload, Select } from 'antd';
+import { App, Button, Card, Form, Skeleton, Space, Typography, Upload, Select } from 'antd';
 import {
     UploadOutlined,
     SendOutlined,
@@ -11,16 +11,25 @@ import {
 } from '@ant-design/icons';
 import { StaffShortcut } from '@ecuc/shared/types/player.types';
 import { useUploadProps } from '@common/utils/uploadUtils';
+import AttachmentUploadStatus from '@common/components/Feedback/AttachmentUploadStatus';
 import { gLang } from '@common/language';
 import { QuickMessages } from './QuickMessages';
 import { AIGenerateButton } from './AIGenerateButton';
 import { AIPolishButton } from './AIPolishButton';
 import TextArea from 'antd/es/input/TextArea';
-import { TicketMentionDropdown, type UseTicketMentionResult } from '@common/components/TicketMention';
-import axiosInstance from '@common/axiosConfig';
+import {
+    TicketMentionDropdown,
+    type UseTicketMentionResult,
+} from '@common/components/TicketMention';
+import { fetchData } from '@common/axiosConfig';
 import { StaffAlias } from '@ecuc/shared/types/staff.types';
 import { useAuth } from '@common/contexts/AuthContext';
+import { detectShortReply, TemplateUsagePayload } from '../ticket-templates/templateUtils';
 // import TidJumpComponent from '../../../../../components/TidJumpComponent';
+
+const { Text } = Typography;
+
+const HiddenFormValue = () => null;
 
 interface TicketReplyFormProps {
     form: any;
@@ -52,14 +61,20 @@ export const TicketReplyForm = React.memo(
         onOpenCardNav,
     }: TicketReplyFormProps) => {
         const { user } = useAuth();
+        const { modal } = App.useApp();
         const [aliases, setAliases] = useState<StaffAlias[]>([]);
         const [currentAliasId, setCurrentAliasId] = useState<number | null>(null);
         const [loadingAliases, setLoadingAliases] = useState(false);
         const [placeholderOverride, setPlaceholderOverride] = useState<string | null>(null);
+        const [uploadProgress, setUploadProgress] = useState<{
+            fileName: string;
+            percent: number;
+        } | null>(null);
         const textAreaRef = useRef<any>(null);
         const mentionRef = useRef<UseTicketMentionResult | null>(null);
         const getTextArea = useCallback(
-            () => textAreaRef.current?.resizableTextArea?.textArea as HTMLTextAreaElement | undefined,
+            () =>
+                textAreaRef.current?.resizableTextArea?.textArea as HTMLTextAreaElement | undefined,
             []
         );
 
@@ -70,8 +85,11 @@ export const TicketReplyForm = React.memo(
 
                 setLoadingAliases(true);
                 try {
-                    const response = await axiosInstance.get('/staff/alias');
-                    const aliasesList: StaffAlias[] = response.data?.aliases ?? [];
+                    const response = await fetchData<{ aliases?: StaffAlias[] }>({
+                        url: '/staff/alias',
+                        method: 'GET',
+                    });
+                    const aliasesList: StaffAlias[] = response.aliases ?? [];
                     setAliases(aliasesList);
 
                     // 获取当前工单中使用的别名ID
@@ -154,11 +172,12 @@ export const TicketReplyForm = React.memo(
                     })),
             [shortcuts, form]
         );
-        const { uploadProps, contextHolder } = useUploadProps(
+        const { uploadProps } = useUploadProps(
             10,
             uploadedFiles,
             onUploadChange,
-            setIsUploading
+            setIsUploading,
+            setUploadProgress
         );
         const returnToMyVal = Form.useWatch('returnToMy', form);
         const replyTypeVal = Form.useWatch('type', form);
@@ -183,7 +202,6 @@ export const TicketReplyForm = React.memo(
         }, []);
         return (
             <>
-                {contextHolder}
                 <Card
                     data-testid="reply-card"
                     style={{ width: '100%' }}
@@ -200,11 +218,12 @@ export const TicketReplyForm = React.memo(
                                 <span
                                     className="ticket-title-hover"
                                     style={{
-                                        fontSize: 16,
+                                        fontSize: 'var(--ec-font-md)',
                                         fontWeight: 600,
                                         cursor: 'pointer',
                                         userSelect: 'none',
-                                        transition: 'color 0.2s',
+                                        transition:
+                                            'color var(--motion-duration-fast) var(--motion-ease-standard)',
                                     }}
                                     onClick={handleTitleClick}
                                     title={titleTooltip}
@@ -231,8 +250,56 @@ export const TicketReplyForm = React.memo(
                         <Space direction="vertical" style={{ display: 'flex' }}>
                             <Form
                                 form={form}
-                                onFinish={value => {
-                                    onSubmit(value);
+                                onFinish={async value => {
+                                    const details = String(value.details ?? '');
+                                    let templateUsage = value.templateUsage as
+                                        TemplateUsagePayload | undefined;
+                                    let manualShortReply = Boolean(value.manualShortReply);
+                                    if (templateUsage && /\{\{\s*[^{}\s]+\s*\}\}/.test(details)) {
+                                        await modal.warning({
+                                            title: gLang(
+                                                'ticketOperate.templateVariablesMissingTitle'
+                                            ),
+                                            content: gLang(
+                                                'ticketOperate.templateVariablesMissingContent'
+                                            ),
+                                            centered: true,
+                                        });
+                                        return;
+                                    }
+                                    const shortReply = detectShortReply(details);
+                                    if (
+                                        value.type === 'reply' &&
+                                        shortReply.isShort &&
+                                        !manualShortReply
+                                    ) {
+                                        const confirmed = await modal.confirm({
+                                            title: gLang('ticketOperate.shortReplyConfirmTitle'),
+                                            content:
+                                                shortReply.message ||
+                                                gLang('ticketOperate.shortReplyConfirmContent'),
+                                            okText: gLang('ticketOperate.shortReplyForceSend'),
+                                            cancelText: gLang('ticketOperate.shortReplyReturnEdit'),
+                                            centered: true,
+                                        });
+                                        if (!confirmed) return;
+                                        manualShortReply = true;
+                                    }
+                                    if (templateUsage) {
+                                        templateUsage = {
+                                            ...templateUsage,
+                                            final_body: details,
+                                            whether_modified:
+                                                templateUsage.whether_modified ||
+                                                templateUsage.final_body !== details,
+                                            manual_short_reply: manualShortReply,
+                                        };
+                                    }
+                                    onSubmit({
+                                        ...value,
+                                        templateUsage,
+                                        manualShortReply,
+                                    });
                                 }}
                                 initialValues={{ type: 'reply', returnToMy: false }}
                                 disabled={isSubmitting}
@@ -252,6 +319,13 @@ export const TicketReplyForm = React.memo(
                                 </Form.Item>
 
                                 {/*别名选择（仅管理员可见）*/}
+                                <Form.Item name="templateUsage" hidden>
+                                    <HiddenFormValue />
+                                </Form.Item>
+                                <Form.Item name="manualShortReply" hidden>
+                                    <HiddenFormValue />
+                                </Form.Item>
+
                                 {aliases.length > 0 && (
                                     <Form.Item
                                         label={gLang('ticketOperate.currentAlias')}
@@ -263,10 +337,14 @@ export const TicketReplyForm = React.memo(
                                             value={currentAliasId}
                                             onChange={async (aliasId: number) => {
                                                 if (!ticket?.tid) return;
-                                                await axiosInstance.post('/ticket/admin', {
-                                                    tid: ticket.tid,
-                                                    action: 'updateAlias',
-                                                    details: aliasId,
+                                                await fetchData({
+                                                    url: '/ticket/admin',
+                                                    method: 'POST',
+                                                    data: {
+                                                        tid: ticket.tid,
+                                                        action: 'updateAlias',
+                                                        details: aliasId,
+                                                    },
                                                 });
                                                 setCurrentAliasId(aliasId);
                                             }}
@@ -312,7 +390,6 @@ export const TicketReplyForm = React.memo(
                                     mentionRef={mentionRef}
                                 />
 
-                                {/*AI润色*/}
                                 <AIPolishButton
                                     tid={ticket?.tid?.toString()}
                                     form={form}
@@ -321,35 +398,26 @@ export const TicketReplyForm = React.memo(
                                 />
 
                                 {/*快捷回复信息*/}
+                                <Text type="secondary">
+                                    {gLang('ticketOperate.quickMessagesTitle')}
+                                </Text>
                                 <QuickMessages shortcuts={shortcuts} form={form} />
 
                                 {/* 是否不再接单：改为按钮，移动到提交区 */}
 
                                 {/* 文件列表（展示在按钮组上方） */}
-                                <div style={{ margin: '0 0 8px' }}>
-                                    <Upload
-                                        className="list-only-upload"
-                                        {...uploadProps}
-                                        fileList={form.getFieldValue('files') || []}
-                                        showUploadList
-                                        listType="text"
-                                        openFileDialogOnClick={false}
-                                        onRemove={file => {
-                                            if (
-                                                typeof (uploadProps as any).onRemove === 'function'
-                                            ) {
-                                                (uploadProps as any).onRemove(file);
-                                            }
-                                            const current = form.getFieldValue('files') || [];
-                                            const next = current.filter(
-                                                (f: any) => f.uid !== (file as any).uid
-                                            );
-                                            form.setFieldValue('files', next);
-                                            return true;
-                                        }}
-                                    />
-                                    <style>{`.list-only-upload .ant-upload { display: none !important; }`}</style>
-                                </div>
+                                <AttachmentUploadStatus
+                                    uploadedFiles={uploadedFiles}
+                                    uploadProgress={uploadProgress}
+                                    onRemove={file => {
+                                        onUploadChange(
+                                            uploadedFiles.filter(
+                                                currentFile => currentFile !== file
+                                            )
+                                        );
+                                        form.setFieldValue('files', []);
+                                    }}
+                                />
 
                                 {/*回复确认*/}
                                 <Form.Item>

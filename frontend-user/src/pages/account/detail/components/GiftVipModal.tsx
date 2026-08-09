@@ -1,13 +1,14 @@
 // 赠送VIP组件
 
-import React, { useMemo, useRef, useState } from 'react';
-import { Alert, Button, Form, Modal, Select, Space, Typography } from 'antd';
+import React, { useRef, useState } from 'react';
+import { Alert, Form, Select, Space, Typography } from 'antd';
 import { gLang } from '@common/language';
 import { BindPlayerDetailBasic, UserGiftVipandUnexpired } from '@ecuc/shared/types/player.types';
 import { submitData } from '../../../../axiosConfig';
 import { useTheme } from '@common/contexts/ThemeContext';
 import { CUSTOM_THEME_PALETTES } from '@common/themes/customPalettes';
 import AccountMatchingFormItem from '../../../../components/AccountMatchingFormItem';
+import { ResponsiveModal } from '@common/components/Overlay';
 
 interface GiftVipModalProps {
     isOpen: boolean;
@@ -15,6 +16,8 @@ interface GiftVipModalProps {
     ecid?: string;
     player?: BindPlayerDetailBasic;
     vipLeftandUnexpired?: UserGiftVipandUnexpired;
+    loading?: boolean;
+    onSubmitted?: () => void | Promise<void>;
 }
 
 const GiftVipModal: React.FC<GiftVipModalProps> = ({
@@ -23,39 +26,16 @@ const GiftVipModal: React.FC<GiftVipModalProps> = ({
     ecid,
     player: _player,
     vipLeftandUnexpired,
+    loading = false,
+    onSubmitted,
 }) => {
     const [isFormDisabled, setIsFormDisabled] = useState(false);
     const [isSubmitBtnDisabled, setIsSubmitBtnDisabled] = useState(false);
     const { Paragraph } = Typography;
-    const formRef = useRef<any>();
+    const formRef = useRef<any>(null);
     const { getThemeColor, customTheme, isCustomThemeActive } = useTheme();
     const palette = CUSTOM_THEME_PALETTES.blackOrange;
     const isBlackOrangeActive = isCustomThemeActive && customTheme === 'blackOrange';
-
-    const modalStyles = useMemo(() => {
-        if (!isBlackOrangeActive) return undefined;
-        return {
-            body: {
-                background: palette.surfaceAlt,
-                color: palette.textPrimary,
-            },
-            header: {
-                background: palette.surface,
-                color: palette.textPrimary,
-                borderBottom: `1px solid ${palette.border}`,
-            },
-            footer: {
-                background: palette.surface,
-                borderTop: `1px solid ${palette.border}`,
-            },
-        } as const;
-    }, [
-        isBlackOrangeActive,
-        palette.border,
-        palette.surface,
-        palette.surfaceAlt,
-        palette.textPrimary,
-    ]);
 
     const secondaryTextColor = getThemeColor({
         light: '#595959',
@@ -79,12 +59,18 @@ const GiftVipModal: React.FC<GiftVipModalProps> = ({
     });
 
     return (
-        <Modal
+        <ResponsiveModal
+            size="standard"
             title={gLang('ecDetail.giftBtn')}
             open={isOpen}
-            footer={false}
             onCancel={onClose}
-            styles={modalStyles}
+            onOk={() => formRef.current?.submit()}
+            okText={gLang('ecDetail.giftSubmit')}
+            cancelText={gLang('cancel')}
+            confirmLoading={loading || isFormDisabled}
+            okButtonProps={{
+                disabled: !vipLeftandUnexpired?.canGiftUnexpired || loading || isSubmitBtnDisabled,
+            }}
         >
             {!vipLeftandUnexpired?.canGiftUnexpired && (
                 <Alert
@@ -114,6 +100,7 @@ const GiftVipModal: React.FC<GiftVipModalProps> = ({
                 </Paragraph>
             </Space>
             <Form
+                preserve={false}
                 name="basic"
                 initialValues={{ remember: true }}
                 onFinish={async values => {
@@ -131,6 +118,7 @@ const GiftVipModal: React.FC<GiftVipModalProps> = ({
                             setIsFormDisabled,
                             setIsModalOpen: onClose,
                         });
+                        await onSubmitted?.();
                     } catch {
                         setIsFormDisabled(false);
                         setIsSubmitBtnDisabled(false);
@@ -156,6 +144,7 @@ const GiftVipModal: React.FC<GiftVipModalProps> = ({
                             borderColor,
                             color: primaryTextColor,
                         }}
+                        loading={loading}
                         options={[
                             {
                                 value: 'v1',
@@ -220,31 +209,8 @@ const GiftVipModal: React.FC<GiftVipModalProps> = ({
                         color: primaryTextColor,
                     }}
                 />
-
-                <Form.Item>
-                    <Button
-                        type="primary"
-                        htmlType="submit"
-                        disabled={
-                            !vipLeftandUnexpired?.canGiftUnexpired ||
-                            isFormDisabled ||
-                            isSubmitBtnDisabled
-                        }
-                        loading={isFormDisabled}
-                        style={{
-                            background: isBlackOrangeActive ? palette.accent : undefined,
-                            borderColor: isBlackOrangeActive ? palette.accent : undefined,
-                            color: isBlackOrangeActive ? palette.textPrimary : undefined,
-                            boxShadow: isBlackOrangeActive
-                                ? '0 0 0 1px rgba(255,140,26,0.45)'
-                                : undefined,
-                        }}
-                    >
-                        {isFormDisabled ? gLang('common.submitting') : gLang('ecDetail.giftSubmit')}
-                    </Button>
-                </Form.Item>
             </Form>
-        </Modal>
+        </ResponsiveModal>
     );
 };
 

@@ -1,0 +1,12 @@
+.emptyState {
+    margin-block: var(--ec-space-6) var(--ec-space-2);
+    padding-block: var(--ec-space-4);
+}
+
+.emptyState :global(.ant-empty-image) {
+    margin-bottom: var(--ec-space-3);
+}
+
+.emptyState :global(.ant-empty-description) {
+    color: var(--ec-text-secondary);
+}

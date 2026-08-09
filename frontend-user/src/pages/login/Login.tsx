@@ -1,6 +1,6 @@
 // noinspection SpellCheckingInspection
 
-import { Button, Flex, Input, message, Modal, Space, Typography } from 'antd';
+import { App, Alert, Button, Flex, Input, Space, Spin, Typography } from 'antd';
 import { gLang } from '@common/language';
 import React, { useEffect, useState } from 'react';
 import { QqOutlined, WechatOutlined } from '@ant-design/icons';
@@ -9,7 +9,21 @@ import { BACKEND_DOMAIN } from '@common/global';
 import usePageTitle from '@common/hooks/usePageTitle';
 import { useTheme } from '@common/contexts/ThemeContext';
 import { CUSTOM_THEME_PALETTES } from '@common/themes/customPalettes';
-import axiosInstance from '@common/axiosConfig';
+import { fetchData } from '@common/axiosConfig';
+import QRCode from 'qrcode';
+import { ResponsiveModal } from '@common/components/Overlay';
+import MyEcBrand from '@common/components/Brand/MyEcBrand';
+
+type WeChatQrStartResponse = {
+    sessionId: string;
+    scanUrl: string;
+    expiresInSeconds: number;
+};
+
+type WeChatQrPollResponse =
+    | { status: 'pending' }
+    | { status: 'expired' }
+    | { status: 'completed'; token: string; refresh_token: string; return_to?: string };
 
 const Login = () => {
     usePageTitle(); // 使用页面标题管理Hook
@@ -54,10 +68,14 @@ const Login = () => {
 
     const [isJwtModalOpen, setIsJwtModalOpen] = useState(false);
     const [jwtValue, setJwtValue] = useState('');
-    const [messageApi, messageContextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
 
     const [useDefaultPage, setUseDefaultPage] = useState(false);
-    const [isCopyModalOpen, setIsCopyModalOpen] = useState(false);
+    const [isWeChatQrModalOpen, setIsWeChatQrModalOpen] = useState(false);
+    const [wechatQrSession, setWeChatQrSession] = useState<WeChatQrStartResponse | null>(null);
+    const [wechatQrDataUrl, setWeChatQrDataUrl] = useState('');
+    const [wechatQrLoading, setWeChatQrLoading] = useState(false);
+    const [wechatQrError, setWeChatQrError] = useState('');
 
     useEffect(() => {
         const fetchLoginPage = async () => {
@@ -65,13 +83,17 @@ const Login = () => {
             const loginPageCache = localStorage.getItem('loginPageCache') || '';
 
             try {
-                const response = await axiosInstance.get('/user/login-page?json=true', {
-                    params: {
+                const responseData = await fetchData<{
+                    EPF_code?: number;
+                    redirectUrl?: string;
+                }>({
+                    url: '/user/login-page?json=true',
+                    method: 'GET',
+                    data: {
                         loginPageCache: loginPageCache || undefined,
                     },
                 });
 
-                const responseData = response.data;
                 // 如果返回了 redirectUrl，说明需要跳转到管理端
                 if (responseData.EPF_code === 200 && responseData.redirectUrl) {
                     window.location.href = responseData.redirectUrl;
@@ -101,6 +123,65 @@ const Login = () => {
             window.location.href = wx_full_link;
         }
     }, []);
+
+    useEffect(() => {
+        if (!isWeChatQrModalOpen || !wechatQrSession) {
+            return;
+        }
+
+        let stopped = false;
+        let inFlight = false;
+
+        const pollWeChatQrLogin = async () => {
+            if (inFlight) return;
+            inFlight = true;
+
+            try {
+                const response = await fetchData<WeChatQrPollResponse>({
+                    url: '/callback/wechat/qr/poll',
+                    method: 'POST',
+                    data: {
+                        sessionId: wechatQrSession.sessionId,
+                    },
+                    config: {
+                        skipAuthRedirect: true,
+                    },
+                });
+
+                if (stopped || response.status === 'pending') return;
+
+                if (response.status === 'expired') {
+                    setWeChatQrSession(null);
+                    setWeChatQrDataUrl('');
+                    setWeChatQrError(gLang('login.wechatQr.expired'));
+                    return;
+                }
+
+                setWeChatQrLoading(true);
+                const callbackUrl = new URL('/login/callback', window.location.origin);
+                callbackUrl.searchParams.set('token', response.token);
+                callbackUrl.searchParams.set('refresh_token', response.refresh_token);
+                if (response.return_to) {
+                    callbackUrl.searchParams.set('return_to', response.return_to);
+                }
+                window.location.href = callbackUrl.toString();
+            } catch {
+                if (!stopped) {
+                    setWeChatQrError(gLang('login.wechatQr.pollFailed'));
+                }
+            } finally {
+                inFlight = false;
+            }
+        };
+
+        void pollWeChatQrLogin();
+        const intervalId = window.setInterval(pollWeChatQrLogin, 1800);
+
+        return () => {
+            stopped = true;
+            window.clearInterval(intervalId);
+        };
+    }, [isWeChatQrModalOpen, wechatQrSession]);
 
     const colors1 = ['#346bf4', '#538ce1'];
     const colors3 = ['#57BE6A', '#79CB88'];
@@ -186,26 +267,53 @@ const Login = () => {
         }
     };
 
+    const closeWeChatQrModal = () => {
+        if (wechatQrLoading) return;
+        setIsWeChatQrModalOpen(false);
+        setWeChatQrSession(null);
+        setWeChatQrDataUrl('');
+        setWeChatQrError('');
+    };
+
+    const startWeChatQrLogin = async () => {
+        setIsWeChatQrModalOpen(true);
+        setWeChatQrLoading(true);
+        setWeChatQrError('');
+        setWeChatQrSession(null);
+        setWeChatQrDataUrl('');
+
+        try {
+            const response = await fetchData<WeChatQrStartResponse>({
+                url: '/callback/wechat/qr/start',
+                method: 'POST',
+                data: {
+                    return_to: returnTo,
+                },
+                config: {
+                    skipAuthRedirect: true,
+                },
+            });
+            const dataUrl = await QRCode.toDataURL(response.scanUrl, {
+                width: 220,
+                margin: 1,
+                errorCorrectionLevel: 'M',
+            });
+            setWeChatQrSession(response);
+            setWeChatQrDataUrl(dataUrl);
+        } catch {
+            setWeChatQrError(gLang('login.wechatQr.startFailed'));
+        } finally {
+            setWeChatQrLoading(false);
+        }
+    };
+
     // 处理微信登录按钮点击
     const handleWeChatLogin = (e: React.MouseEvent) => {
         if (!isWeChatBrowser()) {
             e.preventDefault();
-            setIsCopyModalOpen(true);
+            void startWeChatQrLogin();
         }
         // 如果在微信环境，href会自动跳转
-    };
-
-    // 复制URL到剪贴板 - 复制的是当前页面URL，不是OAuth URL
-    const handleCopyUrl = async () => {
-        try {
-            // 构建完整的当前页面URL（包含return_to参数）
-            const currentPageUrl = window.location.href;
-            await navigator.clipboard.writeText(currentPageUrl);
-            messageApi.success(gLang('login.jwt.linkCopiedWechat'));
-            setIsCopyModalOpen(false);
-        } catch {
-            messageApi.error(gLang('login.jwt.copyFailedManual'));
-        }
     };
 
     // 如果使用默认页面，渲染原来的 React 组件
@@ -222,7 +330,6 @@ const Login = () => {
                     flex: 1,
                 }}
             >
-                {messageContextHolder}
                 <div
                     style={{
                         display: 'flex',
@@ -231,11 +338,22 @@ const Login = () => {
                         alignItems: 'center',
                     }}
                 >
-                    <Title level={2} style={{ color: titleColor }}>
+                    <MyEcBrand size="login" />
+                    <Title
+                        level={1}
+                        style={{
+                            color: titleColor,
+                            fontSize: 'var(--ec-font-xl)',
+                            margin: 'var(--ec-space-5) 0 var(--ec-space-2)',
+                            textAlign: 'center',
+                        }}
+                    >
                         {gLang('login.title')}
                     </Title>
-                    <Paragraph>
-                        <Text style={{ color: descriptionColor }}>{gLang('login.intro')}</Text>
+                    <Paragraph style={{ maxWidth: 420, textAlign: 'center' }}>
+                        <Text style={{ color: descriptionColor, lineHeight: 1.7 }}>
+                            {gLang('login.intro')}
+                        </Text>
                     </Paragraph>
                 </div>
                 <Flex
@@ -316,12 +434,12 @@ const Login = () => {
                         right: 20,
                         bottom: 20,
                         opacity: 0.3,
-                        zIndex: 100,
+                        zIndex: 'var(--ec-z-sticky)',
                     }}
                 >
                     <Text
                         style={{
-                            fontSize: '12px',
+                            fontSize: 'var(--ec-font-xs)',
                             cursor: 'pointer',
                             userSelect: 'none',
                             color: jwtTextColor,
@@ -332,7 +450,8 @@ const Login = () => {
                     </Text>
                 </div>
 
-                <Modal
+                <ResponsiveModal
+                    size="compact"
                     title={gLang('login.jwt.login')}
                     open={isJwtModalOpen}
                     onCancel={handleJwtCancel}
@@ -345,32 +464,85 @@ const Login = () => {
                         value={jwtValue}
                         onChange={e => setJwtValue(e.target.value)}
                         rows={4}
-                        style={{ marginTop: 16 }}
                     />
-                </Modal>
+                </ResponsiveModal>
 
-                <Modal
-                    title={gLang('login.jwt.openInWechat')}
-                    open={isCopyModalOpen}
-                    onCancel={() => setIsCopyModalOpen(false)}
-                    onOk={handleCopyUrl}
-                    okText={gLang('login.jwt.copyLink')}
-                    cancelText={gLang('login.jwt.cancel')}
+                <ResponsiveModal
+                    size="standard"
+                    title={gLang('login.wechatQr.title')}
+                    open={isWeChatQrModalOpen}
+                    onCancel={closeWeChatQrModal}
+                    footer={[
+                        <Button
+                            key="cancel"
+                            onClick={closeWeChatQrModal}
+                            disabled={wechatQrLoading}
+                        >
+                            {gLang('login.jwt.cancel')}
+                        </Button>,
+                        wechatQrError ? (
+                            <Button
+                                key="retry"
+                                type="primary"
+                                onClick={startWeChatQrLogin}
+                                loading={wechatQrLoading}
+                            >
+                                {gLang('login.wechatQr.retry')}
+                            </Button>
+                        ) : null,
+                    ]}
                 >
-                    <div style={{ marginTop: 16 }}>
-                        <Paragraph>
-                            <Text style={{ color: descriptionColor }}>
-                                {gLang('login.jwt.openInWechatDesc')}
-                            </Text>
-                        </Paragraph>
-                        <Input.TextArea
-                            value={window.location.href}
-                            readOnly
-                            rows={4}
-                            style={{ marginTop: 8 }}
-                        />
-                    </div>
-                </Modal>
+                    <Space
+                        direction="vertical"
+                        size="middle"
+                        style={{ width: '100%', alignItems: 'center' }}
+                    >
+                        {wechatQrError ? (
+                            <Alert
+                                type="error"
+                                showIcon
+                                message={wechatQrError}
+                                style={{ width: '100%' }}
+                            />
+                        ) : null}
+                        {wechatQrDataUrl ? (
+                            <div
+                                style={{
+                                    width: 244,
+                                    height: 244,
+                                    display: 'grid',
+                                    placeItems: 'center',
+                                    background: '#ffffff',
+                                    border: '1px solid rgba(0, 0, 0, 0.08)',
+                                    borderRadius: 8,
+                                }}
+                            >
+                                <img
+                                    src={wechatQrDataUrl}
+                                    alt={gLang('login.wechatQr.title')}
+                                    width={220}
+                                    height={220}
+                                />
+                            </div>
+                        ) : !wechatQrError ? (
+                            <div
+                                style={{
+                                    width: 244,
+                                    height: 244,
+                                    display: 'grid',
+                                    placeItems: 'center',
+                                }}
+                            >
+                                <Spin />
+                            </div>
+                        ) : null}
+                        <Text style={{ color: descriptionColor, textAlign: 'center' }}>
+                            {wechatQrLoading
+                                ? gLang('login.wechatQr.completing')
+                                : gLang('login.wechatQr.desc')}
+                        </Text>
+                    </Space>
+                </ResponsiveModal>
             </Space>
         );
     }

@@ -1,12 +1,17 @@
 // 登录回调页面
 
 import React, { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router';
 import { Result } from 'antd';
 import { useAuth } from '@common/contexts/AuthContext';
-import axiosInstance from '@common/axiosConfig';
+import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
 import useDarkMode from '@common/hooks/useDarkMode';
+import { clearAllAnimationFlags } from '@common/hooks/useEnterAnimation';
+import {
+    normalizeSameOriginReturnTo,
+    stripAuthCallbackSecrets,
+} from '@common/utils/navigationSecurity';
 
 const LoginCallback: React.FC = () => {
     const navigate = useNavigate();
@@ -23,6 +28,7 @@ const LoginCallback: React.FC = () => {
                 const token = params.get('token');
                 const refreshToken = params.get('refresh_token');
                 const state = params.get('state');
+                window.history.replaceState({}, '', stripAuthCallbackSecrets(window.location.href));
 
                 if (!token) {
                     navigate('/login');
@@ -32,9 +38,14 @@ const LoginCallback: React.FC = () => {
                 localStorage.setItem('jwt', token);
                 if (refreshToken) {
                     localStorage.setItem('jwt_refresh', refreshToken);
+                } else {
+                    localStorage.removeItem('jwt_refresh');
                 }
-                const response = await axiosInstance.get('/user/info');
-                setUser(response.data);
+                const response = await fetchData({
+                    url: '/user/info',
+                    method: 'GET',
+                });
+                setUser(response);
 
                 // 优先从 state 中恢复 return_to
                 let returnTo: string | null = null;
@@ -55,28 +66,13 @@ const LoginCallback: React.FC = () => {
                     returnTo = localStorage.getItem('iam_return_to');
                 }
 
-                // 禁止回到登录页或登录回调页
-                const isDisallowedReturnTo = (url: string) => {
-                    try {
-                        const u = new URL(url, window.location.origin);
-                        return u.pathname.startsWith('/login');
-                    } catch {
-                        return true;
-                    }
-                };
-                if (returnTo && isDisallowedReturnTo(returnTo)) {
-                    returnTo = '/';
-                }
-
-                if (!returnTo) {
-                    returnTo = '/';
-                }
+                returnTo = normalizeSameOriginReturnTo(returnTo, window.location.origin);
 
                 // 清理临时存储
                 localStorage.removeItem('iam_return_to');
 
-                // 清除首页动画标记，让新登录会话重新显示动画
-                sessionStorage.removeItem('homeAnimationShown');
+                // 清除所有页面动画标记，让新登录会话重新显示动画
+                clearAllAnimationFlags();
 
                 // 直接跳转到管理端目标页面，不再自动跨域同步
                 window.location.href = returnTo;
@@ -103,8 +99,8 @@ const LoginCallback: React.FC = () => {
                     alignItems: 'center',
                     justifyContent: 'center',
                     minHeight: '100vh',
-                    background: 'Canvas',
-                    color: 'CanvasText',
+                    background: 'var(--ec-app-canvas)',
+                    color: 'var(--ec-text-primary)',
                     colorScheme: isDark ? 'dark' : 'light',
                     padding: 24,
                 }}

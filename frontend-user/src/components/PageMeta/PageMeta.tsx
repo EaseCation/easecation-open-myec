@@ -18,9 +18,14 @@ const PageMeta: React.FC<PageMetaProps> = ({
     url,
     type = 'website',
 }) => {
+    const resolvedTitle =
+        title === gLang('pageMeta.defaultTitle')
+            ? title
+            : gLang('pageMeta.titleWithSuffix', { pageTitle: title });
+
     useEffect(() => {
         // 设置页面标题
-        document.title = title;
+        document.title = resolvedTitle;
 
         // 获取或创建meta标签的辅助函数
         const setMetaTag = (name: string, content: string, property?: boolean) => {
@@ -44,7 +49,7 @@ const PageMeta: React.FC<PageMetaProps> = ({
         setMetaTag('description', description);
 
         // 设置Open Graph标签（用于社交媒体分享）
-        setMetaTag('og:title', title, true);
+        setMetaTag('og:title', resolvedTitle, true);
         setMetaTag('og:description', description, true);
         setMetaTag('og:type', type, true);
 
@@ -54,12 +59,12 @@ const PageMeta: React.FC<PageMetaProps> = ({
 
         if (image) {
             setMetaTag('og:image', image, true);
-            setMetaTag('og:image:alt', title, true);
+            setMetaTag('og:image:alt', resolvedTitle, true);
         }
 
         // 设置Twitter Card标签
         setMetaTag('twitter:card', image ? 'summary_large_image' : 'summary');
-        setMetaTag('twitter:title', title);
+        setMetaTag('twitter:title', resolvedTitle);
         setMetaTag('twitter:description', description);
 
         if (image) {
@@ -70,7 +75,7 @@ const PageMeta: React.FC<PageMetaProps> = ({
         return () => {
             document.title = gLang('pageMeta.defaultTitle');
         };
-    }, [title, description, image, url, type]);
+    }, [resolvedTitle, description, image, url, type]);
 
     // 这个组件不渲染任何内容
     return null;

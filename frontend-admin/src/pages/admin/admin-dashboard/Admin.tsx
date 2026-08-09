@@ -1,9 +1,10 @@
-// 工单管理主页
+// 工单管理主页。
 
-import { Col, message, Modal, Row, Space, theme, Typography, Button, Statistic } from 'antd';
+import { App, Col, Row, Space, theme, Typography, Button, Statistic } from 'antd';
 import { fetchData } from '@common/axiosConfig';
+import { AdminPage } from '@common/components/PageLayout';
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { gLang } from '@common/language';
 import './Admin.css';
 
@@ -41,8 +42,8 @@ import { useTicketCountUpdate } from '@common/hooks/useTicketStatusUpdate';
 import AdminToolsPanel from './AdminToolsPanel';
 import AdminStatLinkItem from '../components/AdminStatLinkItem';
 import usePageTitle from '@common/hooks/usePageTitle';
-import { applyLocalStorageFromUrl } from '@common/utils/localStorageFromUrl';
 import { switchDomain } from '@common/utils/crossDomainSwitch';
+import { ResponsiveModal } from '@common/components/Overlay';
 
 const Admin = () => {
     usePageTitle(); // 使用管理端页面标题管理Hook
@@ -58,10 +59,7 @@ const Admin = () => {
         await switchDomain({ type: normalizedType, path: targetPath });
     };
 
-    // 从 URL 参数中解析并设置 localStorage
     useEffect(() => {
-        applyLocalStorageFromUrl();
-
         // 检查是否从用户端切换过来，并保存用户端路径
         const params = new URLSearchParams(window.location.search);
         const userReturnPath = params.get('user_return_path');
@@ -111,7 +109,7 @@ const Admin = () => {
 
     const [ticketCount, setTicketCount] = useState<TicketCountPublic>();
     const [processStats, setProcessStats] = useState<any>();
-    const { Title, Paragraph } = Typography;
+    const { Title } = Typography;
 
     const isPC = useIsPC();
     const { user } = useAuth();
@@ -121,7 +119,7 @@ const Admin = () => {
     // 使用实时更新hook
     const countUpdateTrigger = useTicketCountUpdate();
 
-    const [messageApi, messageContextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
 
     const [showTodayModal, setShowTodayModal] = useState(false);
     const [showSeniorUnassignedModal, setShowSeniorUnassignedModal] = useState(false);
@@ -181,97 +179,45 @@ const Admin = () => {
         ['--admin-primary-color']: token.colorPrimary,
     } as React.CSSProperties;
     return (
-        <Space direction="vertical" size="large" style={containerStyle}>
-            {messageContextHolder}
-            <div>
-                <div style={{ position: 'relative' }}>
-                    <Typography>
-                        <Title>{gLang('adminMain.title')}</Title>
-                        <Paragraph style={{ marginBottom: 12 }}>
-                            {gLang('adminMain.intro')}
-                        </Paragraph>
-                    </Typography>
-                </div>
-
-                <div
-                    style={{
-                        backgroundColor: token.colorFillAlter,
-                        borderRadius: token.borderRadiusLG,
-                        padding: isPC ? '12px 24px' : '12px 16px',
-                        display: 'flex',
-                        flexDirection: isPC ? 'row' : 'column',
-                        justifyContent: 'space-between',
-                        alignItems: isPC ? 'center' : 'stretch',
-                        flexWrap: isPC ? 'wrap' : 'nowrap',
-                        gap: 16,
-                    }}
-                >
-                    {isPC ? (
-                        <>
-                            <div style={{ display: 'flex', gap: 48, flexWrap: 'wrap', flex: 1 }}>
-                                <Statistic
-                                    title={gLang('admin.dashboardEntrusting')}
-                                    value={
-                                        ticketCount?.count_waiting_entrust !== undefined
-                                            ? ticketCount.count_waiting_entrust
-                                            : '—'
-                                    }
-                                    valueStyle={{ fontSize: 20, fontWeight: 600 }}
-                                />
-                                <Statistic
-                                    title={gLang('admin.dashboardAvgRecent', {
-                                        limit: String(processStats?.limit || 100),
-                                    })}
-                                    value={
-                                        processStats?.average_seconds_all !== undefined
-                                            ? formatSeconds(processStats?.average_seconds_all)
-                                            : '—'
-                                    }
-                                    valueStyle={{ fontSize: 20, fontWeight: 600 }}
-                                />
-                                <Statistic
-                                    title={gLang('admin.dashboardPersonalAvg')}
-                                    value={
-                                        processStats?.average_seconds_user !== undefined
-                                            ? formatSeconds(processStats?.average_seconds_user)
-                                            : '—'
-                                    }
-                                    valueStyle={{ fontSize: 20, fontWeight: 600 }}
-                                />
-                            </div>
-                            <div>
-                                <Button onClick={() => setShowTodayModal(true)}>
-                                    {gLang('adminMain.viewTodayTickets')}
-                                </Button>
-                            </div>
-                        </>
-                    ) : (
-                        // Mobile Layout
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                            <div
-                                style={{
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'center',
-                                }}
-                            >
-                                <Statistic
-                                    title={gLang('admin.dashboardEntrustAll')}
-                                    value={
-                                        ticketCount?.count_waiting_entrust !== undefined
-                                            ? ticketCount.count_waiting_entrust
-                                            : '—'
-                                    }
-                                    valueStyle={{ fontSize: 24, fontWeight: 600 }}
-                                />
-                                <Button size="small" onClick={() => setShowTodayModal(true)}>
-                                    {gLang('adminMain.viewTodayTickets')}
-                                </Button>
-                            </div>
-                            <div style={{ display: 'flex', gap: 12 }}>
-                                <div style={{ flex: 1 }}>
+        <AdminPage
+            variant="wide"
+            title={gLang('adminMain.title')}
+            description={gLang('adminMain.intro')}
+        >
+            <Space direction="vertical" size="large" style={containerStyle}>
+                <div>
+                    <div
+                        style={{
+                            backgroundColor: token.colorFillAlter,
+                            borderRadius: token.borderRadiusLG,
+                            padding: isPC ? '12px 24px' : '12px 16px',
+                            display: 'flex',
+                            flexDirection: isPC ? 'row' : 'column',
+                            justifyContent: 'space-between',
+                            alignItems: isPC ? 'center' : 'stretch',
+                            flexWrap: isPC ? 'wrap' : 'nowrap',
+                            gap: 16,
+                        }}
+                    >
+                        {isPC ? (
+                            <>
+                                <div
+                                    style={{ display: 'flex', gap: 48, flexWrap: 'wrap', flex: 1 }}
+                                >
                                     <Statistic
-                                        title={gLang('admin.dashboardAvg', {
+                                        title={gLang('admin.dashboardEntrusting')}
+                                        value={
+                                            ticketCount?.count_waiting_entrust !== undefined
+                                                ? ticketCount.count_waiting_entrust
+                                                : '—'
+                                        }
+                                        valueStyle={{
+                                            fontSize: 'var(--ec-font-lg)',
+                                            fontWeight: 600,
+                                        }}
+                                    />
+                                    <Statistic
+                                        title={gLang('admin.dashboardAvgRecent', {
                                             limit: String(processStats?.limit || 100),
                                         })}
                                         value={
@@ -280,192 +226,266 @@ const Admin = () => {
                                                 : '—'
                                         }
                                         valueStyle={{
-                                            fontSize: 16,
+                                            fontSize: 'var(--ec-font-lg)',
                                             fontWeight: 600,
-                                            lineHeight: 1.2,
                                         }}
                                     />
-                                </div>
-                                <div style={{ flex: 1 }}>
                                     <Statistic
-                                        title={gLang('admin.dashboardPersonal')}
+                                        title={gLang('admin.dashboardPersonalAvg')}
                                         value={
                                             processStats?.average_seconds_user !== undefined
                                                 ? formatSeconds(processStats?.average_seconds_user)
                                                 : '—'
                                         }
                                         valueStyle={{
-                                            fontSize: 16,
+                                            fontSize: 'var(--ec-font-lg)',
                                             fontWeight: 600,
-                                            lineHeight: 1.2,
                                         }}
                                     />
                                 </div>
+                                <div>
+                                    <Button onClick={() => setShowTodayModal(true)}>
+                                        {gLang('adminMain.viewTodayTickets')}
+                                    </Button>
+                                </div>
+                            </>
+                        ) : (
+                            // Mobile Layout
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                                <div
+                                    style={{
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                    }}
+                                >
+                                    <Statistic
+                                        title={gLang('admin.dashboardEntrustAll')}
+                                        value={
+                                            ticketCount?.count_waiting_entrust !== undefined
+                                                ? ticketCount.count_waiting_entrust
+                                                : '—'
+                                        }
+                                        valueStyle={{
+                                            fontSize: 'var(--ec-font-xl)',
+                                            fontWeight: 600,
+                                        }}
+                                    />
+                                    <Button size="small" onClick={() => setShowTodayModal(true)}>
+                                        {gLang('adminMain.viewTodayTickets')}
+                                    </Button>
+                                </div>
+                                <div style={{ display: 'flex', gap: 12 }}>
+                                    <div style={{ flex: 1 }}>
+                                        <Statistic
+                                            title={gLang('admin.dashboardAvg', {
+                                                limit: String(processStats?.limit || 100),
+                                            })}
+                                            value={
+                                                processStats?.average_seconds_all !== undefined
+                                                    ? formatSeconds(
+                                                          processStats?.average_seconds_all
+                                                      )
+                                                    : '—'
+                                            }
+                                            valueStyle={{
+                                                fontSize: 'var(--ec-font-md)',
+                                                fontWeight: 600,
+                                                lineHeight: 1.2,
+                                            }}
+                                        />
+                                    </div>
+                                    <div style={{ flex: 1 }}>
+                                        <Statistic
+                                            title={gLang('admin.dashboardPersonal')}
+                                            value={
+                                                processStats?.average_seconds_user !== undefined
+                                                    ? formatSeconds(
+                                                          processStats?.average_seconds_user
+                                                      )
+                                                    : '—'
+                                            }
+                                            valueStyle={{
+                                                fontSize: 'var(--ec-font-md)',
+                                                fontWeight: 600,
+                                                lineHeight: 1.2,
+                                            }}
+                                        />
+                                    </div>
+                                </div>
                             </div>
-                        </div>
-                    )}
+                        )}
+                    </div>
                 </div>
-            </div>
 
-            {/* 高风险审批未审核提示弹窗 */}
-            <Modal
-                title={
-                    <Space>
-                        <WarningOutlined style={{ color: '#faad14' }} />
-                        <span>{gLang('adminMain.risk.pendingReviewTitle')}</span>
+                {/* 高风险审批未审核提示弹窗 */}
+                <ResponsiveModal
+                    size="compact"
+                    title={
+                        <Space>
+                            <WarningOutlined style={{ color: '#faad14' }} />
+                            <span>{gLang('adminMain.risk.pendingReviewTitle')}</span>
+                        </Space>
+                    }
+                    open={showApprovalReminder}
+                    onOk={() => {
+                        setShowApprovalReminder(false);
+                        navigate('/risk-approval');
+                    }}
+                    onCancel={() => setShowApprovalReminder(false)}
+                    okText={gLang('adminMain.risk.pendingReviewAction')}
+                    cancelText={gLang('adminMain.risk.pendingReviewLater')}
+                >
+                    <Space direction="vertical" style={{ width: '100%' }} size="middle">
+                        <Typography.Text>
+                            {gLang('adminMain.risk.pendingReviewPrefix')}{' '}
+                            <Typography.Text
+                                strong
+                                style={{ color: '#faad14', fontSize: 'var(--ec-font-md)' }}
+                            >
+                                {pendingApprovalsCount}
+                            </Typography.Text>{' '}
+                            {gLang('adminMain.risk.pendingReviewSuffix', {
+                                label: gLang('adminMain.risk.pendingReview'),
+                            })}
+                        </Typography.Text>
+                        <Typography.Text type="secondary">
+                            {gLang('adminMain.risk.pendingReviewHint')}
+                        </Typography.Text>
                     </Space>
-                }
-                open={showApprovalReminder}
-                onOk={() => {
-                    setShowApprovalReminder(false);
-                    navigate('/risk-approval');
-                }}
-                onCancel={() => setShowApprovalReminder(false)}
-                okText={gLang('adminMain.risk.pendingReviewAction')}
-                cancelText={gLang('adminMain.risk.pendingReviewLater')}
-                centered
-            >
-                <Space direction="vertical" style={{ width: '100%' }} size="middle">
-                    <Typography.Text>
-                        {gLang('adminMain.risk.pendingReviewPrefix')}{' '}
-                        <Typography.Text strong style={{ color: '#faad14', fontSize: 16 }}>
-                            {pendingApprovalsCount}
-                        </Typography.Text>{' '}
-                        {gLang('adminMain.risk.pendingReviewSuffix', {
-                            label: gLang('adminMain.risk.pendingReview'),
-                        })}
-                    </Typography.Text>
-                    <Typography.Text type="secondary">
-                        {gLang('adminMain.risk.pendingReviewHint')}
-                    </Typography.Text>
+                </ResponsiveModal>
+
+                <Space direction="vertical" style={{ width: '100%' }}>
+                    {!isPC && (
+                        <Title level={4} style={{ marginBottom: 4 }}>
+                            {gLang('adminMain.group.ticket')}
+                        </Title>
+                    )}
+
+                    {isPC && (
+                        <Space
+                            direction="horizontal"
+                            size="large"
+                            style={{ width: '100%', display: 'flex' }}
+                            styles={{ item: { display: 'flex', flex: 1 } }}
+                        >
+                            <AdminStatLinkItem
+                                to="/ticket/assign/my"
+                                count={ticketCount?.count_waiting_my?.my}
+                                isPC={isPC}
+                                icon={<CarryOutOutlined />}
+                                title={gLang('adminMain.ticketType.my')}
+                                loading={!ticketCount}
+                            />
+                            <AdminStatLinkItem
+                                to="/ticket/assign/upgrade"
+                                count={ticketCount?.count_waiting_my?.upgrade}
+                                isPC={isPC}
+                                icon={<IssuesCloseOutlined />}
+                                title={gLang('adminMain.ticketType.upgrade')}
+                                loading={!ticketCount}
+                            />
+                            <AdminStatLinkItem
+                                to="/ticket/assign/upgrade"
+                                count={ticketCount?.count_waiting_senior_unassigned}
+                                isPC={isPC}
+                                icon={<IssuesCloseOutlined />}
+                                title={gLang('adminMain.ticketType.seniorUnassigned')}
+                                onClick={() => setShowSeniorUnassignedModal(true)}
+                                loading={!ticketCount}
+                            />
+                            <AdminStatLinkItem
+                                to="/ticket/assign/unassigned"
+                                count={ticketCount?.count_waiting_my?.unassigned}
+                                isPC={isPC}
+                                icon={<ContainerOutlined />}
+                                title={gLang('adminMain.ticketType.unassigned')}
+                                loading={!ticketCount}
+                            />
+                        </Space>
+                    )}
+
+                    {!isPC && (
+                        <Space direction="vertical" style={{ width: '100%' }}>
+                            <Row gutter={[12, 12]}>
+                                <Col span={12}>
+                                    <AdminStatLinkItem
+                                        to="/ticket/query"
+                                        isPC={false}
+                                        icon={<CloudServerOutlined />}
+                                        title={gLang('adminMain.query')}
+                                        showValue={false}
+                                    />
+                                </Col>
+                                <Col span={12}>
+                                    <AdminStatLinkItem
+                                        to="/ticket/my"
+                                        isPC={false}
+                                        icon={<SolutionOutlined />}
+                                        title={gLang('adminMain.myTicket')}
+                                        showValue={false}
+                                    />
+                                </Col>
+                            </Row>
+                            <Row gutter={[12, 12]}>
+                                <Col span={12}>
+                                    <AdminStatLinkItem
+                                        to="/ticket/assign/my"
+                                        count={ticketCount?.count_waiting_my?.my}
+                                        isPC={false}
+                                        icon={<CarryOutOutlined />}
+                                        title={gLang('adminMain.ticketType.my')}
+                                    />
+                                </Col>
+                                <Col span={12}>
+                                    <AdminStatLinkItem
+                                        to="/ticket/assign/upgrade"
+                                        count={ticketCount?.count_waiting_my?.upgrade}
+                                        isPC={false}
+                                        icon={<IssuesCloseOutlined />}
+                                        title={gLang('adminMain.ticketType.upgrade')}
+                                    />
+                                </Col>
+                                <Col span={12}>
+                                    <AdminStatLinkItem
+                                        to="/ticket/assign/upgrade"
+                                        count={ticketCount?.count_waiting_senior_unassigned}
+                                        isPC={false}
+                                        icon={<IssuesCloseOutlined />}
+                                        title={gLang('adminMain.ticketType.seniorUnassigned')}
+                                        onClick={() => setShowSeniorUnassignedModal(true)}
+                                    />
+                                </Col>
+                                <Col span={12}>
+                                    <AdminStatLinkItem
+                                        to="/ticket/assign/unassigned"
+                                        count={ticketCount?.count_waiting_my?.unassigned}
+                                        isPC={false}
+                                        icon={<ContainerOutlined />}
+                                        title={gLang('adminMain.ticketType.unassigned')}
+                                    />
+                                </Col>
+                            </Row>
+                        </Space>
+                    )}
                 </Space>
-            </Modal>
-
-            <Space direction="vertical" style={{ width: '100%' }}>
-                <Title level={4} style={{ marginBottom: 4 }}>
-                    {gLang('adminMain.group.ticket')}
-                </Title>
-
-                {isPC && (
-                    <Space
-                        direction="horizontal"
-                        size="large"
-                        style={{ width: '100%', display: 'flex' }}
-                        styles={{ item: { display: 'flex', flex: 1 } }}
-                    >
-                        <AdminStatLinkItem
-                            to="/ticket/assign/my"
-                            count={ticketCount?.count_waiting_my?.my}
-                            isPC={isPC}
-                            icon={<CarryOutOutlined />}
-                            title={gLang('adminMain.ticketType.my')}
-                            loading={!ticketCount}
-                        />
-                        <AdminStatLinkItem
-                            to="/ticket/assign/upgrade"
-                            count={ticketCount?.count_waiting_my?.upgrade}
-                            isPC={isPC}
-                            icon={<IssuesCloseOutlined />}
-                            title={gLang('adminMain.ticketType.upgrade')}
-                            loading={!ticketCount}
-                        />
-                        <AdminStatLinkItem
-                            to="/ticket/assign/upgrade"
-                            count={ticketCount?.count_waiting_senior_unassigned}
-                            isPC={isPC}
-                            icon={<IssuesCloseOutlined />}
-                            title={gLang('adminMain.ticketType.seniorUnassigned')}
-                            onClick={() => setShowSeniorUnassignedModal(true)}
-                            loading={!ticketCount}
-                        />
-                        <AdminStatLinkItem
-                            to="/ticket/assign/unassigned"
-                            count={ticketCount?.count_waiting_my?.unassigned}
-                            isPC={isPC}
-                            icon={<ContainerOutlined />}
-                            title={gLang('adminMain.ticketType.unassigned')}
-                            loading={!ticketCount}
-                        />
-                    </Space>
-                )}
-
-                {!isPC && (
-                    <Space direction="vertical" style={{ width: '100%' }}>
-                        <Row gutter={[12, 12]}>
-                            <Col span={12}>
-                                <AdminStatLinkItem
-                                    to="/ticket/query"
-                                    isPC={false}
-                                    icon={<CloudServerOutlined />}
-                                    title={gLang('adminMain.query')}
-                                    showValue={false}
-                                />
-                            </Col>
-                            <Col span={12}>
-                                <AdminStatLinkItem
-                                    to="/ticket/my"
-                                    isPC={false}
-                                    icon={<SolutionOutlined />}
-                                    title={gLang('adminMain.myTicket')}
-                                    showValue={false}
-                                />
-                            </Col>
-                        </Row>
-                        <Row gutter={[12, 12]}>
-                            <Col span={12}>
-                                <AdminStatLinkItem
-                                    to="/ticket/assign/my"
-                                    count={ticketCount?.count_waiting_my?.my}
-                                    isPC={false}
-                                    icon={<CarryOutOutlined />}
-                                    title={gLang('adminMain.ticketType.my')}
-                                />
-                            </Col>
-                            <Col span={12}>
-                                <AdminStatLinkItem
-                                    to="/ticket/assign/upgrade"
-                                    count={ticketCount?.count_waiting_my?.upgrade}
-                                    isPC={false}
-                                    icon={<IssuesCloseOutlined />}
-                                    title={gLang('adminMain.ticketType.upgrade')}
-                                />
-                            </Col>
-                            <Col span={12}>
-                                <AdminStatLinkItem
-                                    to="/ticket/assign/upgrade"
-                                    count={ticketCount?.count_waiting_senior_unassigned}
-                                    isPC={false}
-                                    icon={<IssuesCloseOutlined />}
-                                    title={gLang('adminMain.ticketType.seniorUnassigned')}
-                                    onClick={() => setShowSeniorUnassignedModal(true)}
-                                />
-                            </Col>
-                            <Col span={12}>
-                                <AdminStatLinkItem
-                                    to="/ticket/assign/unassigned"
-                                    count={ticketCount?.count_waiting_my?.unassigned}
-                                    isPC={false}
-                                    icon={<ContainerOutlined />}
-                                    title={gLang('adminMain.ticketType.unassigned')}
-                                />
-                            </Col>
-                        </Row>
-                    </Space>
-                )}
+                <TodayTicketsModal
+                    open={showTodayModal}
+                    onCancel={() => setShowTodayModal(false)}
+                />
+                <SeniorUnassignedTicketsModal
+                    open={showSeniorUnassignedModal}
+                    onCancel={() => setShowSeniorUnassignedModal(false)}
+                />
+                <AdminToolsPanel
+                    onOpenSuperPanel={ecid => navigate('/panel/' + ecid)}
+                    onOpenTicketAction={tid => navigate('/ticket/operate/my/' + tid)}
+                    user={user}
+                    messageApi={messageApi}
+                />
+                <EntrustList />
             </Space>
-            <TodayTicketsModal open={showTodayModal} onCancel={() => setShowTodayModal(false)} />
-            <SeniorUnassignedTicketsModal
-                open={showSeniorUnassignedModal}
-                onCancel={() => setShowSeniorUnassignedModal(false)}
-            />
-            <AdminToolsPanel
-                onOpenSuperPanel={ecid => navigate('/panel/' + ecid)}
-                onOpenTicketAction={tid => navigate('/ticket/operate/my/' + tid)}
-                user={user}
-                messageApi={messageApi}
-            />
-            <EntrustList />
-        </Space>
+        </AdminPage>
     );
 };
 

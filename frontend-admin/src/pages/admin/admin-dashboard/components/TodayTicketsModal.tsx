@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-    Modal,
     Typography,
     Space,
     Table,
@@ -19,6 +18,7 @@ import {
     TICKET_TYPE_NAME_MAP,
     TICKET_STATUS_NAME_MAP,
 } from '@ecuc/shared/constants/ticket.constants';
+import { ResponsiveDrawer } from '@common/components/Overlay';
 
 const { Text } = Typography;
 
@@ -100,13 +100,12 @@ export default function TodayTicketsModal({
 
     return (
         <>
-            <Modal
+            <ResponsiveDrawer
+                size="large"
                 title={gLang('adminMain.todayStatsTitle')}
                 open={open}
-                onCancel={onCancel}
+                onClose={onCancel}
                 footer={null}
-                width={900}
-                centered
             >
                 <Space direction="vertical" style={{ width: '100%' }} size="large">
                     {loading && (
@@ -115,7 +114,7 @@ export default function TodayTicketsModal({
                         </div>
                     )}
 
-                    {!loading && !data && <Empty description={gLang('loading')} />}
+                    {!loading && !data && <Empty description={gLang('admin.todayTicketsEmpty')} />}
 
                     {!loading && data && (
                         <>
@@ -134,7 +133,10 @@ export default function TodayTicketsModal({
                                                 count: '',
                                             }).replace('：', '')}
                                             value={data.total}
-                                            valueStyle={{ color: token.colorPrimary, fontSize: 20 }}
+                                            valueStyle={{
+                                                color: token.colorPrimary,
+                                                fontSize: 'var(--ec-font-lg)',
+                                            }}
                                         />
                                     </Card>
                                 </Col>
@@ -152,7 +154,7 @@ export default function TodayTicketsModal({
                                                 count: '',
                                             }).replace('：', '')}
                                             value={data.auto_closed ?? 0}
-                                            valueStyle={{ fontSize: 20 }}
+                                            valueStyle={{ fontSize: 'var(--ec-font-lg)' }}
                                         />
                                     </Card>
                                 </Col>
@@ -170,7 +172,7 @@ export default function TodayTicketsModal({
                                                 count: '',
                                             }).replace('：', '')}
                                             value={data.in_game_submitted ?? 0}
-                                            valueStyle={{ fontSize: 20 }}
+                                            valueStyle={{ fontSize: 'var(--ec-font-lg)' }}
                                         />
                                     </Card>
                                 </Col>
@@ -239,13 +241,16 @@ export default function TodayTicketsModal({
                                                             onClick={() => fetchHour(idx)}
                                                             style={{
                                                                 flex: 1,
-                                                                height: `${val === 0 ? 2 : (val / hourlyMax) * 100}%`,
+                                                                height: '100%',
                                                                 background:
                                                                     val > 0
                                                                         ? token.colorPrimary
                                                                         : token.colorFillSecondary,
                                                                 borderRadius: '4px 4px 0 0',
-                                                                transition: 'all 0.3s',
+                                                                transform: `scaleY(${val === 0 ? 0.02 : val / hourlyMax})`,
+                                                                transformOrigin: 'bottom center',
+                                                                transition:
+                                                                    'transform var(--motion-duration-normal) var(--motion-ease-standard), background-color var(--motion-duration-fast) var(--motion-ease-standard)',
                                                                 cursor: 'pointer',
                                                                 minWidth: 4,
                                                             }}
@@ -275,18 +280,17 @@ export default function TodayTicketsModal({
                         </>
                     )}
                 </Space>
-            </Modal>
+            </ResponsiveDrawer>
 
             {/* Hour detail modal */}
-            <Modal
+            <ResponsiveDrawer
+                size="large"
                 title={
                     selectedHour !== null ? `${selectedHour}:00 — ${selectedHour}:59` : undefined
                 }
                 open={hourModalOpen}
-                onCancel={() => setHourModalOpen(false)}
+                onClose={() => setHourModalOpen(false)}
                 footer={null}
-                width={700}
-                centered
             >
                 <Space direction="vertical" style={{ width: '100%' }}>
                     <div>
@@ -341,7 +345,7 @@ export default function TodayTicketsModal({
                         />
                     )}
                 </Space>
-            </Modal>
+            </ResponsiveDrawer>
         </>
     );
 }

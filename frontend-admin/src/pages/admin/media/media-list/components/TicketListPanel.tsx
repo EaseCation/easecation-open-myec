@@ -1,12 +1,13 @@
 // 工单列表面板组件
 
 import React, { useState } from 'react';
-import { Collapse, Typography, Spin, Modal } from 'antd';
+import { Collapse, Typography, Spin } from 'antd';
 import { gLang } from '@common/language';
 import TicketListComponent from '../../../../../components/TicketListComponent';
 import TicketDetailComponent from '../../../../../components/TicketDetailComponent';
 import { Ticket } from '@ecuc/shared/types/ticket.types';
 import { fetchData } from '@common/axiosConfig';
+import { ResponsiveDrawer } from '@common/components/Overlay';
 
 const { Title } = Typography;
 
@@ -87,17 +88,17 @@ const TicketListPanel: React.FC<TicketListPanelProps> = ({
             />
 
             {/* 工单详情弹窗 */}
-            <Modal
+            <ResponsiveDrawer
+                size="large"
                 title={gLang('superPanel.currentViewingTid') + previewTid}
                 open={previewTid !== null}
                 footer={null}
-                onCancel={handleModalClose}
-                width={800}
+                onClose={handleModalClose}
             >
                 <Spin spinning={detailLoading}>
                     <TicketDetailComponent ticket={selectedTicket} isAdmin={true} />
                 </Spin>
-            </Modal>
+            </ResponsiveDrawer>
         </>
     );
 };

@@ -1,12 +1,13 @@
 // 抽奖箱概率表页面组件
 
 import React, { useEffect, useState, useMemo, useRef } from 'react';
-import { Skeleton, Tabs, TabsProps, Input, Button, Space } from 'antd';
+import { Skeleton, Tabs, Input, Button, Space } from 'antd';
+import type { TabsProps } from 'antd';
 import { SearchOutlined, MoreOutlined } from '@ant-design/icons';
 import { Grid } from 'antd';
 import useDarkMode from '@common/hooks/useDarkMode';
 import MarkdownRenderer from '../../components/MarkdownRenderer';
-import Wrapper from '@common/components/Wrapper/Wrapper';
+import { PageShell } from '@common/components/PageLayout';
 import { BACKEND_DOMAIN } from '@common/global';
 import { gLang } from '@common/language';
 
@@ -495,9 +496,9 @@ const Lotteries: React.FC = () => {
 
     if (loading) {
         return (
-            <Wrapper>
+            <PageShell variant="standard">
                 <Skeleton active paragraph={{ rows: 4 }} />
-            </Wrapper>
+            </PageShell>
         );
     }
 
@@ -527,11 +528,10 @@ const Lotteries: React.FC = () => {
     }));
 
     return (
-        <Wrapper>
+        <PageShell variant="standard">
             <div
                 style={{
                     width: '100%',
-                    padding: isMobile ? '8px' : '0',
                 }}
             >
                 {/* 页面标题和更新时间 - 显示在最上面 */}
@@ -671,7 +671,7 @@ const Lotteries: React.FC = () => {
                     {/* Tab内容 - 直接使用Tabs的children，避免重复渲染 */}
                 </Space>
             </div>
-        </Wrapper>
+        </PageShell>
     );
 };
 

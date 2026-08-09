@@ -1,14 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import {
+    App,
     Button,
     Table,
-    Modal,
     Form,
     Input,
     Select,
     Space,
     Typography,
-    message,
     Row,
     Col,
     Upload,
@@ -26,11 +25,14 @@ import type { ColumnsType } from 'antd/es/table';
 import { gLang } from '@common/language';
 import { useAuth } from '@common/contexts/AuthContext';
 import { fetchData } from '@common/axiosConfig';
-import VideoPlayerComponent from '../../../../components/VideoPlayerComponent';
+import { VideoPlayerComponent } from '@common/components/Common';
+import { AdminPage } from '@common/components/PageLayout';
 import dayjs from 'dayjs';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router';
 import { Grid } from 'antd';
 import { useTheme } from '@common/contexts/ThemeContext';
+import { ResponsiveModal, ResponsiveDrawer } from '@common/components/Overlay';
+import { instantImagePreviewConfig } from '@common/components/ImagePreview/previewConfig';
 
 type Vote = {
     user: string;
@@ -76,14 +78,9 @@ const RiskApproval: React.FC = () => {
     const [form] = Form.useForm();
     const [uploadedFiles, setUploadedFiles] = useState<string[]>([]);
     const [isUploading, setIsUploading] = useState(false);
-    const { uploadProps, contextHolder } = useUploadProps(
-        10,
-        uploadedFiles,
-        setUploadedFiles,
-        setIsUploading
-    );
+    const { uploadProps } = useUploadProps(10, uploadedFiles, setUploadedFiles, setIsUploading);
     const [rawData, setRawData] = useState<string>('');
-    const [messageApi, messageContextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
     const [operationType, setOperationType] = useState<'internal' | 'external' | ''>('');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -274,7 +271,7 @@ const RiskApproval: React.FC = () => {
 
         return (
             <Flex wrap gap="small">
-                <Image.PreviewGroup>
+                <Image.PreviewGroup preview={instantImagePreviewConfig}>
                     {attachments?.map(attachment => {
                         const lowerAttachment = attachment.toLowerCase();
                         if (loading) {
@@ -541,14 +538,14 @@ const RiskApproval: React.FC = () => {
             key={record.id}
             style={{ marginBottom: 16 }}
             actions={[
-                <Button type="link" onClick={() => openDetail(record)} block>
+                <Button key="detail" type="link" onClick={() => openDetail(record)} block>
                     {gLang('adminMain.risk.detail')}
                 </Button>,
             ]}
         >
             <Space direction="vertical" style={{ width: '100%' }} size="small">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    <Typography.Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                         {gLang('adminMain.risk.submittedAt')}:
                     </Typography.Text>
                     <Typography.Text style={{ marginLeft: 8 }}>
@@ -556,7 +553,7 @@ const RiskApproval: React.FC = () => {
                     </Typography.Text>
                 </div>
                 <div>
-                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    <Typography.Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                         {gLang('adminMain.risk.operationType')}:
                     </Typography.Text>
                     <Typography.Text style={{ marginLeft: 8 }}>
@@ -566,7 +563,7 @@ const RiskApproval: React.FC = () => {
                     </Typography.Text>
                 </div>
                 <div>
-                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    <Typography.Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                         {gLang('adminMain.risk.player')}:
                     </Typography.Text>
                     <Typography.Text style={{ marginLeft: 8 }}>
@@ -584,13 +581,13 @@ const RiskApproval: React.FC = () => {
                     }}
                 >
                     <div>
-                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                        <Typography.Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                             {gLang('adminMain.risk.agrees')}:
                         </Typography.Text>
                         <Typography.Text style={{ marginLeft: 4 }}>{record.agrees}</Typography.Text>
                     </div>
                     <div>
-                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                        <Typography.Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                             {gLang('adminMain.risk.rejects')}:
                         </Typography.Text>
                         <Typography.Text style={{ marginLeft: 4 }}>
@@ -598,7 +595,7 @@ const RiskApproval: React.FC = () => {
                         </Typography.Text>
                     </div>
                     <div>
-                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                        <Typography.Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                             {gLang('adminMain.risk.status')}:
                         </Typography.Text>
                         <Typography.Text style={{ marginLeft: 4 }}>
@@ -628,25 +625,23 @@ const RiskApproval: React.FC = () => {
     );
 
     return (
-        <div style={{ width: '100%', padding: screens.xs ? '8px' : '0' }}>
-            {messageContextHolder}
-            <Space direction="vertical" style={{ width: '100%' }} size="middle">
-                <Typography>
-                    <Typography.Title level={3}>{gLang('adminMain.risk.title')}</Typography.Title>
-                    <Typography.Paragraph type="secondary">
-                        {gLang('adminMain.risk.intro')}
-                    </Typography.Paragraph>
-                </Typography>
-                <Space wrap={screens.xs}>
-                    <Button type="primary" onClick={openCreate}>
-                        {gLang('adminMain.risk.create')}
-                    </Button>
+        <AdminPage
+            variant="wide"
+            title={gLang('adminMain.risk.title')}
+            description={gLang('adminMain.risk.intro')}
+            actions={
+                <>
+                    <Button onClick={refreshList}>{gLang('adminMain.risk.refresh')}</Button>
                     {hasSuperAdminPermission() && (
                         <Button onClick={openReview}>{gLang('adminMain.risk.review')}</Button>
                     )}
-                    <Button onClick={refreshList}>{gLang('adminMain.risk.refresh')}</Button>
-                </Space>
-
+                    <Button type="primary" onClick={openCreate}>
+                        {gLang('adminMain.risk.create')}
+                    </Button>
+                </>
+            }
+        >
+            <Space direction="vertical" style={{ width: '100%' }} size="middle">
                 {screens.xs ? (
                     <div>{list.map(renderMobileCard)}</div>
                 ) : (
@@ -660,7 +655,8 @@ const RiskApproval: React.FC = () => {
                 )}
 
                 {/* Create Modal */}
-                <Modal
+                <ResponsiveModal
+                    size="standard"
                     title={gLang('adminMain.risk.create')}
                     open={createVisible}
                     onCancel={() => {
@@ -676,10 +672,8 @@ const RiskApproval: React.FC = () => {
                     okText={gLang('adminMain.risk.submit')}
                     confirmLoading={isSubmitting}
                     okButtonProps={{ disabled: isSubmitting }}
-                    width={screens.xs ? '95%' : 600}
-                    style={{ top: screens.xs ? 20 : undefined }}
                 >
-                    <Form form={form} layout="vertical">
+                    <Form preserve={false} form={form} layout="vertical">
                         <Form.Item
                             name="operationType"
                             label={gLang('adminMain.risk.operationType')}
@@ -884,7 +878,6 @@ const RiskApproval: React.FC = () => {
                                 Array.isArray(e) ? e : e?.fileList || []
                             }
                         >
-                            {contextHolder}
                             <Upload {...uploadProps}>
                                 <Button
                                     icon={<UploadOutlined />}
@@ -898,16 +891,15 @@ const RiskApproval: React.FC = () => {
                             </Upload>
                         </Form.Item>
                     </Form>
-                </Modal>
+                </ResponsiveModal>
 
                 {/* Review Modal */}
-                <Modal
+                <ResponsiveDrawer
+                    size="large"
                     title={gLang('adminMain.risk.review')}
                     open={reviewVisible}
-                    onCancel={() => setReviewVisible(false)}
+                    onClose={() => setReviewVisible(false)}
                     footer={null}
-                    width={screens.xs ? '95%' : 1000}
-                    style={{ top: screens.xs ? 20 : undefined }}
                 >
                     {screens.xs ? (
                         <div>
@@ -923,7 +915,7 @@ const RiskApproval: React.FC = () => {
                                             <div>
                                                 <Typography.Text
                                                     type="secondary"
-                                                    style={{ fontSize: 12 }}
+                                                    style={{ fontSize: 'var(--ec-font-xs)' }}
                                                 >
                                                     {gLang('adminMain.risk.submittedAt')}:
                                                 </Typography.Text>
@@ -934,7 +926,7 @@ const RiskApproval: React.FC = () => {
                                             <div>
                                                 <Typography.Text
                                                     type="secondary"
-                                                    style={{ fontSize: 12 }}
+                                                    style={{ fontSize: 'var(--ec-font-xs)' }}
                                                 >
                                                     {gLang('adminMain.risk.player')}:
                                                 </Typography.Text>
@@ -947,7 +939,7 @@ const RiskApproval: React.FC = () => {
                                             <div>
                                                 <Typography.Text
                                                     type="secondary"
-                                                    style={{ fontSize: 12 }}
+                                                    style={{ fontSize: 'var(--ec-font-xs)' }}
                                                 >
                                                     {gLang('adminMain.risk.operation')}:
                                                 </Typography.Text>
@@ -966,7 +958,7 @@ const RiskApproval: React.FC = () => {
                                                 <div>
                                                     <Typography.Text
                                                         type="secondary"
-                                                        style={{ fontSize: 12 }}
+                                                        style={{ fontSize: 'var(--ec-font-xs)' }}
                                                     >
                                                         {gLang('adminMain.risk.agrees')}:
                                                     </Typography.Text>
@@ -977,7 +969,7 @@ const RiskApproval: React.FC = () => {
                                                 <div>
                                                     <Typography.Text
                                                         type="secondary"
-                                                        style={{ fontSize: 12 }}
+                                                        style={{ fontSize: 'var(--ec-font-xs)' }}
                                                     >
                                                         {gLang('adminMain.risk.rejects')}:
                                                     </Typography.Text>
@@ -1020,7 +1012,9 @@ const RiskApproval: React.FC = () => {
                                                         return (
                                                             <Typography.Text
                                                                 type="secondary"
-                                                                style={{ fontSize: 12 }}
+                                                                style={{
+                                                                    fontSize: 'var(--ec-font-xs)',
+                                                                }}
                                                             >
                                                                 {record.status === 'Approved'
                                                                     ? gLang(
@@ -1037,7 +1031,9 @@ const RiskApproval: React.FC = () => {
                                                         return (
                                                             <Typography.Text
                                                                 type="secondary"
-                                                                style={{ fontSize: 12 }}
+                                                                style={{
+                                                                    fontSize: 'var(--ec-font-xs)',
+                                                                }}
                                                             >
                                                                 {gLang('adminMain.risk.allVoted')}
                                                             </Typography.Text>
@@ -1072,7 +1068,9 @@ const RiskApproval: React.FC = () => {
                                                     return (
                                                         <Typography.Text
                                                             type="secondary"
-                                                            style={{ fontSize: 12 }}
+                                                            style={{
+                                                                fontSize: 'var(--ec-font-xs)',
+                                                            }}
                                                         >
                                                             {gLang('adminMain.risk.voted')}
                                                         </Typography.Text>
@@ -1210,10 +1208,11 @@ const RiskApproval: React.FC = () => {
                             scroll={{ x: 'max-content' }}
                         />
                     )}
-                </Modal>
+                </ResponsiveDrawer>
 
                 {/* Punish Confirm Modal */}
-                <Modal
+                <ResponsiveModal
+                    size="compact"
                     title={gLang('adminMain.risk.punish')}
                     open={punishConfirmVisible}
                     onCancel={() => {
@@ -1227,8 +1226,6 @@ const RiskApproval: React.FC = () => {
                     }}
                     okText={gLang('common.confirm')}
                     cancelText={gLang('common.cancel')}
-                    width={screens.xs ? '95%' : 600}
-                    style={{ top: screens.xs ? 20 : undefined }}
                 >
                     {punishRecord && (
                         <div>
@@ -1286,9 +1283,9 @@ const RiskApproval: React.FC = () => {
                             </div>
                         </div>
                     )}
-                </Modal>
+                </ResponsiveModal>
             </Space>
-        </div>
+        </AdminPage>
     );
 };
 

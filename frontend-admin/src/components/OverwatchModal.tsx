@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-    Modal,
+    App,
     Spin,
     Descriptions,
     Tag,
@@ -11,13 +11,12 @@ import {
     InputNumber,
     Select,
     Button,
-    message,
     Input,
-    theme,
 } from 'antd';
 import { fetchData, submitData } from '@common/axiosConfig';
 import { convertUTCToFormat } from './TimeConverter';
 import { gLang } from '@common/language';
+import { ResponsiveDrawer } from '@common/components/Overlay';
 
 const { Text } = Typography;
 
@@ -54,14 +53,13 @@ interface OverwatchModalProps {
 }
 
 const OverwatchModal: React.FC<OverwatchModalProps> = ({ visible, recordId, ecid, onCancel }) => {
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
     const [loading, setLoading] = useState(false);
     const [overwatchData, setOverwatchData] = useState<OverwatchCase | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [editing, setEditing] = useState(false);
     const [editingStatus, setEditingStatus] = useState<string>(''); // 跟踪编辑时的状态
     const [form] = Form.useForm();
-    const { token } = theme.useToken();
 
     useEffect(() => {
         if (visible && recordId) {
@@ -252,18 +250,39 @@ const OverwatchModal: React.FC<OverwatchModalProps> = ({ visible, recordId, ecid
 
     return (
         <>
-            {contextHolder}
-            <Modal
+            <ResponsiveDrawer
+                size="large"
                 title={gLang('superPanel.overwatchModal.title')}
                 open={visible}
-                onCancel={() => {
+                onClose={() => {
                     setEditing(false);
                     setEditingStatus('');
                     onCancel();
                 }}
-                footer={null}
-                width={800}
-                destroyOnHidden
+                footer={
+                    !loading && !error && overwatchData
+                        ? editing
+                            ? [
+                                  <Button
+                                      key="cancel"
+                                      onClick={() => {
+                                          setEditing(false);
+                                          setEditingStatus('');
+                                      }}
+                                  >
+                                      {gLang('superPanel.overwatchModal.cancel')}
+                                  </Button>,
+                                  <Button key="save" type="primary" onClick={handleUpdatePunish}>
+                                      {gLang('superPanel.overwatchModal.save')}
+                                  </Button>,
+                              ]
+                            : [
+                                  <Button key="edit" type="primary" onClick={handleEdit}>
+                                      {gLang('superPanel.overwatchModal.edit')}
+                                  </Button>,
+                              ]
+                        : null
+                }
             >
                 {loading ? (
                     <div style={{ textAlign: 'center', padding: '50px 0' }}>
@@ -282,7 +301,7 @@ const OverwatchModal: React.FC<OverwatchModalProps> = ({ visible, recordId, ecid
                 ) : overwatchData ? (
                     <div>
                         {editing ? (
-                            <Form form={form} layout="vertical">
+                            <Form preserve={false} form={form} layout="vertical">
                                 {/* 案例状态 */}
                                 <Form.Item
                                     label={gLang('superPanel.overwatchModal.status')}
@@ -599,51 +618,24 @@ const OverwatchModal: React.FC<OverwatchModalProps> = ({ visible, recordId, ecid
                                         )}
                                     </>
                                 )}
-
-                                <div
-                                    style={{
-                                        display: 'flex',
-                                        gap: 8,
-                                        justifyContent: 'flex-end',
-                                        marginTop: 16,
-                                    }}
-                                >
-                                    <Button
-                                        onClick={() => {
-                                            setEditing(false);
-                                            setEditingStatus('');
-                                        }}
-                                    >
-                                        {gLang('superPanel.overwatchModal.cancel')}
-                                    </Button>
-                                    <Button type="primary" onClick={handleUpdatePunish}>
-                                        {gLang('superPanel.overwatchModal.save')}
-                                    </Button>
-                                </div>
-
                                 {/* 编辑模式状态提示 */}
-                                <div
-                                    style={{
-                                        marginTop: 16,
-                                        padding: 16,
-                                        background: token.colorFillSecondary,
-                                        borderRadius: 6,
-                                        border: `1px solid ${token.colorBorderSecondary}`,
-                                    }}
-                                >
-                                    <Text type="secondary">
-                                        {editingStatus === 'HIDDEN' &&
-                                            gLang('superPanel.overwatchModal.statusTipHidden')}
-                                        {editingStatus === 'OVERWATCH' &&
-                                            gLang('superPanel.overwatchModal.statusTipOverwatch')}
-                                        {editingStatus === 'PUBLIC' &&
-                                            gLang('superPanel.overwatchModal.statusTipPublic')}
-                                        {editingStatus === 'PUBLIC_LOCKED' &&
-                                            gLang(
-                                                'superPanel.overwatchModal.statusTipPublicLocked'
-                                            )}
-                                    </Text>
-                                </div>
+                                <Alert
+                                    type="info"
+                                    showIcon
+                                    message={
+                                        editingStatus === 'HIDDEN'
+                                            ? gLang('superPanel.overwatchModal.statusTipHidden')
+                                            : editingStatus === 'OVERWATCH'
+                                              ? gLang(
+                                                    'superPanel.overwatchModal.statusTipOverwatch'
+                                                )
+                                              : editingStatus === 'PUBLIC'
+                                                ? gLang('superPanel.overwatchModal.statusTipPublic')
+                                                : gLang(
+                                                      'superPanel.overwatchModal.statusTipPublicLocked'
+                                                  )
+                                    }
+                                />
                             </Form>
                         ) : (
                             <div>
@@ -944,43 +936,24 @@ const OverwatchModal: React.FC<OverwatchModalProps> = ({ visible, recordId, ecid
                                         )}
                                     </>
                                 )}
-
-                                {/* 编辑按钮 */}
-                                <div
-                                    style={{
-                                        display: 'flex',
-                                        justifyContent: 'flex-end',
-                                        marginTop: 16,
-                                    }}
-                                >
-                                    <Button type="primary" size="small" onClick={handleEdit}>
-                                        {gLang('superPanel.overwatchModal.edit')}
-                                    </Button>
-                                </div>
-
                                 {/* 查看模式状态提示 */}
-                                <div
-                                    style={{
-                                        marginTop: 16,
-                                        padding: 16,
-                                        background: token.colorFillSecondary,
-                                        borderRadius: 6,
-                                        border: `1px solid ${token.colorBorderSecondary}`,
-                                    }}
-                                >
-                                    <Text type="secondary">
-                                        {overwatchData.status === 'HIDDEN' &&
-                                            gLang('superPanel.overwatchModal.statusTipHidden')}
-                                        {overwatchData.status === 'OVERWATCH' &&
-                                            gLang('superPanel.overwatchModal.statusTipOverwatch')}
-                                        {overwatchData.status === 'PUBLIC' &&
-                                            gLang('superPanel.overwatchModal.statusTipPublic')}
-                                        {overwatchData.status === 'PUBLIC_LOCKED' &&
-                                            gLang(
-                                                'superPanel.overwatchModal.statusTipPublicLocked'
-                                            )}
-                                    </Text>
-                                </div>
+                                <Alert
+                                    type="info"
+                                    showIcon
+                                    message={
+                                        overwatchData.status === 'HIDDEN'
+                                            ? gLang('superPanel.overwatchModal.statusTipHidden')
+                                            : overwatchData.status === 'OVERWATCH'
+                                              ? gLang(
+                                                    'superPanel.overwatchModal.statusTipOverwatch'
+                                                )
+                                              : overwatchData.status === 'PUBLIC'
+                                                ? gLang('superPanel.overwatchModal.statusTipPublic')
+                                                : gLang(
+                                                      'superPanel.overwatchModal.statusTipPublicLocked'
+                                                  )
+                                    }
+                                />
                             </div>
                         )}
 
@@ -1002,7 +975,7 @@ const OverwatchModal: React.FC<OverwatchModalProps> = ({ visible, recordId, ecid
                         )}
                     </div>
                 ) : null}
-            </Modal>
+            </ResponsiveDrawer>
         </>
     );
 };

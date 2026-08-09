@@ -1,35 +1,97 @@
+.card-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--ec-space-4);
+}
+
 .dashboard-card {
-    border-radius: 16px;
+    position: relative;
+    overflow: hidden;
+    padding: 0;
+    border: 1px solid var(--ec-entry-card-border);
+    border-radius: var(--ec-radius-lg);
+    background: var(--ec-entry-card-surface);
+    color: var(--ec-entry-card-text);
+    font: inherit;
+    text-align: left;
     transition:
-        background 0.2s,
-        transform 0.2s;
+        background-color var(--motion-duration-fast) var(--motion-ease-standard),
+        border-color var(--motion-duration-fast) var(--motion-ease-standard),
+        transform var(--motion-duration-fast) var(--motion-ease-standard),
+        box-shadow var(--motion-duration-fast) var(--motion-ease-standard);
     cursor: pointer;
     text-decoration: none;
     display: flex !important;
     align-items: center;
     height: 100%;
     width: 100%;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
 }
 
-@keyframes fadeInUp {
-    from {
-        opacity: 0;
-        transform: translateY(10px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
+.dashboard-card:not(:disabled):hover {
+    background: var(--ec-entry-card-hover);
+    border-color: color-mix(in srgb, var(--card-accent) 45%, var(--ec-entry-card-border));
+    color: var(--ec-entry-card-text);
+    box-shadow: var(--ec-shadow-card-hover);
+    transform: translateY(-2px);
 }
 
-.fade-in {
-    animation: fadeInUp 0.5s ease-in-out forwards;
+.dashboard-card:visited {
+    color: var(--ec-entry-card-text);
+}
+
+.dashboard-card:focus-visible {
+    color: var(--ec-entry-card-text);
+    outline: 3px solid color-mix(in srgb, var(--card-accent) 32%, transparent);
+    outline-offset: 3px;
+}
+
+.dashboard-card-disabled {
+    box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.28);
+    filter: saturate(0.35);
+    cursor: not-allowed;
+    color: var(--ec-entry-card-description);
+}
+
+.dashboard-card-disabled::before {
+    position: absolute;
+    inset: 0;
+    content: '';
+    background:
+        linear-gradient(
+            90deg,
+            rgba(148, 163, 184, 0.16),
+            transparent 38%,
+            rgba(148, 163, 184, 0.12)
+        ),
+        repeating-linear-gradient(135deg, rgba(148, 163, 184, 0.18) 0 8px, transparent 8px 18px);
+    opacity: 0.72;
+    pointer-events: none;
+}
+
+.disabled-badge {
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    z-index: var(--ec-z-front);
+    padding: 3px 8px;
+    font-size: var(--ec-font-xs);
+    font-weight: 700;
+    line-height: 1.25;
+    color: #7a4b00;
+    background: #ffd666;
+    border: 1px solid rgba(122, 75, 0, 0.22);
+    border-radius: var(--ec-radius-pill);
+    box-shadow: 0 3px 8px rgba(122, 75, 0, 0.12);
 }
 
 .card-content {
+    position: relative;
+    z-index: var(--ec-z-raised);
     display: flex;
     align-items: center;
-    padding: 24px 32px;
+    padding: var(--ec-space-5) var(--ec-space-6);
     gap: 20px;
     width: 100%;
 }
@@ -42,29 +104,53 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    animation: iconPulse 3s ease-in-out infinite;
+    background: color-mix(in srgb, var(--card-accent) 14%, transparent);
+    color: var(--card-accent);
+    animation: ec-pulse-soft var(--motion-duration-slow) var(--motion-ease-gentle) infinite;
 }
 
-/* 新春特效：图标微妙的脉动动画 */
-@keyframes iconPulse {
-    0%,
-    100% {
-        transform: scale(1);
-        opacity: 1;
-    }
-    50% {
-        transform: scale(1.05);
-        opacity: 0.9;
-    }
+.dashboard-card-disabled .icon-wrapper {
+    background: var(--ec-surface-muted);
+    color: var(--ec-entry-card-description);
+}
+
+.card-copy {
+    flex: 1;
+    min-width: 0;
 }
 
 .item-title {
-    font-size: 18px;
+    font-size: var(--ec-font-lg);
     font-weight: 600;
     margin-bottom: 6px;
+    color: var(--ec-entry-card-text);
+    overflow-wrap: anywhere;
+}
+
+.dashboard-card-disabled .item-title {
+    color: var(--ec-entry-card-description);
 }
 
 .item-desc {
-    font-size: 14px;
+    font-size: var(--ec-font-sm);
     line-height: 1.4;
+    color: var(--ec-text-muted);
+    overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .icon-wrapper {
+        animation: none;
+    }
+}
+
+@media (max-width: 575px) {
+    .card-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .card-content {
+        gap: var(--ec-space-4);
+        padding: 20px;
+    }
 }

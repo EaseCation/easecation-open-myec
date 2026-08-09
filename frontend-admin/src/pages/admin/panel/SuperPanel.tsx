@@ -1,7 +1,8 @@
 // ECID超级面板（独立页面，也可以在ticketOperate中以Modal形式使用）
 
-import { useParams, Navigate } from 'react-router-dom';
+import { useParams, Navigate } from 'react-router';
 import SuperPanelPlayerComponent from './components/SuperPanelPlayerComponent';
+import { PageShell } from '@common/components/PageLayout';
 
 const SuperPanel = () => {
     const { ecid, tid } = useParams();
@@ -12,9 +13,9 @@ const SuperPanel = () => {
     }
 
     return (
-        <div style={{ height: '100%', overflow: 'auto', width: '100%' }}>
+        <PageShell variant="wide">
             <SuperPanelPlayerComponent key={ecid} ecid={ecid} tid={tid ? parseInt(tid) : null} />
-        </div>
+        </PageShell>
     );
 };
 

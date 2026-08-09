@@ -6,32 +6,60 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
         <meta
             name="description"
-            content="创作者中心是服务广大 EC 玩家创作者的平台，参与抽卡活动，免费赢服内限定礼包。"
+            content="在 MyEC 查看账号、战绩和回忆，也参与 EC 社区正在发生的事。"
         />
-        <meta property="og:title" content="来创作者商城，免费得服内限定礼包！" />
+        <meta property="og:title" content="MyEC · 和我玩一辈子 EC 吧" />
         <meta
             property="og:description"
-            content="创作者中心是服务广大 EC 玩家创作者的平台，参与抽卡活动，免费赢服内限定礼包。"
+            content="你的账号、战绩、回忆，还有你为 EC 留下的每一点痕迹，都在这里。"
         />
         <meta property="og:type" content="website" />
         <meta property="og:image" content="/logo/favicon.ico" />
         <meta name="twitter:card" content="summary" />
-        <meta name="twitter:title" content="来创作者商城，免费得服内限定礼包！" />
+        <meta name="twitter:title" content="MyEC · 和我玩一辈子 EC 吧" />
         <meta
             name="twitter:description"
-            content="创作者中心是服务广大 EC 玩家创作者的平台，参与抽卡活动，免费赢服内限定礼包。"
+            content="你的账号、战绩、回忆，还有你为 EC 留下的每一点痕迹，都在这里。"
         />
-        <title>用户中心</title>
+        <title>MyEC</title>
         <script>
             (function () {
                 try {
-                    var dark =
-                        window.matchMedia &&
-                        window.matchMedia('(prefers-color-scheme: dark)').matches;
-                    document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+                    var storedTheme = null;
+                    try {
+                        storedTheme = window.localStorage.getItem('ec-custom-theme');
+                    } catch (e) {}
+                    var customTheme =
+                        storedTheme === 'blackOrange' || storedTheme === 'whiteMinimal'
+                            ? storedTheme
+                            : null;
+                    var dark = customTheme
+                        ? customTheme === 'blackOrange'
+                        : window.matchMedia &&
+                          window.matchMedia('(prefers-color-scheme: dark)').matches;
+                    var root = document.documentElement;
+                    root.setAttribute('data-theme', dark ? 'dark' : 'light');
+                    if (customTheme) {
+                        root.setAttribute('data-custom-theme', customTheme);
+                    }
+                    root.style.colorScheme = dark ? 'dark' : 'light';
                 } catch (e) {}
             })();
         </script>
+        <style>
+            html,
+            body,
+            #root {
+                min-height: 100%;
+                margin: 0;
+                background: #ffffff;
+            }
+            html[data-theme='dark'],
+            html[data-theme='dark'] body,
+            html[data-theme='dark'] #root {
+                background: #141414;
+            }
+        </style>
     </head>
     <body>
         <div id="root"></div>

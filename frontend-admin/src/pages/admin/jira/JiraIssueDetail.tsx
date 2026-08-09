@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { AutoComplete, Button, Card, Divider, message, Space, Spin, Tag, Typography } from 'antd';
+import { useParams } from 'react-router';
+import { App, AutoComplete, Button, Card, Divider, Space, Spin, Tag, Typography } from 'antd';
 import { DeleteOutlined } from '@ant-design/icons';
 import MDEditor from '@uiw/react-md-editor';
-import axiosInstance from '@common/axiosConfig';
+import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
+import { AdminPage } from '@common/components/PageLayout';
 
 const JIRA_CONTACT_CACHE_KEY = 'ecuc_jira_contact_persons';
 const CACHE_MAX = 50;
@@ -101,7 +102,7 @@ const adfToMarkdown = (node: AdfNode | null): string => {
 
 const JiraIssueDetail: React.FC = () => {
     const { issueKey } = useParams<{ issueKey: string }>();
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
     const [loading, setLoading] = useState(true);
     const [issue, setIssue] = useState<JiraIssue | null>(null);
     const [contactPerson, setContactPerson] = useState('');
@@ -115,17 +116,19 @@ const JiraIssueDetail: React.FC = () => {
         const fetchIssue = async () => {
             setLoading(true);
             try {
-                const res = await axiosInstance.get<{
+                const res = await fetchData<{
                     code: number;
                     data: JiraIssue;
                     message?: string;
-                }>('/feedback/jira/issue-detail', {
-                    params: { issueKey },
+                }>({
+                    url: '/feedback/jira/issue-detail',
+                    method: 'GET',
+                    data: { issueKey },
                 });
-                if (res.data.code !== 0 || !res.data.data) {
-                    throw new Error(res.data.message || gLang('feedback.jira.loadFailed'));
+                if (res.code !== 0 || !res.data) {
+                    throw new Error(res.message || gLang('feedback.jira.loadFailed'));
                 }
-                setIssue(res.data.data);
+                setIssue(res.data);
             } catch (e: any) {
                 const msg =
                     e?.response?.data?.message || e?.message || gLang('feedback.jira.loadFailed');
@@ -166,14 +169,28 @@ const JiraIssueDetail: React.FC = () => {
     }, [contactPerson, messageApi]);
 
     if (!issueKey) {
-        return <div style={{ padding: 24 }}>{gLang('feedback.jira.missingIssueKey')}</div>;
+        return (
+            <AdminPage
+                title={gLang('feedback.jira.title')}
+                description={gLang('feedback.jira.open')}
+                variant="standard"
+            >
+                {gLang('feedback.jira.missingIssueKey')}
+            </AdminPage>
+        );
     }
 
     if (loading || !issue) {
         return (
-            <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
-                <Spin size="large" />
-            </div>
+            <AdminPage
+                title={gLang('feedback.jira.title')}
+                description={gLang('feedback.jira.open')}
+                variant="standard"
+            >
+                <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
+                    <Spin size="large" />
+                </div>
+            </AdminPage>
         );
     }
 
@@ -181,15 +198,12 @@ const JiraIssueDetail: React.FC = () => {
     const md = adfToMarkdown(f.description).trimEnd();
 
     return (
-        <div style={{ padding: 24 }}>
-            {contextHolder}
-            <Card
-                title={
-                    <span>
-                        {issue.key} - {f.summary}
-                    </span>
-                }
-            >
+        <AdminPage
+            title={`${issue.key} · ${f.summary}`}
+            description={gLang('feedback.jira.open')}
+            variant="standard"
+        >
+            <Card>
                 <div style={{ marginBottom: 12 }}>
                     <Typography.Text type="secondary">
                         {gLang('feedback.jira.statusLabel')}
@@ -242,6 +256,7 @@ const JiraIssueDetail: React.FC = () => {
                             icon={<DeleteOutlined />}
                             onClick={handleRemoveFromCache}
                             title={gLang('feedback.jira.assigneeRemoveTitle')}
+                            aria-label={gLang('feedback.jira.assigneeRemoveTitle')}
                         />
                     </Space>
                 </div>
@@ -255,7 +270,11 @@ const JiraIssueDetail: React.FC = () => {
                     {md ? (
                         <MDEditor.Markdown
                             source={md}
-                            style={{ background: 'transparent', fontSize: 14, lineHeight: 1.6 }}
+                            style={{
+                                background: 'transparent',
+                                fontSize: 'var(--ec-font-sm)',
+                                lineHeight: 1.6,
+                            }}
                         />
                     ) : (
                         <Typography.Text type="secondary">
@@ -264,7 +283,7 @@ const JiraIssueDetail: React.FC = () => {
                     )}
                 </div>
             </Card>
-        </div>
+        </AdminPage>
     );
 };
 

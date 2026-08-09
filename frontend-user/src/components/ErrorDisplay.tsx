@@ -29,14 +29,14 @@ const ErrorDisplay: React.FC<ErrorDisplayProps> = ({
     };
 
     const titleStyle = {
-        fontSize: '18px',
+        fontSize: 'var(--ec-font-lg)',
         fontWeight: 600,
         color: isDark ? '#e2e8f0' : '#0c4a6e',
         marginBottom: '12px',
     };
 
     const descriptionStyle = {
-        fontSize: '14px',
+        fontSize: 'var(--ec-font-sm)',
         color: isDark ? '#94a3b8' : '#0369a1',
         marginBottom: '20px',
         lineHeight: '1.5',

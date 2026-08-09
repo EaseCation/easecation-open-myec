@@ -1,7 +1,7 @@
 // 媒体超级面板
 
 import React from 'react';
-import { message, Modal, Space, Spin } from 'antd';
+import { Space, Spin } from 'antd';
 import { fetchData } from '@common/axiosConfig';
 import { useCallback, useEffect, useState } from 'react';
 import { gLang } from '@common/language';
@@ -12,13 +12,13 @@ import EditMediaComponent from './EditMediaComponent';
 import TicketListPanel from './TicketListPanel';
 import MediaEpointLogsModal from './MediaEpointLogsModal';
 import { useAuth } from '@common/contexts/AuthContext';
+import { ResponsiveDrawer } from '@common/components/Overlay';
 
 interface Props {
     openid: string;
 }
 
 const MediaPanelComponent = ({ openid }: Props) => {
-    const [, contextHolder] = message.useMessage();
     const [spinning, setSpinning] = useState(false);
     const [media, setMedia] = useState<UserBindMediaWithFullData | null>(null);
     const [previewTid, setPreviewTid] = useState<number | null>(null);
@@ -36,6 +36,7 @@ const MediaPanelComponent = ({ openid }: Props) => {
             data: { mid: '', openid },
             setData: setMedia,
             setSpin: setSpinning,
+            config: { timeout: 20_000 },
         });
     }, [openid]);
 
@@ -54,6 +55,7 @@ const MediaPanelComponent = ({ openid }: Props) => {
                 data: { tid: previewTid },
                 setData: setTicket,
                 setSpin: setSpinning,
+                config: { timeout: 20_000 },
             }).catch(() => {
                 // 如果加载失败，确保清除数据并停止加载状态
                 setTicket(undefined);
@@ -64,39 +66,40 @@ const MediaPanelComponent = ({ openid }: Props) => {
 
     return (
         <Space direction="vertical" style={{ width: '100%' }}>
-            <Spin spinning={spinning} fullscreen />
-            {contextHolder}
             {/* 编辑面板 */}
-            {media && (
-                <div style={{ marginBottom: 20 }}>
-                    <EditMediaComponent
-                        media={media}
-                        onUpdate={fetchMedia}
-                        onClose={() => setMedia(null)}
-                        onViewLogs={() => setLogsVisible(true)}
-                        canViewLogs={canViewLogs && Boolean(media?.id)}
-                    />
-                </div>
-            )}
+            <Spin spinning={spinning}>
+                {media && (
+                    <div style={{ marginBottom: 20 }}>
+                        <EditMediaComponent
+                            media={media}
+                            onUpdate={fetchMedia}
+                            onClose={() => setMedia(null)}
+                            onViewLogs={() => setLogsVisible(true)}
+                            canViewLogs={canViewLogs && Boolean(media?.id)}
+                        />
+                    </div>
+                )}
 
-            {/* 使用新的 TicketListPanel 组件 */}
-            <TicketListPanel
-                title={gLang('superPanel.title.ticketNormal')}
-                tickets={media?.tickets?.regular || []}
-                loading={spinning}
-                defaultCollapsed={false}
-                onTicketClick={setPreviewTid}
-            />
+                {/* 使用新的 TicketListPanel 组件 */}
+                <TicketListPanel
+                    title={gLang('superPanel.title.ticketNormal')}
+                    tickets={media?.tickets?.regular || []}
+                    loading={spinning}
+                    defaultCollapsed={false}
+                    onTicketClick={setPreviewTid}
+                />
+            </Spin>
 
             {/* Ticket Detail Modal */}
-            <Modal
+            <ResponsiveDrawer
+                size="large"
                 title={gLang('superPanel.currentViewingTid') + previewTid}
                 open={previewTid !== null}
                 footer={null}
-                onCancel={() => setPreviewTid(null)}
+                onClose={() => setPreviewTid(null)}
             >
                 <TicketDetailComponent ticket={ticket} isAdmin />
-            </Modal>
+            </ResponsiveDrawer>
 
             <MediaEpointLogsModal
                 open={logsVisible}

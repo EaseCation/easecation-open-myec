@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import {
+    App,
     Card,
     Button,
     Typography,
     Popconfirm,
     Skeleton,
-    message,
     Image,
     Flex,
     Spin,
@@ -18,10 +18,11 @@ import {
     LinkOutlined,
     PaperClipOutlined,
 } from '@ant-design/icons';
-import axiosInstance from '@common/axiosConfig';
+import { fetchData } from '@common/axiosConfig';
 import { useTheme } from '@common/contexts/ThemeContext';
 import { gLang } from '@common/language';
 import { SourceTicketActionCardDto } from '@ecuc/shared/types/ticket.types';
+import { instantImagePreviewConfig } from '@common/components/ImagePreview/previewConfig';
 import { generateTemporaryUrl } from '@common/utils/uploadUtils';
 import PublishFromTicketModal from './PublishFromTicketModal';
 
@@ -73,7 +74,7 @@ const AttachmentThumbnails: React.FC<{ files: string[] }> = ({ files }) => {
 
     return (
         <Flex wrap gap="small">
-            <Image.PreviewGroup>
+            <Image.PreviewGroup preview={instantImagePreviewConfig}>
                 {files.map(f => {
                     const isImage = /\.(jpg|jpeg|png|gif|bmp|webp|svg)$/i.test(f);
                     if (isImage) {
@@ -113,20 +114,26 @@ const SourceTicketActionCard: React.FC<SourceTicketActionCardProps> = ({
     const [actionLoading, setActionLoading] = useState(false);
     const [publishModalOpen, setPublishModalOpen] = useState(false);
     const [completed, setCompleted] = useState(false);
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
 
     useEffect(() => {
         let cancelled = false;
-        const fetchData = async () => {
+        const loadRecommendation = async () => {
             try {
                 const [actionRes] = await Promise.all([
-                    axiosInstance.get('/feedback/recommendation/source-action', {
-                        params: { recommendationId },
+                    fetchData<{ EPF_code?: number; card?: SourceTicketActionCardDto | null }>({
+                        url: '/feedback/recommendation/source-action',
+                        method: 'GET',
+                        data: { recommendationId },
                     }),
-                    axiosInstance.post('/feedback/recommendation/view', { recommendationId }),
+                    fetchData({
+                        url: '/feedback/recommendation/view',
+                        method: 'POST',
+                        data: { recommendationId },
+                    }),
                 ]);
-                if (!cancelled && actionRes.data?.EPF_code === 200) {
-                    setCard(actionRes.data.card ?? null);
+                if (!cancelled && actionRes.EPF_code === 200) {
+                    setCard(actionRes.card ?? null);
                 }
             } catch {
                 // 静默
@@ -134,7 +141,7 @@ const SourceTicketActionCard: React.FC<SourceTicketActionCardProps> = ({
                 if (!cancelled) setLoading(false);
             }
         };
-        fetchData();
+        loadRecommendation();
         return () => {
             cancelled = true;
         };
@@ -153,17 +160,19 @@ const SourceTicketActionCard: React.FC<SourceTicketActionCardProps> = ({
     const handleSubscribeOnly = async () => {
         setActionLoading(true);
         try {
-            const res = await axiosInstance.post('/feedback/recommendation/subscribe-only', {
-                recommendationId: card.recommendationId,
+            const res = await fetchData<{ EPF_code?: number; message?: string }>({
+                url: '/feedback/recommendation/subscribe-only',
+                method: 'POST',
+                data: {
+                    recommendationId: card.recommendationId,
+                },
             });
-            if (res.data?.EPF_code === 200) {
+            if (res.EPF_code === 200) {
                 messageApi.success(gLang('feedback.recommendation.subscribeSuccess'));
                 setCompleted(true);
                 onActionComplete();
             } else {
-                messageApi.error(
-                    res.data?.message || gLang('feedback.recommendation.actionFailed')
-                );
+                messageApi.error(res.message || gLang('feedback.recommendation.actionFailed'));
             }
         } catch {
             messageApi.error(gLang('feedback.recommendation.actionFailedRetry'));
@@ -175,16 +184,18 @@ const SourceTicketActionCard: React.FC<SourceTicketActionCardProps> = ({
     const handleDismiss = async () => {
         setActionLoading(true);
         try {
-            const res = await axiosInstance.post('/feedback/recommendation/dismiss', {
-                recommendationId: card.recommendationId,
+            const res = await fetchData<{ EPF_code?: number; message?: string }>({
+                url: '/feedback/recommendation/dismiss',
+                method: 'POST',
+                data: {
+                    recommendationId: card.recommendationId,
+                },
             });
-            if (res.data?.EPF_code === 200) {
+            if (res.EPF_code === 200) {
                 messageApi.info(gLang('feedback.recommendation.dismissSuccess'));
                 setCompleted(true);
             } else {
-                messageApi.error(
-                    res.data?.message || gLang('feedback.recommendation.actionFailed')
-                );
+                messageApi.error(res.message || gLang('feedback.recommendation.actionFailed'));
             }
         } catch {
             messageApi.error(gLang('feedback.recommendation.actionFailedRetry'));
@@ -214,7 +225,6 @@ const SourceTicketActionCard: React.FC<SourceTicketActionCardProps> = ({
 
     return (
         <>
-            {contextHolder}
             <Card
                 style={{
                     borderRadius: 12,
@@ -249,11 +259,11 @@ const SourceTicketActionCard: React.FC<SourceTicketActionCardProps> = ({
                         paddingLeft: 8,
                     }}
                 >
-                    <LinkOutlined style={{ fontSize: 14, color: '#faad14' }} />
-                    <Text strong style={{ fontSize: 14 }}>
+                    <LinkOutlined style={{ fontSize: 'var(--ec-font-sm)', color: '#faad14' }} />
+                    <Text strong style={{ fontSize: 'var(--ec-font-sm)' }}>
                         {gLang('feedback.recommendation.sourceCardTitle')}
                     </Text>
-                    <Text style={{ fontSize: 12, color: subtitleColor }}>
+                    <Text style={{ fontSize: 'var(--ec-font-xs)', color: subtitleColor }}>
                         #{sourceTid} {card.sourceTicketTitle}
                     </Text>
                 </div>
@@ -261,7 +271,7 @@ const SourceTicketActionCard: React.FC<SourceTicketActionCardProps> = ({
                 <Paragraph
                     style={{
                         color: subtitleColor,
-                        fontSize: 13,
+                        fontSize: 'var(--ec-font-sm)',
                         margin: '0 0 10px 30px',
                         lineHeight: 1.6,
                     }}
@@ -287,7 +297,7 @@ const SourceTicketActionCard: React.FC<SourceTicketActionCardProps> = ({
                             <Paragraph
                                 style={{
                                     margin: 0,
-                                    fontSize: 13,
+                                    fontSize: 'var(--ec-font-sm)',
                                     lineHeight: 1.7,
                                     whiteSpace: 'pre-wrap',
                                     wordBreak: 'break-word',
@@ -309,7 +319,7 @@ const SourceTicketActionCard: React.FC<SourceTicketActionCardProps> = ({
                                 {!hasDraftContent && (
                                     <Text
                                         style={{
-                                            fontSize: 12,
+                                            fontSize: 'var(--ec-font-xs)',
                                             color: subtitleColor,
                                             display: 'block',
                                             marginBottom: 8,
@@ -320,7 +330,7 @@ const SourceTicketActionCard: React.FC<SourceTicketActionCardProps> = ({
                                 )}
                                 <Text
                                     style={{
-                                        fontSize: 11,
+                                        fontSize: 'var(--ec-font-xs)',
                                         color: subtitleColor,
                                         display: 'block',
                                         marginBottom: 6,
@@ -346,21 +356,21 @@ const SourceTicketActionCard: React.FC<SourceTicketActionCardProps> = ({
                     description={
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                             {card.canPublish && (
-                                <Text style={{ fontSize: 12 }}>
+                                <Text style={{ fontSize: 'var(--ec-font-xs)' }}>
                                     {gLang('feedback.recommendation.publishDirect')}：
                                     {gLang('feedback.recommendation.publishDirectHint')}
                                 </Text>
                             )}
-                            <Text style={{ fontSize: 12 }}>
+                            <Text style={{ fontSize: 'var(--ec-font-xs)' }}>
                                 {gLang('feedback.recommendation.subscribeOnly')}：
                                 {gLang('feedback.recommendation.subscribeOnlyHint')}
                             </Text>
-                            <Text style={{ fontSize: 12 }}>
+                            <Text style={{ fontSize: 'var(--ec-font-xs)' }}>
                                 {gLang('feedback.recommendation.dismissAction')}：
                                 {gLang('feedback.recommendation.dismissActionHint')}
                             </Text>
                             {card.canPublish && (
-                                <Text style={{ fontSize: 12 }} type="secondary">
+                                <Text style={{ fontSize: 'var(--ec-font-xs)' }} type="secondary">
                                     {gLang('feedback.recommendation.publishAdvancedHint')}
                                 </Text>
                             )}
@@ -419,7 +429,7 @@ const SourceTicketActionCard: React.FC<SourceTicketActionCardProps> = ({
 
                 {/* 风险提示 */}
                 <div style={{ paddingLeft: 30, marginTop: 8 }}>
-                    <Text style={{ fontSize: 11, color: warningColor }}>
+                    <Text style={{ fontSize: 'var(--ec-font-xs)', color: warningColor }}>
                         {gLang('feedback.recommendation.closeWarning')}
                     </Text>
                 </div>

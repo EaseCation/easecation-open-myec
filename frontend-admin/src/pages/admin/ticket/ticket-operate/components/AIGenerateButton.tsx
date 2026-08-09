@@ -1,13 +1,17 @@
 // 工单操作页面中的AI生成按钮
 
 import React, { useState, useCallback, useImperativeHandle, forwardRef } from 'react';
-import { Button, ConfigProvider, Input, Modal, Space, Tag, message } from 'antd';
+import { App, Button, ConfigProvider, Input, Space, Tag } from 'antd';
 import { MessageFilled } from '@ant-design/icons';
 import { gLang } from '@common/language';
 import { useStyle } from '@common/hooks/useStyle';
 import { AIStreamProvider, useAIStreamContext } from '@common/contexts/AIStreamContext';
 import { StreamModalContent } from '../../../../../components/StreamModalContent';
-import { FEEDBACK_AI_PRESETS, type FeedbackAIPreset } from '../../../../../constants/feedback-ai-prompts';
+import {
+    FEEDBACK_AI_PRESETS,
+    type FeedbackAIPreset,
+} from '../../../../../constants/feedback-ai-prompts';
+import { ResponsiveModal } from '@common/components/Overlay';
 
 interface AIGenerateButtonProps {
     onGenerate?: (prompt: string) => Promise<void>; // 向后兼容，但不再使用
@@ -101,24 +105,31 @@ const PresetDialogContent: React.FC<{
     const buildPrompt = (presetPrompt: string, ctx?: string) =>
         ctx ? `${ctx}\n${presetPrompt}` : presetPrompt;
     const [selectedPreset, setSelectedPreset] = useState<string | null>(initialPresetKey ?? null);
-    const [promptValue, setPromptValue] = useState(buildPrompt(initialPreset?.prompt ?? '', initialContext));
+    const [promptValue, setPromptValue] = useState(
+        buildPrompt(initialPreset?.prompt ?? '', initialContext)
+    );
 
     // 同步到 ref
     React.useEffect(() => {
         promptRef.current = promptValue;
     }, [promptValue, promptRef]);
 
-    const handlePresetClick = useCallback((preset: FeedbackAIPreset) => {
-        setSelectedPreset(preset.key);
-        setPromptValue(buildPrompt(preset.prompt, initialContext));
-    }, [initialContext]);
+    const handlePresetClick = useCallback(
+        (preset: FeedbackAIPreset) => {
+            setSelectedPreset(preset.key);
+            setPromptValue(buildPrompt(preset.prompt, initialContext));
+        },
+        [initialContext]
+    );
 
     return (
         <Space direction="vertical" style={{ display: 'flex' }}>
             {gLang('ticketOperate.aiReplyConfirmContent')}
             {showPresets && (
                 <div>
-                    <div style={{ marginBottom: 8, fontSize: 13, color: '#666' }}>{gLang('admin.feedbackPresetPromptLabel')}</div>
+                    <div style={{ marginBottom: 8, fontSize: 'var(--ec-font-sm)', color: '#666' }}>
+                        {gLang('admin.feedbackPresetPromptLabel')}
+                    </div>
                     <Space wrap>
                         {FEEDBACK_AI_PRESETS.map(preset => (
                             <Tag
@@ -147,132 +158,141 @@ const PresetDialogContent: React.FC<{
 };
 
 // 内部组件，使用Context获取状态
-const AIGenerateButtonInternal = forwardRef<AIGenerateButtonRef, AIGenerateButtonProps>((props, ref) => {
-    const { className, tid, form, showPresets = false } = props;
-    const [confirmOpen, setConfirmOpen] = useState(false);
-    const [streamModal, streamContextHolder] = Modal.useModal();
-    const [messageApi, messageContextHolder] = message.useMessage();
-    const promptRef = React.useRef('');
-    const pendingPresetKeyRef = React.useRef<string | undefined>(undefined);
-    const pendingContextRef = React.useRef<string | undefined>(undefined);
-    const { isLoading, startStream, cancelStream, resetStream } = useAIStreamContext();
+const AIGenerateButtonInternal = forwardRef<AIGenerateButtonRef, AIGenerateButtonProps>(
+    (props, ref) => {
+        const { className, tid, form, showPresets = false } = props;
+        const [confirmOpen, setConfirmOpen] = useState(false);
+        const { modal: streamModal } = App.useApp();
+        const { message: messageApi } = App.useApp();
+        const promptRef = React.useRef('');
+        const pendingPresetKeyRef = React.useRef<string | undefined>(undefined);
+        const pendingContextRef = React.useRef<string | undefined>(undefined);
+        const { isLoading, startStream, cancelStream, resetStream } = useAIStreamContext();
 
-    // 流式生成处理函数
-    const handleStreamGenerate = async (prompt: string) => {
-        if (!tid) {
-            messageApi.error(gLang('admin.ticketIdMissing'));
-            return;
-        }
+        // 流式生成处理函数
+        const handleStreamGenerate = async (prompt: string) => {
+            if (!tid) {
+                messageApi.error(gLang('admin.ticketIdMissing'));
+                return;
+            }
 
-        resetStream();
+            resetStream();
 
-        // 显示流式输出模态框
-        const streamModalInstance = streamModal.info({
-            title: gLang('admin.ticketAiThinkingTitle'),
-            content: (
-                <div>
-                    <StreamModalContent />
-                    <StreamModalFooter
-                        form={form}
-                        onCancel={() => {
-                            cancelStream();
-                            streamModalInstance.destroy();
-                        }}
-                        onClose={() => {
-                            cancelStream();
-                            streamModalInstance.destroy();
-                        }}
-                    />
-                </div>
-            ),
-            width: 800,
-            footer: null,
-        });
+            // 显示流式输出模态框
+            const streamModalInstance = streamModal.info({
+                title: gLang('admin.ticketAiThinkingTitle'),
+                content: (
+                    <div>
+                        <StreamModalContent />
+                        <StreamModalFooter
+                            form={form}
+                            onCancel={() => {
+                                cancelStream();
+                                streamModalInstance.destroy();
+                            }}
+                            onClose={() => {
+                                cancelStream();
+                                streamModalInstance.destroy();
+                            }}
+                        />
+                    </div>
+                ),
+                width: 800,
+                footer: null,
+            });
 
-        const ticketId = parseInt(tid || '0');
-        if (isNaN(ticketId) || ticketId === 0) {
-            throw new Error(gLang('admin.ticketInvalidId'));
-        }
-        await startStream(ticketId, prompt || undefined);
-    };
+            const ticketId = parseInt(tid || '0');
+            if (isNaN(ticketId) || ticketId === 0) {
+                throw new Error(gLang('admin.ticketInvalidId'));
+            }
+            await startStream(ticketId, prompt || undefined);
+        };
 
-    const showDialog = useCallback((presetKey?: string, context?: string) => {
-        promptRef.current = '';
-        pendingPresetKeyRef.current = presetKey;
-        pendingContextRef.current = context;
-        setConfirmOpen(true);
-    }, []);
+        const showDialog = useCallback((presetKey?: string, context?: string) => {
+            promptRef.current = '';
+            pendingPresetKeyRef.current = presetKey;
+            pendingContextRef.current = context;
+            setConfirmOpen(true);
+        }, []);
 
-    const handleConfirmOk = useCallback(async () => {
-        setConfirmOpen(false);
-        await handleStreamGenerate(promptRef.current);
-    }, [tid, form]);
+        const handleConfirmOk = useCallback(async () => {
+            setConfirmOpen(false);
+            await handleStreamGenerate(promptRef.current);
+        }, [tid, form]);
 
-    const handleConfirmCancel = useCallback(() => {
-        setConfirmOpen(false);
-    }, []);
+        const handleConfirmCancel = useCallback(() => {
+            setConfirmOpen(false);
+        }, []);
 
-    useImperativeHandle(ref, () => ({
-        showDialog,
-    }), [showDialog]);
+        useImperativeHandle(
+            ref,
+            () => ({
+                showDialog,
+            }),
+            [showDialog]
+        );
 
-    const { styles } = useStyle();
+        const { styles } = useStyle();
 
-    return (
-        <ConfigProvider
-            button={{
-                className: styles.aiButton,
-            }}
-        >
-            <div key="stream-modal-holder">{streamContextHolder}</div>
-            {messageContextHolder}
-            <Button
-                type="primary"
-                icon={<MessageFilled />}
-                loading={isLoading}
-                onClick={() => showDialog()}
-                className={className}
+        return (
+            <ConfigProvider
+                button={{
+                    className: styles.aiButton,
+                }}
             >
-                {gLang('ticketOperate.aiReply')}
-            </Button>
-            <Modal
-                open={confirmOpen}
-                centered
-                title={gLang('ticketOperate.aiReplyConfirm')}
-                okText={gLang('ticketOperate.aiReplyConfirmOK')}
-                cancelText={gLang('cancel')}
-                onOk={handleConfirmOk}
-                onCancel={handleConfirmCancel}
-                okButtonProps={{ className }}
-            >
-                {confirmOpen && (
-                    <PresetDialogContent
-                        showPresets={showPresets}
-                        initialPresetKey={pendingPresetKeyRef.current}
-                        initialContext={pendingContextRef.current}
-                        promptRef={promptRef}
-                    />
-                )}
-            </Modal>
-            <style>{`
+                <div key="stream-modal-holder"></div>
+
+                <Button
+                    type="primary"
+                    icon={<MessageFilled />}
+                    loading={isLoading}
+                    onClick={() => showDialog()}
+                    className={className}
+                >
+                    {gLang('ticketOperate.aiReply')}
+                </Button>
+                <ResponsiveModal
+                    size="compact"
+                    open={confirmOpen}
+
+                    title={gLang('ticketOperate.aiReplyConfirm')}
+                    okText={gLang('ticketOperate.aiReplyConfirmOK')}
+                    cancelText={gLang('cancel')}
+                    onOk={handleConfirmOk}
+                    onCancel={handleConfirmCancel}
+                    okButtonProps={{ className }}
+                >
+                    {confirmOpen && (
+                        <PresetDialogContent
+                            showPresets={showPresets}
+                            initialPresetKey={pendingPresetKeyRef.current}
+                            initialContext={pendingContextRef.current}
+                            promptRef={promptRef}
+                        />
+                    )}
+                </ResponsiveModal>
+                <style>{`
                 @keyframes blink {
                     0%, 50% { opacity: 1; }
                     51%, 100% { opacity: 0; }
                 }
             `}</style>
-        </ConfigProvider>
-    );
-});
+            </ConfigProvider>
+        );
+    }
+);
 
 AIGenerateButtonInternal.displayName = 'AIGenerateButtonInternal';
 
 // 主导出组件，包装Context Provider
-export const AIGenerateButton = forwardRef<AIGenerateButtonRef, AIGenerateButtonProps>((props, ref) => {
-    return (
-        <AIStreamProvider>
-            <AIGenerateButtonInternal ref={ref} {...props} />
-        </AIStreamProvider>
-    );
-});
+export const AIGenerateButton = forwardRef<AIGenerateButtonRef, AIGenerateButtonProps>(
+    (props, ref) => {
+        return (
+            <AIStreamProvider>
+                <AIGenerateButtonInternal ref={ref} {...props} />
+            </AIStreamProvider>
+        );
+    }
+);
 
 AIGenerateButton.displayName = 'AIGenerateButton';

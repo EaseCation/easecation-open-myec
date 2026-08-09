@@ -1,6 +1,6 @@
 // noinspection SpellCheckingInspection
 
-import { Button, Flex, Input, message, Modal, Space, Typography } from 'antd';
+import { App, Button, Flex, Input, Space, Typography } from 'antd';
 import { gLang } from '@common/language';
 import { useState } from 'react';
 import { IdcardFilled } from '@ant-design/icons';
@@ -9,6 +9,8 @@ import { BACKEND_DOMAIN } from '@common/global';
 import usePageTitle from '@common/hooks/usePageTitle';
 import { useTheme } from '@common/contexts/ThemeContext';
 import { CUSTOM_THEME_PALETTES } from '@common/themes/customPalettes';
+import { ResponsiveModal } from '@common/components/Overlay';
+import { normalizeSameOriginReturnTo } from '@common/utils/navigationSecurity';
 
 const Login = () => {
     usePageTitle(); // 使用页面标题管理Hook
@@ -17,12 +19,15 @@ const Login = () => {
     const { getThemeColor, customTheme, isCustomThemeActive } = useTheme();
 
     const nexa_redirect_uri = encodeURIComponent(BACKEND_DOMAIN + '/user/login');
-    const iamFrontendUrl = import.meta.env.VITE_IAM_FRONTEND_URL ?? '';
-    const iamClientId = import.meta.env.VITE_IAM_CLIENT_ID ?? '';
+    // IAM's browser URL and OAuth client id are public configuration. Keep the
+    // EaseCation defaults so a fresh local checkout cannot silently redirect
+    // back to this page when frontend-common/.env has not been created yet.
+    const iamFrontendUrl = import.meta.env.VITE_IAM_FRONTEND_URL || 'https://iam.easecation.net';
+    const iamClientId = import.meta.env.VITE_IAM_CLIENT_ID || '10006';
 
     const [isJwtModalOpen, setIsJwtModalOpen] = useState(false);
     const [jwtValue, setJwtValue] = useState('');
-    const [messageApi, messageContextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
 
     const colors2 = ['#fc6076', '#ff9a44'];
     const getHoverColors = (colors: string[]) =>
@@ -117,16 +122,9 @@ const Login = () => {
                 params.get('redirect') ||
                 params.get('from') ||
                 window.location.origin + '/';
-            // 禁止回到登录页或登录回调页
-            try {
-                const u = new URL(raw, window.location.origin);
-                if (u.pathname.startsWith('/login')) return window.location.origin + '/';
-                return raw;
-            } catch {
-                return window.location.origin + '/';
-            }
+            return normalizeSameOriginReturnTo(raw, window.location.origin);
         } catch {
-            return window.location.origin + '/';
+            return '/';
         }
     };
 
@@ -168,7 +166,6 @@ const Login = () => {
                 flex: 1,
             }}
         >
-            {messageContextHolder}
             <div
                 style={{
                     display: 'flex',
@@ -228,12 +225,12 @@ const Login = () => {
                     right: 20,
                     bottom: 20,
                     opacity: 0.3,
-                    zIndex: 100,
+                    zIndex: 'var(--ec-z-sticky)',
                 }}
             >
                 <Text
                     style={{
-                        fontSize: '12px',
+                        fontSize: 'var(--ec-font-xs)',
                         cursor: 'pointer',
                         userSelect: 'none',
                         color: jwtTextColor,
@@ -244,7 +241,8 @@ const Login = () => {
                 </Text>
             </div>
 
-            <Modal
+            <ResponsiveModal
+                size="compact"
                 title={gLang('login.jwt.login')}
                 open={isJwtModalOpen}
                 onCancel={handleJwtCancel}
@@ -257,9 +255,8 @@ const Login = () => {
                     value={jwtValue}
                     onChange={e => setJwtValue(e.target.value)}
                     rows={4}
-                    style={{ marginTop: 16 }}
                 />
-            </Modal>
+            </ResponsiveModal>
         </Space>
     );
 };

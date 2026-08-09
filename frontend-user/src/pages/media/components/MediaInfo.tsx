@@ -1,7 +1,8 @@
 // 媒体信息
 
 import React from 'react';
-import { ConfigProvider, Descriptions, DescriptionsProps } from 'antd';
+import { ConfigProvider, Descriptions } from 'antd';
+import type { DescriptionsProps } from 'antd';
 import { gLang } from '@common/language';
 import { ltransMediaStatus } from '@common/languageTrans';
 import dayjs from 'dayjs';

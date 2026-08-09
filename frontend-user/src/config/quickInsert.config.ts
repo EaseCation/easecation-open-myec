@@ -74,19 +74,45 @@ export const quickInsertConfig: Partial<Record<TicketType, Record<string, QuickI
             contentKey: 'ticketList.quickInsertList.ECXHS_POST',
             extraFields: [
                 {
-                    name: 'schedule',
-                    labelKey: 'ticketList.schedule',
-                    placeholderKey: 'ticketList.schedulePlaceholder',
+                    name: 'platform',
+                    labelKey: 'ticketList.visualCreationPlatform',
+                    inputType: 'select',
+                    required: true,
+                    options: [
+                        {
+                            labelKey: 'ticketList.visualCreationPlatformOptions.douyin',
+                            value: 'douyin',
+                        },
+                        {
+                            labelKey: 'ticketList.visualCreationPlatformOptions.xiaohongshu',
+                            value: 'xiaohongshu',
+                        },
+                        {
+                            labelKey: 'ticketList.visualCreationPlatformOptions.bilibili',
+                            value: 'bilibili',
+                        },
+                    ],
+                },
+                {
+                    name: 'platformUid',
+                    labelKey: 'ticketList.visualCreationPlatformUid',
+                    placeholderKey: 'ticketList.visualCreationPlatformUidPlaceholder',
+                    required: true,
+                },
+                {
+                    name: 'homepageLink',
+                    labelKey: 'ticketList.visualCreationHomepageLink',
+                    placeholderKey: 'ticketList.visualCreationHomepageLinkPlaceholder',
                     required: true,
                 },
                 {
                     name: 'postLink',
-                    labelKey: 'ticketList.postLink',
-                    placeholderKey: 'ticketList.postLinkPlaceholder',
+                    labelKey: 'ticketList.visualCreationPostLink',
+                    placeholderKey: 'ticketList.visualCreationPostLinkPlaceholder',
                     required: true,
                 },
             ],
-            noteKey: 'ticketList.screenshotNote',
+            noteKey: 'ticketList.visualCreationScreenshotNote',
         },
         // ECPYQJ_POST: {
         //     titleKey: "ticketList.quickInsertListTitle.ECPYQJ_POST",
@@ -147,10 +173,6 @@ export const quickInsertConfig: Partial<Record<TicketType, Record<string, QuickI
                     inputType: 'select',
                     required: true,
                     options: [
-                        {
-                            labelKey: 'ticketList.cloudMaterialPurchaseMethodOptions.free',
-                            value: 'free',
-                        },
                         {
                             labelKey: 'ticketList.cloudMaterialPurchaseMethodOptions.ecCoin',
                             value: 'ec_coin',

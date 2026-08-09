@@ -1,12 +1,11 @@
-// frontend/src/AuthContext.tsx
-// 用户鉴权
-
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import axios from 'axios';
-import axiosInstance from '../axiosConfig';
-import { useNavigate, useLocation, matchPath } from 'react-router-dom';
+import { fetchData } from '../axiosConfig';
+import { useNavigate, useLocation, matchPath } from 'react-router';
 import { publicRoutes } from '../config/publicRoutes';
-import { BACKEND_DOMAIN } from '../global';
+import { AppLoadError, AppLoading } from '../components/ApplicationState';
+import { safeStorageGet, safeStorageRemove } from '../utils/safeStorage';
+import { gLang } from '../language';
+import { isSessionAuthFailure } from '../utils/authFailure';
 
 interface User {
     openid?: string;
@@ -17,64 +16,45 @@ interface User {
 interface AuthContextType {
     user: User | null;
     setUser: React.Dispatch<React.SetStateAction<User | null>>;
+    isLoading: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const AUTH_REQUEST_TIMEOUT_MS = 15_000;
+
+const isFrontendMaintenanceMode =
+    import.meta.env.VITE_MAINTENANCE_MODE === 'true' ||
+    import.meta.env.VITE_MAINTENANCE_MODE === '1';
 
 const isOptionalAuthRoutePath = (pathname: string): boolean =>
-    pathname === '/feedback' || /^\/feedback\/\d+$/.test(pathname);
+    pathname === '/feedback' ||
+    pathname === '/feedback/poll' ||
+    /^\/feedback\/\d+$/.test(pathname) ||
+    pathname === '/judgement' ||
+    /^\/judgement\/\d+$/.test(pathname);
 
 const clearStoredAuth = (): void => {
-    localStorage.removeItem('jwt');
-    localStorage.removeItem('jwt_refresh');
-};
-
-const extractRefreshToken = (data: any): string | null => {
-    const nextToken = data?.token || data?.data?.token;
-    return typeof nextToken === 'string' && nextToken.trim() !== '' ? nextToken : null;
+    safeStorageRemove('jwt');
+    safeStorageRemove('jwt_refresh');
 };
 
 const fetchUserSilently = async (): Promise<User | null> => {
-    const token = localStorage.getItem('jwt');
+    const token = safeStorageGet('jwt');
     if (!token) {
         return null;
     }
 
-    const requestUserInfo = async (accessToken: string): Promise<User> => {
-        const response = await axios.get(`${BACKEND_DOMAIN}/user/info`, {
-            headers: {
-                Authorization: `Bearer ${accessToken}`,
-            },
-        });
-        return response.data;
-    };
-
     try {
-        return await requestUserInfo(token);
+        return await fetchData<User>({
+            url: '/user/info',
+            method: 'GET',
+            config: { skipAuthRedirect: true, timeout: AUTH_REQUEST_TIMEOUT_MS },
+        });
     } catch (error: any) {
         const status = Number(error?.response?.status || 0);
         const epfCode = Number(error?.response?.data?.EPF_code || 0);
-        const refreshToken = localStorage.getItem('jwt_refresh');
 
-        if ((status === 401 || (status === 403 && epfCode === 8003)) && refreshToken) {
-            try {
-                const refreshResp = await axios.post(`${BACKEND_DOMAIN}/user/refresh`, {
-                    refresh_token: refreshToken,
-                });
-                const nextToken = extractRefreshToken(refreshResp.data);
-                if (!nextToken) {
-                    clearStoredAuth();
-                    return null;
-                }
-                localStorage.setItem('jwt', nextToken);
-                return await requestUserInfo(nextToken);
-            } catch {
-                clearStoredAuth();
-                return null;
-            }
-        }
-
-        if (status === 401 || (status === 403 && epfCode === 8003)) {
+        if (isSessionAuthFailure(status, epfCode)) {
             clearStoredAuth();
             return null;
         }
@@ -86,13 +66,23 @@ const fetchUserSilently = async (): Promise<User | null> => {
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     const [user, setUser] = useState<User | null>(null);
     const [authLoading, setAuthLoading] = useState<boolean>(true);
+    const [authError, setAuthError] = useState<unknown>(null);
+    const [authRetry, setAuthRetry] = useState(0);
     const navigate = useNavigate();
     const location = useLocation();
     // 主题在布局层处理，这里不再使用
 
     // 计算是否为公开路由
-    const isPublicRoute = publicRoutes.some(route => matchPath({ path: route }, location.pathname));
-    const isOptionalAuthRoute = isOptionalAuthRoutePath(location.pathname);
+    const isMaintenanceHomeRoute = isFrontendMaintenanceMode && location.pathname === '/';
+    const isMaintenanceRedirectRoute =
+        isFrontendMaintenanceMode &&
+        !isMaintenanceHomeRoute &&
+        !location.pathname.startsWith('/login');
+    const isPublicRoute =
+        publicRoutes.some(route => matchPath({ path: route }, location.pathname)) ||
+        isMaintenanceRedirectRoute;
+    const isOptionalAuthRoute =
+        isOptionalAuthRoutePath(location.pathname) || isMaintenanceHomeRoute;
 
     // 检查是否是带 token 的 risk-approval 详情页
     const isRiskApprovalWithToken =
@@ -108,10 +98,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     useEffect(() => {
         // 公开路由不需要获取用户信息
         if (isPublicRoute) {
+            setAuthError(null);
             setAuthLoading(false);
             return;
         }
 
+        setAuthError(null);
         setAuthLoading(true);
 
         if (isOptionalAuthRoute) {
@@ -142,10 +134,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             let isMounted = true;
             const fetchUser = async () => {
                 try {
-                    const response = await axiosInstance.get('/user/info');
+                    const response = await fetchUserSilently();
                     if (!isMounted) return;
                     // 如果用户已登录，保存用户信息，这样跳转到主页时不会触发重定向
-                    setUser(response.data);
+                    setUser(response);
+                } catch {
+                    if (isMounted) {
+                        setUser(null);
+                    }
                 } finally {
                     if (isMounted) {
                         setAuthLoading(false);
@@ -161,14 +157,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         let isMounted = true;
         const fetchUser = async () => {
             try {
-                const response = await axiosInstance.get('/user/info');
+                const response = await fetchUserSilently();
                 if (!isMounted) return;
-                setUser(response.data);
-            } catch {
+                setUser(response);
+            } catch (error) {
                 if (!isMounted) return;
-                // 如果获取用户信息失败（未登录），设置为 null
-                // 对于带 token 的路由，这是正常的，可以继续访问
                 setUser(null);
+                setAuthError(error);
             } finally {
                 if (isMounted) {
                     setAuthLoading(false);
@@ -179,7 +174,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         return () => {
             isMounted = false;
         };
-    }, [isPublicRoute, isOptionalAuthRoute, isRiskApprovalWithToken, isAnnualReportShareWithToken]);
+    }, [
+        isPublicRoute,
+        isOptionalAuthRoute,
+        isRiskApprovalWithToken,
+        isAnnualReportShareWithToken,
+        authRetry,
+    ]);
 
     // 鉴权与重定向：不在公开路由，且已完成首次加载后再判断
     useEffect(() => {
@@ -195,6 +196,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         }
 
         if (authLoading) return;
+        if (authError) return;
         if (!user) {
             const currentUrl = window.location.href;
             const loginUrl = '/login?return_to=' + encodeURIComponent(currentUrl);
@@ -212,42 +214,30 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         isRiskApprovalWithToken,
         isAnnualReportShareWithToken,
         authLoading,
+        authError,
         user,
         location.pathname,
         navigate,
     ]);
 
     return (
-        <AuthContext.Provider value={{ user, setUser }}>
+        <AuthContext.Provider value={{ user, setUser, isLoading: authLoading }}>
             {isPublicRoute ? (
                 children
             ) : isOptionalAuthRoute ? (
-                authLoading && Boolean(localStorage.getItem('jwt')) ? (
-                    <div
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            minHeight: '100vh',
-                            background: 'Canvas',
-                            color: 'CanvasText',
-                            padding: 24,
-                        }}
-                    />
+                authLoading && Boolean(safeStorageGet('jwt')) ? (
+                    <AppLoading />
                 ) : (
                     children
                 )
             ) : authLoading ? (
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        minHeight: '100vh',
-                        background: 'Canvas',
-                        color: 'CanvasText',
-                        padding: 24,
-                    }}
+                <AppLoading />
+            ) : authError ? (
+                <AppLoadError
+                    description={gLang('applicationState.authenticationFailedDescription')}
+                    onRetry={() => setAuthRetry(value => value + 1)}
+                    error={authError}
+                    source="authentication"
                 />
             ) : (
                 children

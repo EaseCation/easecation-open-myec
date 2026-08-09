@@ -163,7 +163,7 @@ export const ThinkingTimeline: React.FC<ThinkingTimelineProps> = ({
                                     {formatNodeType(step.nodeType)}
                                 </Tag>
                             </Space>
-                            <Text type="secondary" style={{ fontSize: '12px' }}>
+                            <Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                                 {step.execTime}
                             </Text>
                         </div>
@@ -171,7 +171,7 @@ export const ThinkingTimeline: React.FC<ThinkingTimelineProps> = ({
                         {hasContent && isExpanded && (
                             <div
                                 style={{
-                                    fontSize: '13px',
+                                    fontSize: 'var(--ec-font-sm)',
                                     color: isDarkMode ? '#cccccc' : '#595959',
                                     fontFamily: 'monospace',
                                     backgroundColor: isDarkMode ? '#2a2a2a' : '#f5f5f5',
@@ -199,7 +199,7 @@ export const ThinkingTimeline: React.FC<ThinkingTimelineProps> = ({
               <div>
                 <Divider style={{ margin: '8px 0' }} />
                 <Space wrap size="small">
-                  <Text type="secondary" style={{ fontSize: '11px' }}>模型调用:</Text>
+                  <Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>模型调用:</Text>
                   {step.usages.map((usage, idx) => (
                     <Tag key={idx} style={{ fontSize: '10px' }}>
                       {usage.model_id}: {usage.input_tokens}→{usage.output_tokens}
@@ -241,7 +241,7 @@ export const ThinkingTimeline: React.FC<ThinkingTimelineProps> = ({
                 <Text
                     strong
                     style={{
-                        fontSize: '14px',
+                        fontSize: 'var(--ec-font-sm)',
                         color: isDarkMode ? '#ffffff' : '#000000',
                     }}
                 >
@@ -279,7 +279,7 @@ export const ThinkingTimeline: React.FC<ThinkingTimelineProps> = ({
                         <Text
                             strong
                             style={{
-                                fontSize: '14px',
+                                fontSize: 'var(--ec-font-sm)',
                                 color: isDarkMode ? '#ffffff' : '#000000',
                             }}
                         >
@@ -302,7 +302,7 @@ export const ThinkingTimeline: React.FC<ThinkingTimelineProps> = ({
                                 resize: 'none',
                                 color: isDarkMode ? '#ffffff' : '#000000',
                                 lineHeight: 1.6,
-                                fontSize: '14px',
+                                fontSize: 'var(--ec-font-sm)',
                             }}
                             placeholder={gLang('thinkingTimeline.answerPlaceholder')}
                         />

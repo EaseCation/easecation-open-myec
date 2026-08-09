@@ -1,20 +1,8 @@
 // 账号管理页面
 
-import React, { useEffect, useState, useMemo } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import {
-    Button,
-    Card,
-    Form,
-    Input,
-    message,
-    Modal,
-    Space,
-    Typography,
-    Alert,
-    Checkbox,
-    Skeleton,
-} from 'antd';
+import React, { useEffect, useState } from 'react';
+import { useParams } from 'react-router';
+import { App, Button, Card, Form, Input, Space, Typography, Alert, Checkbox, Skeleton } from 'antd';
 import {
     CheckOutlined,
     EditOutlined,
@@ -25,69 +13,30 @@ import { gLang } from '@common/language';
 import { fetchData, submitData } from '@common/axiosConfig';
 import { BindPlayerDetailBasic } from '@ecuc/shared/types/player.types';
 import { UserEmailSecurity, EmailVerificationActionType } from '@ecuc/shared/types/user.types';
-import Wrapper from '@common/components/Wrapper/Wrapper';
+import { PageHeader, PageShell } from '@common/components/PageLayout';
 import { useTheme } from '@common/contexts/ThemeContext';
 import { CUSTOM_THEME_PALETTES } from '@common/themes/customPalettes';
 import ErrorDisplay from '../../../components/ErrorDisplay';
 import PlayerBindingInfo from './components/PlayerBindingInfo';
 import { sendEmailVerification } from '../../../services/emailVerification.service';
 import usePageTitle from '@common/hooks/usePageTitle';
+import { useEnterAnimation } from '@common/hooks/useEnterAnimation';
+import { ResponsiveModal } from '@common/components/Overlay';
 
-// 淡入动画
-const fadeInUpAnimation = `
-@keyframes fadeInUp {
-    from {
-        opacity: 0;
-        transform: translateY(10px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-`;
-
-// 添加动画样式到文档头部
-if (typeof document !== 'undefined' && !document.getElementById('fadeInUpAnimation')) {
-    const style = document.createElement('style');
-    style.id = 'fadeInUpAnimation';
-    style.innerHTML = fadeInUpAnimation;
-    document.head.appendChild(style);
-}
-
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 const AccountManagement: React.FC = () => {
     usePageTitle(); // 使用页面标题管理Hook
     const { ecid } = useParams();
-    const navigate = useNavigate();
-    const location = useLocation();
     const [form] = Form.useForm();
-    const [messageApi, contextHolder] = message.useMessage();
-    const [, modalContextHolder] = Modal.useModal();
+    const [passwordForm] = Form.useForm();
+    const { message: messageApi } = App.useApp();
 
     const { customTheme, isCustomThemeActive } = useTheme();
     const palette = CUSTOM_THEME_PALETTES.blackOrange;
     const isBlackOrangeActive = isCustomThemeActive && customTheme === 'blackOrange';
 
-    // Check if this is the first visit after login
-    const isFirstVisitAfterLogin = useMemo(() => {
-        const hasShownAnimation = sessionStorage.getItem('accountManagementAnimationShown');
-        const isFromLogin =
-            document.referrer.includes('/login') ||
-            document.referrer.includes('/login/callback') ||
-            location.state?.fromLogin === true;
-
-        // If coming from login and haven't shown animation yet, show full animation
-        if (isFromLogin && !hasShownAnimation) {
-            sessionStorage.setItem('accountManagementAnimationShown', 'true');
-            return true;
-        }
-        return false;
-    }, [location.state]);
-
-    // Animation delay: longer for first visit (0.1s), shorter for subsequent visits (0.02s)
-    const animationDelay = isFirstVisitAfterLogin ? 0.1 : 0.02;
+    const { style: animationStyle } = useEnterAnimation('accountManagement');
 
     const [player, setPlayer] = useState<BindPlayerDetailBasic | null>(null);
     const [emailSecurity, setEmailSecurity] = useState<UserEmailSecurity | null>(null);
@@ -138,24 +87,6 @@ const AccountManagement: React.FC = () => {
               background: palette.surfaceAlt,
               borderColor: palette.accent,
               color: palette.accent,
-          }
-        : undefined;
-
-    const modalStyles = isBlackOrangeActive
-        ? {
-              body: {
-                  background: palette.surfaceAlt,
-                  color: palette.textPrimary,
-              },
-              header: {
-                  background: palette.surface,
-                  color: palette.textPrimary,
-                  borderBottom: `1px solid ${palette.border}`,
-              },
-              footer: {
-                  background: palette.surface,
-                  borderTop: `1px solid ${palette.border}`,
-              },
           }
         : undefined;
 
@@ -463,17 +394,17 @@ const AccountManagement: React.FC = () => {
 
     if (loading) {
         return (
-            <Wrapper>
+            <PageShell variant="standard">
                 <Skeleton active paragraph={{ rows: 3 }} title={false} />
-            </Wrapper>
+            </PageShell>
         );
     }
 
     if (error) {
         return (
-            <Wrapper>
+            <PageShell variant="standard">
                 <ErrorDisplay onRetry={fetchAccountData} />
-            </Wrapper>
+            </PageShell>
         );
     }
 
@@ -507,32 +438,19 @@ const AccountManagement: React.FC = () => {
     let cardIndex = 0;
 
     return (
-        <Wrapper>
-            {contextHolder}
-            {modalContextHolder}
+        <PageShell variant="standard">
+            <PageHeader
+                variant="section"
+                title={`${gLang('ecDetail.manageAccount')} · ${player.name}`}
+                description={gLang('ecDetail.accountManagementIntro', {
+                    player: player.name,
+                })}
+                back={{ to: `/account/${ecid}`, label: gLang('ecDetail.accountDetail') }}
+            />
 
             <Space direction="vertical" style={responsiveContainerStyle} size={24}>
-                <div
-                    style={{
-                        opacity: 0,
-                        animation: `fadeInUp 0.5s ease-in-out ${cardIndex++ * animationDelay}s forwards`,
-                    }}
-                >
-                    <Card style={cardStyle}>
-                        <Title level={3}>
-                            {gLang('ecDetail.manageAccount')} - {player.name}
-                        </Title>
-                        <Text type="secondary">ECID: {ecid}</Text>
-                    </Card>
-                </div>
-
                 {/* 第一区域：邮箱和密码管理 */}
-                <div
-                    style={{
-                        opacity: 0,
-                        animation: `fadeInUp 0.5s ease-in-out ${cardIndex++ * animationDelay}s forwards`,
-                    }}
-                >
+                <div style={animationStyle(cardIndex++)}>
                     <Card title={gLang('ecDetail.accountManagement')} style={cardStyle}>
                         <Space direction="vertical" style={{ width: '100%' }} size={16}>
                             {/* 第一行：邮箱地址 */}
@@ -819,33 +737,16 @@ const AccountManagement: React.FC = () => {
                 </div>
 
                 {/* 第二区域：绑定信息表格 */}
-                <div
-                    style={{
-                        opacity: 0,
-                        animation: `fadeInUp 0.5s ease-in-out ${cardIndex++ * animationDelay}s forwards`,
-                    }}
-                >
+                <div style={animationStyle(cardIndex++)}>
                     <Card title={gLang('ecDetail.bindingInfo')} style={cardStyle}>
                         <PlayerBindingInfo ecid={ecid || ''} />
                     </Card>
                 </div>
-
-                <div
-                    style={{
-                        opacity: 0,
-                        animation: `fadeInUp 0.5s ease-in-out ${cardIndex++ * animationDelay}s forwards`,
-                    }}
-                >
-                    <Space>
-                        <Button onClick={() => navigate(`/account/${ecid}`)}>
-                            {gLang('ecDetail.returnToAccount')}
-                        </Button>
-                    </Space>
-                </div>
             </Space>
 
             {/* 设置密保邮箱确认模态框 */}
-            <Modal
+            <ResponsiveModal
+                size="compact"
                 title={gLang('ecDetail.setSecurityConfirm')}
                 open={showSetSecurityModal}
                 onCancel={() => setShowSetSecurityModal(false)}
@@ -853,7 +754,6 @@ const AccountManagement: React.FC = () => {
                 okText={gLang('ecDetail.confirmSet')}
                 cancelText={gLang('cancel')}
                 okButtonProps={{ disabled: !agreedToTerms }}
-                styles={modalStyles}
             >
                 <Space direction="vertical" style={{ width: '100%' }}>
                     <Alert
@@ -879,10 +779,11 @@ const AccountManagement: React.FC = () => {
                         {gLang('ecDetail.understandAndAgree')}
                     </Checkbox>
                 </Space>
-            </Modal>
+            </ResponsiveModal>
 
             {/* 清除密保邮箱确认模态框 */}
-            <Modal
+            <ResponsiveModal
+                size="compact"
                 title={gLang('ecDetail.clearSecurityConfirm')}
                 open={showClearSecurityModal}
                 onCancel={() => setShowClearSecurityModal(false)}
@@ -890,7 +791,6 @@ const AccountManagement: React.FC = () => {
                 okText={gLang('ecDetail.confirmClear')}
                 cancelText={gLang('cancel')}
                 okButtonProps={{ disabled: !agreedToTerms }}
-                styles={modalStyles}
             >
                 <Space direction="vertical" style={{ width: '100%' }}>
                     <Alert
@@ -916,23 +816,31 @@ const AccountManagement: React.FC = () => {
                         {gLang('ecDetail.understandAndAgree')}
                     </Checkbox>
                 </Space>
-            </Modal>
+            </ResponsiveModal>
 
             {/* 修改密码模态框 */}
-            <Modal
+            <ResponsiveModal
+                size="standard"
                 title={gLang('ecDetail.changePassword')}
                 open={showChangePasswordModal}
                 onCancel={() => setShowChangePasswordModal(false)}
-                footer={null}
-                styles={modalStyles}
+                onOk={() => passwordForm.submit()}
+                okText={gLang('ecDetail.confirmChange')}
+                cancelText={gLang('cancel')}
+                confirmLoading={isUpdatingSecurity}
             >
-                <Form onFinish={handleChangePassword} layout="vertical">
+                <Form
+                    preserve={false}
+                    form={passwordForm}
+                    onFinish={handleChangePassword}
+                    layout="vertical"
+                >
                     <Alert
                         message={gLang('ecDetail.unbindWarning')}
                         type="warning"
                         showIcon
                         style={{
-                            fontSize: 12,
+                            fontSize: 'var(--ec-font-xs)',
                             ...(isBlackOrangeActive
                                 ? {
                                       background: palette.surfaceAlt,
@@ -983,22 +891,12 @@ const AccountManagement: React.FC = () => {
                             placeholder={gLang('ecDetail.confirmPasswordPlaceholder')}
                         />
                     </Form.Item>
-
-                    <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>
-                        <Space>
-                            <Button onClick={() => setShowChangePasswordModal(false)}>
-                                {gLang('cancel')}
-                            </Button>
-                            <Button type="primary" htmlType="submit" loading={isUpdatingSecurity}>
-                                {gLang('ecDetail.confirmChange')}
-                            </Button>
-                        </Space>
-                    </Form.Item>
                 </Form>
-            </Modal>
+            </ResponsiveModal>
 
             {/* 重置密码模态框 */}
-            <Modal
+            <ResponsiveModal
+                size="compact"
                 title={gLang('ecDetail.resetPassword')}
                 open={showResetPasswordModal}
                 onCancel={() => setShowResetPasswordModal(false)}
@@ -1006,7 +904,6 @@ const AccountManagement: React.FC = () => {
                 okText={gLang('ecDetail.confirmReset')}
                 cancelText={gLang('cancel')}
                 okButtonProps={{ disabled: !agreedToTerms }}
-                styles={modalStyles}
             >
                 <Space direction="vertical" style={{ width: '100%' }}>
                     <Alert
@@ -1014,7 +911,7 @@ const AccountManagement: React.FC = () => {
                         type="warning"
                         showIcon
                         style={{
-                            fontSize: 12,
+                            fontSize: 'var(--ec-font-xs)',
                             ...(isBlackOrangeActive
                                 ? {
                                       background: palette.surfaceAlt,
@@ -1046,10 +943,11 @@ const AccountManagement: React.FC = () => {
                         {gLang('ecDetail.understandAndAgree')}
                     </Checkbox>
                 </Space>
-            </Modal>
+            </ResponsiveModal>
 
             {/* 解绑工单警告模态框（未设置密保邮箱时显示） */}
-            <Modal
+            <ResponsiveModal
+                size="compact"
                 title={gLang('ecDetail.unbindTicketWarningTitle')}
                 open={showUnbindTicketWarningModal}
                 onCancel={() => setShowUnbindTicketWarningModal(false)}
@@ -1057,7 +955,6 @@ const AccountManagement: React.FC = () => {
                 okText={gLang('ecDetail.continue')}
                 cancelText={gLang('cancel')}
                 okButtonProps={{ disabled: !agreedToTerms }}
-                styles={modalStyles}
             >
                 <Space direction="vertical" style={{ width: '100%' }}>
                     <Alert
@@ -1082,17 +979,17 @@ const AccountManagement: React.FC = () => {
                         {gLang('ecDetail.understandAndAgree')}
                     </Checkbox>
                 </Space>
-            </Modal>
+            </ResponsiveModal>
 
             {/* 解绑工单确认模态框 */}
-            <Modal
+            <ResponsiveModal
+                size="compact"
                 title={gLang('ecDetail.unbindTicketConfirmTitle')}
                 open={showUnbindTicketModal}
                 onCancel={() => setShowUnbindTicketModal(false)}
                 onOk={handleConfirmUnbindTicket}
                 okText={gLang('ecDetail.confirmUnbindTicket')}
                 cancelText={gLang('cancel')}
-                styles={modalStyles}
             >
                 <Space direction="vertical" style={{ width: '100%' }}>
                     <Alert
@@ -1111,8 +1008,8 @@ const AccountManagement: React.FC = () => {
                         }
                     />
                 </Space>
-            </Modal>
-        </Wrapper>
+            </ResponsiveModal>
+        </PageShell>
     );
 };
 

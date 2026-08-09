@@ -14,7 +14,7 @@ interface MediaActionCardProps {
 }
 
 export const MediaActionCard: React.FC<MediaActionCardProps> = ({ mediaData, onAction }) => {
-    const { isDark, getThemeColor, customTheme } = useTheme();
+    const { getThemeColor, customTheme } = useTheme();
     type PaletteKey = keyof (typeof CUSTOM_THEME_PALETTES)[CustomThemeName];
     const getCustomColor = (key: PaletteKey) => {
         if (!customTheme) {
@@ -28,31 +28,6 @@ export const MediaActionCard: React.FC<MediaActionCardProps> = ({ mediaData, onA
         light: '#f5197c',
         dark: '#ff85c0',
         custom: getCustomColor('accent'),
-    });
-    const cardBackground = getThemeColor({
-        light: '#FFFFFF',
-        dark: '#171717',
-        custom: getCustomColor('surface'),
-    });
-    const cardHover = getThemeColor({
-        light: '#F5F5F5',
-        dark: '#2A2A2A',
-        custom: getCustomColor('hover'),
-    });
-    const cardBorder = getThemeColor({
-        light: '#E0E0E0',
-        dark: '#303030',
-        custom: getCustomColor('border'),
-    });
-    const cardText = getThemeColor({
-        light: '#1A1A1A',
-        dark: '#EEF2F7',
-        custom: getCustomColor('textPrimary'),
-    });
-    const cardDesc = getThemeColor({
-        light: '#00000099',
-        dark: '#FFFFFF99',
-        custom: getCustomColor('textMuted'),
     });
     const status = mediaData?.media?.status;
     // 如果没有媒体数据，不禁用按钮（用于申请认证）
@@ -125,16 +100,9 @@ export const MediaActionCard: React.FC<MediaActionCardProps> = ({ mediaData, onA
             Icon={FaBilibili}
             color={cardAccent}
             description={getContent()}
-            isDark={isDark}
             onClick={handleClick}
             title={getTitle()}
-            isResponsive={false}
             isDisabled={isDisabled}
-            backgroundColor={cardBackground}
-            hoverColor={cardHover}
-            borderColor={cardBorder}
-            textColor={cardText}
-            descColor={cardDesc}
         />
     );
 };

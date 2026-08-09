@@ -1,11 +1,10 @@
 import React, { useMemo } from 'react';
 import { Card, Col, Divider, Row, Space, Tag, Typography } from 'antd';
-import Wrapper from '@common/components/Wrapper/Wrapper';
-import PageTitle from '@common/components/PageTitle/PageTitle';
+import { AdminPage } from '@common/components/PageLayout';
 import usePageTitle from '@common/hooks/usePageTitle';
 import { gLang } from '@common/language';
 
-const { Paragraph, Text, Title } = Typography;
+const { Text, Title } = Typography;
 
 const AutoProcessRules: React.FC = () => {
     usePageTitle();
@@ -117,10 +116,12 @@ const AutoProcessRules: React.FC = () => {
     );
 
     return (
-        <Wrapper>
-            <PageTitle title={gLang('aiCenter.autoProcess.title')} />
+        <AdminPage
+            variant="wide"
+            title={gLang('aiCenter.autoProcess.title')}
+            description={gLang('aiCenter.autoProcess.intro')}
+        >
             <Space direction="vertical" size="large" style={{ width: '100%' }}>
-                <Paragraph type="secondary">{gLang('aiCenter.autoProcess.intro')}</Paragraph>
                 <Row gutter={[16, 16]}>
                     <Col xs={24} lg={9}>
                         <Card style={{ height: '100%' }}>
@@ -142,7 +143,7 @@ const AutoProcessRules: React.FC = () => {
                                                 background: 'rgba(148, 163, 184, 0.08)',
                                             }}
                                         >
-                                            <Text style={{ fontSize: 12 }}>
+                                            <Text style={{ fontSize: 'var(--ec-font-xs)' }}>
                                                 {gLang('aiCenter.autoProcess.flow.priority', {
                                                     priority: step.priority,
                                                 })}
@@ -194,7 +195,7 @@ const AutoProcessRules: React.FC = () => {
                                                 height: '100%',
                                             }}
                                         >
-                                            <Text type="secondary" style={{ fontSize: 12 }}>
+                                            <Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                                                 {gLang('aiCenter.autoProcess.handlers.handlerTag', {
                                                     tag: card.key,
                                                 })}
@@ -232,7 +233,7 @@ const AutoProcessRules: React.FC = () => {
                     </Col>
                 </Row>
             </Space>
-        </Wrapper>
+        </AdminPage>
     );
 };
 

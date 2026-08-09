@@ -1,7 +1,7 @@
 import { Card, Flex, Layout } from 'antd';
 import { greyDark } from '@ant-design/colors';
 import { Content } from 'antd/es/layout/layout';
-import { Outlet } from 'react-router-dom';
+import { Outlet } from 'react-router';
 import { useTheme } from '@common/contexts/ThemeContext';
 
 const SimpleLayoutComponent = () => {

@@ -2,9 +2,9 @@
 // Checks if user has required permissions before allowing access
 
 import React, { useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router';
 import { useAuth } from '@common/contexts/AuthContext';
-import { message } from 'antd';
+import { App } from 'antd';
 import { gLang } from '@common/language';
 
 interface AdminRouteGuardProps {
@@ -18,7 +18,7 @@ const AdminRouteGuard: React.FC<AdminRouteGuardProps> = ({
     requiredPermission,
     redirectTo = '/utility-tools',
 }) => {
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
     const { user } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
@@ -49,7 +49,7 @@ const AdminRouteGuard: React.FC<AdminRouteGuardProps> = ({
 
     // If no user or no permission, show nothing (will redirect)
     if (!user) {
-        return <>{contextHolder}</>;
+        return <></>;
     }
 
     if (requiredPermission) {
@@ -60,16 +60,11 @@ const AdminRouteGuard: React.FC<AdminRouteGuardProps> = ({
         const hasPermission = permissions.some(perm => user.permission?.includes(perm));
 
         if (!hasPermission) {
-            return <>{contextHolder}</>;
+            return <></>;
         }
     }
 
-    return (
-        <>
-            {contextHolder}
-            {children}
-        </>
-    );
+    return <>{children}</>;
 };
 
 export default AdminRouteGuard;

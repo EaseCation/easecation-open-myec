@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Empty, Modal, Table, Typography, Button } from 'antd';
-import axiosInstance from '@common/axiosConfig';
+import { Empty, Table, Typography, Button } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
-import { Ticket, TicketPriority, TicketStatus } from '@ecuc/shared/types/ticket.types';
+import { Ticket } from '@ecuc/shared/types/ticket.types';
 import { TICKET_TYPE_NAME_MAP } from '@ecuc/shared/constants/ticket.constants';
 import dayjs from 'dayjs';
 import useIsPC from '@common/hooks/useIsPC';
 import { TimeConverter } from '@common/components/TimeConverter';
+import { ResponsiveDrawer } from '@common/components/Overlay';
 
 const { Text } = Typography;
 
@@ -21,6 +23,7 @@ type Props = {
 const SeniorUnassignedTicketsModal: React.FC<Props> = ({ open, onCancel }) => {
     const [loading, setLoading] = useState(false);
     const [tickets, setTickets] = useState<Ticket[]>([]);
+    const [displayTotal, setDisplayTotal] = useState(0);
     const isPC = useIsPC();
 
     useEffect(() => {
@@ -34,32 +37,35 @@ const SeniorUnassignedTicketsModal: React.FC<Props> = ({ open, onCancel }) => {
                 let hasMore = false;
 
                 do {
-                    const response = await axiosInstance.get('/ticket/query', {
-                        params: {
+                    const response = await fetchData<{
+                        EPF_code?: number;
+                        result?: Ticket[];
+                        hasMore?: boolean;
+                    }>({
+                        url: '/ticket/query',
+                        method: 'GET',
+                        data: {
                             page,
                             pageSize: PAGE_SIZE,
-                            status: [TicketStatus.WaitingAssign],
-                            priority: TicketPriority.Upgrade,
-                            sortBy: 'tidDesc',
-                            notType: ['MB', 'MA', 'AB', 'MM', 'MU', 'ME', 'WB']
+                            seniorUnassigned: true,
                         },
                     });
 
-                    if (response.data?.EPF_code && response.data.EPF_code !== 200) {
+                    if (response.EPF_code && response.EPF_code !== 200) {
                         break;
                     }
 
-                    const pageResult = Array.isArray(response.data?.result)
-                        ? (response.data.result as Ticket[])
-                        : [];
+                    const pageResult = Array.isArray(response.result) ? response.result : [];
                     all.push(...pageResult);
-                    hasMore = Boolean(response.data?.hasMore);
+                    hasMore = Boolean(response.hasMore);
                     page += 1;
                 } while (hasMore && page <= MAX_PAGES);
 
                 setTickets(all);
+                setDisplayTotal(all.length);
             } catch {
                 setTickets([]);
+                setDisplayTotal(0);
             } finally {
                 setLoading(false);
             }
@@ -67,6 +73,14 @@ const SeniorUnassignedTicketsModal: React.FC<Props> = ({ open, onCancel }) => {
 
         void loadTickets();
     }, [open]);
+
+    useEffect(() => {
+        if (!open) {
+            setDisplayTotal(0);
+            return;
+        }
+        setDisplayTotal(tickets.length);
+    }, [open, tickets]);
 
     const typeFilters = useMemo(() => {
         const typeSet = new Set<string>();
@@ -90,15 +104,119 @@ const SeniorUnassignedTicketsModal: React.FC<Props> = ({ open, onCancel }) => {
         []
     );
 
+    const columns = useMemo<ColumnsType<Ticket>>(
+        () => [
+            ...(isPC
+                ? [
+                      {
+                          title: gLang('adminMain.seniorUnassignedModal.tid'),
+                          dataIndex: 'tid',
+                          key: 'tid',
+                          width: 120,
+                          fixed: 'left' as const,
+                          render: (tid: number) => (
+                              <Button
+                                  type="link"
+                                  size="small"
+                                  onClick={() => {
+                                      // 在新标签页打开工单
+                                      window.open(`/ticket/operate/backToMy/${tid}`, '_blank');
+                                  }}
+                              >
+                                  {tid}
+                              </Button>
+                          ),
+                      },
+                  ]
+                : [
+                      {
+                          title: gLang('adminMain.seniorUnassignedModal.ticketTitle'),
+                          dataIndex: 'title',
+                          key: 'title',
+                          width: 220,
+                          render: (_: string, record: Ticket) => (
+                              <div
+                                  style={{
+                                      minWidth: 180,
+                                      whiteSpace: 'normal',
+                                      wordBreak: 'break-word',
+                                  }}
+                              >
+                                  <div style={{ fontWeight: 600, lineHeight: 1.5 }}>
+                                      {record.title || '-'}
+                                  </div>
+                                  <Button
+                                      type="link"
+                                      size="small"
+                                      style={{ paddingInline: 0, marginTop: 4 }}
+                                      onClick={() => {
+                                          // 在新标签页打开工单
+                                          window.open(
+                                              `/ticket/operate/backToMy/${record.tid}`,
+                                              '_blank'
+                                          );
+                                      }}
+                                  >
+                                      {gLang('adminMain.seniorUnassignedModal.tid')} {record.tid}
+                                  </Button>
+                              </div>
+                          ),
+                      },
+                  ]),
+            {
+                title: gLang('ticketQuery.types'),
+                dataIndex: 'type',
+                key: 'type',
+                width: isPC ? 160 : 96,
+                filters: typeFilters,
+                onFilter: (value, record) => record.type === value,
+                sorter: (a, b) => String(a.type || '').localeCompare(String(b.type || '')),
+                render: (type: string) => TICKET_TYPE_NAME_MAP[type] || type,
+            },
+            ...(isPC
+                ? [
+                      {
+                          title: gLang('adminMain.seniorUnassignedModal.ticketTitle'),
+                          dataIndex: 'title',
+                          key: 'title',
+                      },
+                  ]
+                : []),
+            {
+                title: gLang('adminMain.seniorUnassignedModal.createdAt'),
+                dataIndex: 'create_time',
+                key: 'create_time',
+                width: isPC ? 220 : 132,
+                filters: dateFilters,
+                onFilter: (value, record) => {
+                    if (!record.create_time) return false;
+                    const createdAt = dayjs(record.create_time);
+                    const now = dayjs();
+                    if (value === 'today') {
+                        return createdAt.isSame(now, 'day');
+                    }
+                    if (value === '7d') {
+                        return createdAt.isAfter(now.subtract(7, 'day'));
+                    }
+                    if (value === '30d') {
+                        return createdAt.isAfter(now.subtract(30, 'day'));
+                    }
+                    return true;
+                },
+                sorter: (a, b) => dayjs(a.create_time).valueOf() - dayjs(b.create_time).valueOf(),
+                render: (create_time: string) => <TimeConverter utcTime={create_time} />,
+            },
+        ],
+        [dateFilters, isPC, typeFilters]
+    );
+
     return (
-        <Modal
+        <ResponsiveDrawer
+            size="large"
             title={gLang('adminMain.seniorUnassignedModal.title')}
             open={open}
-            onCancel={onCancel}
+            onClose={onCancel}
             footer={null}
-            width={isPC ? 860 : '95%'}
-            centered
-            style={{ maxWidth: 'calc(100vw - 16px)' }}
         >
             {loading && (
                 <div style={{ textAlign: 'center', padding: 20 }}>
@@ -114,82 +232,57 @@ const SeniorUnassignedTicketsModal: React.FC<Props> = ({ open, onCancel }) => {
                 <Table<Ticket>
                     rowKey="tid"
                     dataSource={tickets}
+                    onChange={(_pagination, filters, _sorter, extra) => {
+                        if (extra.currentDataSource) {
+                            setDisplayTotal(extra.currentDataSource.length);
+                            return;
+                        }
+
+                        const filteredTickets = tickets.filter(ticket => {
+                            const typeValues = filters.type as React.Key[] | null | undefined;
+                            const createdAtValues = filters.create_time as
+                                React.Key[] | null | undefined;
+
+                            const matchesType =
+                                !typeValues?.length || typeValues.includes(ticket.type || '');
+
+                            const matchesCreatedAt =
+                                !createdAtValues?.length ||
+                                createdAtValues.some(value => {
+                                    if (!ticket.create_time) return false;
+                                    const createdAt = dayjs(ticket.create_time);
+                                    const now = dayjs();
+                                    if (value === 'today') {
+                                        return createdAt.isSame(now, 'day');
+                                    }
+                                    if (value === '7d') {
+                                        return createdAt.isAfter(now.subtract(7, 'day'));
+                                    }
+                                    if (value === '30d') {
+                                        return createdAt.isAfter(now.subtract(30, 'day'));
+                                    }
+                                    return true;
+                                });
+
+                            return matchesType && matchesCreatedAt;
+                        });
+
+                        setDisplayTotal(filteredTickets.length);
+                    }}
                     pagination={{
                         pageSize: 12,
                         showSizeChanger: false,
-                        showTotal: () => gLang('adminMain.seniorUnassignedModal.total', { total: tickets.length })
+                        showTotal: () =>
+                            gLang('adminMain.seniorUnassignedModal.total', {
+                                total: displayTotal,
+                            }),
                     }}
                     scroll={{ x: 'max-content' }}
                     size={isPC ? 'middle' : 'small'}
-                    columns={[
-                        {
-                            title: gLang('adminMain.seniorUnassignedModal.tid'),
-                            dataIndex: 'tid',
-                            key: 'tid',
-                            width: 120,
-                            fixed: isPC ? 'left' : undefined,
-                            render: (tid: number) => (
-                                <Button
-                                    type="link"
-                                    size="small"
-                                    onClick={() => {
-                                        // 在新标签页打开工单
-                                        window.open(`/ticket/operate/backToMy/${tid}`, '_blank');
-                                    }}
-                                >
-                                    {tid}
-                                </Button>
-                            ),
-                        },
-                        {
-                            title: gLang('ticketQuery.types'),
-                            dataIndex: 'type',
-                            key: 'type',
-                            width: isPC ? 160 : 100,
-                            filters: typeFilters,
-                            onFilter: (value, record) => record.type === value,
-                            sorter: (a, b) =>
-                                String(a.type || '').localeCompare(String(b.type || '')),
-                            render: (type: string) => TICKET_TYPE_NAME_MAP[type] || type,
-                        },
-                        ...(isPC
-                            ? [
-                                  {
-                                      title: gLang('adminMain.seniorUnassignedModal.ticketTitle'),
-                                      dataIndex: 'title',
-                                      key: 'title',
-                                  },
-                              ]
-                            : []),
-                        {
-                            title: gLang('adminMain.seniorUnassignedModal.createdAt'),
-                            dataIndex: 'create_time',
-                            key: 'create_time',
-                            width: isPC ? 220 : 150,
-                            filters: dateFilters,
-                            onFilter: (value, record) => {
-                                if (!record.create_time) return false;
-                                const createdAt = dayjs(record.create_time);
-                                const now = dayjs();
-                                if (value === 'today') {
-                                    return createdAt.isSame(now, 'day');
-                                }
-                                if (value === '7d') {
-                                    return createdAt.isAfter(now.subtract(7, 'day'));
-                                }
-                                if (value === '30d') {
-                                    return createdAt.isAfter(now.subtract(30, 'day'));
-                                }
-                                return true;
-                            },
-                            sorter: (a, b) =>
-                                dayjs(a.create_time).valueOf() - dayjs(b.create_time).valueOf(),
-                            render: (create_time: string) => <TimeConverter utcTime={create_time} />,
-                        },
-                    ]}
+                    columns={columns}
                 />
             )}
-        </Modal>
+        </ResponsiveDrawer>
     );
 };
 

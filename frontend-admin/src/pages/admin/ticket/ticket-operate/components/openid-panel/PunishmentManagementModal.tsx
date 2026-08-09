@@ -2,12 +2,11 @@
 
 import React, { useEffect, useState } from 'react';
 import {
-    Modal,
+    App,
     Form,
     InputNumber,
     DatePicker,
     Button,
-    message,
     Space,
     Descriptions,
     Tag,
@@ -19,12 +18,12 @@ import {
 import { fetchData, submitData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
 import dayjs from 'dayjs';
+import { ResponsiveModal } from '@common/components/Overlay';
 
 interface PunishmentManagementModalProps {
     openid: string;
     visible: boolean;
     onClose: () => void;
-    screens: any;
 }
 
 interface PunishmentData {
@@ -41,12 +40,22 @@ const PunishmentManagementModal: React.FC<PunishmentManagementModalProps> = ({
     openid,
     visible,
     onClose,
-    screens,
 }) => {
     const [form] = Form.useForm();
     const [loading, setLoading] = useState(false);
     const [data, setData] = useState<PunishmentData | null>(null);
-    const [, contextHolder] = message.useMessage();
+    const { modal } = App.useApp();
+
+    const confirmAction = (action: string, onOk: () => Promise<void>, danger = true) => {
+        modal.confirm({
+            title: action,
+            content: gLang('openidPanel.actionConfirm', { action }),
+            okText: action,
+            cancelText: gLang('cancel'),
+            okButtonProps: danger ? { danger: true } : undefined,
+            onOk,
+        });
+    };
 
     // 加载处罚数据
     const loadData = async () => {
@@ -183,18 +192,19 @@ const PunishmentManagementModal: React.FC<PunishmentManagementModalProps> = ({
     };
 
     return (
-        <Modal
+        <ResponsiveModal
+            size="standard"
             title={gLang('openidPanel.modaltitle')}
             open={visible}
             onCancel={onClose}
-            footer={null}
-            width={screens.md ? '50%' : '95%'}
-            destroyOnClose
+            onOk={() => form.submit()}
+            okText={gLang('openidPanel.operate')}
+            cancelText={gLang('cancel')}
+            confirmLoading={loading}
         >
-            {contextHolder}
-            <Space orientation="vertical" size={16} style={{ width: '100%', marginTop: 16 }}>
+            <Space orientation="vertical" size={16} style={{ width: '100%' }}>
                 {data && (
-                    <Descriptions column={2} style={{ fontSize: '14px' }}>
+                    <Descriptions column={2} style={{ fontSize: 'var(--ec-font-sm)' }}>
                         <Descriptions.Item label={gLang('openidPanel.freeze')}>
                             <Tag color={data.is_frozen === 1 ? 'error' : 'success'}>
                                 {data.is_frozen === 1
@@ -227,7 +237,7 @@ const PunishmentManagementModal: React.FC<PunishmentManagementModalProps> = ({
 
                 <div style={{ textAlign: 'right' }}>
                     <Space size="small">
-                        <span style={{ fontSize: '14px', fontWeight: 500 }}>
+                        <span style={{ fontSize: 'var(--ec-font-sm)', fontWeight: 500 }}>
                             {gLang('openidPanel.quickActions')}
                         </span>
                         <Dropdown
@@ -236,24 +246,29 @@ const PunishmentManagementModal: React.FC<PunishmentManagementModalProps> = ({
                                     {
                                         key: 'freeze',
                                         label: gLang('openidPanel.freeze'),
-                                        onClick: handleFreeze,
+                                        danger: true,
+                                        onClick: () =>
+                                            confirmAction(
+                                                gLang('openidPanel.freeze'),
+                                                handleFreeze
+                                            ),
                                     },
                                     {
                                         key: 'unfreeze',
                                         label: gLang('openidPanel.unfreeze'),
-                                        onClick: handleUnfreeze,
+                                        onClick: () =>
+                                            confirmAction(
+                                                gLang('openidPanel.unfreeze'),
+                                                handleUnfreeze,
+                                                false
+                                            ),
                                     },
                                 ],
                             }}
+                            trigger={['click']}
                             placement="bottomRight"
                         >
-                            <Button
-                                size="small"
-                                loading={loading}
-                                style={{ width: '100%', margin: 8 }}
-                            >
-                                {gLang('openidPanel.freeze')}
-                            </Button>
+                            <Button loading={loading}>{gLang('openidPanel.freeze')}</Button>
                         </Dropdown>
                         <Dropdown
                             menu={{
@@ -261,32 +276,50 @@ const PunishmentManagementModal: React.FC<PunishmentManagementModalProps> = ({
                                     {
                                         key: 'mute7Days',
                                         label: gLang('openidPanel.mute7Days'),
-                                        onClick: () => handleMute(false),
+                                        danger: true,
+                                        onClick: () =>
+                                            confirmAction(gLang('openidPanel.mute7Days'), () =>
+                                                handleMute(false)
+                                            ),
                                     },
                                     {
                                         key: 'permanentMute',
                                         label: gLang('openidPanel.permanentMute'),
-                                        onClick: () => handleMute(true),
+                                        danger: true,
+                                        onClick: () =>
+                                            confirmAction(gLang('openidPanel.permanentMute'), () =>
+                                                handleMute(true)
+                                            ),
                                     },
                                     {
                                         key: 'unmute',
                                         label: gLang('openidPanel.unmute'),
-                                        onClick: handleUnmute,
+                                        onClick: () =>
+                                            confirmAction(
+                                                gLang('openidPanel.unmute'),
+                                                handleUnmute,
+                                                false
+                                            ),
                                     },
                                 ],
                             }}
+                            trigger={['click']}
                             placement="bottomRight"
                         >
-                            <Button size="small" loading={loading}>
-                                {gLang('openidPanel.mute')}
-                            </Button>
+                            <Button loading={loading}>{gLang('openidPanel.mute')}</Button>
                         </Dropdown>
                     </Space>
                 </div>
 
                 <Divider style={{ margin: '0' }} />
 
-                <Form form={form} layout="vertical" onFinish={handleSubmit} size="middle">
+                <Form
+                    form={form}
+                    layout="vertical"
+                    onFinish={handleSubmit}
+                    size="middle"
+                    preserve={false}
+                >
                     <Row gutter={16} style={{ marginBottom: '16px' }}>
                         <Col span={12}>
                             <Form.Item
@@ -345,15 +378,9 @@ const PunishmentManagementModal: React.FC<PunishmentManagementModalProps> = ({
                             </Form.Item>
                         </Col>
                     </Row>
-
-                    <Form.Item style={{ marginTop: '22px', marginBottom: 0, textAlign: 'right' }}>
-                        <Button type="primary" htmlType="submit" loading={loading}>
-                            {gLang('openidPanel.operate')}
-                        </Button>
-                    </Form.Item>
                 </Form>
             </Space>
-        </Modal>
+        </ResponsiveModal>
     );
 };
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Card, Button, Tag, Typography, Space, Skeleton, Popconfirm, message } from 'antd';
+import { App, Card, Button, Tag, Typography, Space, Skeleton, Popconfirm } from 'antd';
 import { LinkOutlined, CloseCircleOutlined, ClockCircleOutlined } from '@ant-design/icons';
 import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
@@ -48,7 +48,7 @@ const LinkedRecommendationCard: React.FC<LinkedRecommendationCardProps> = ({
     const [loading, setLoading] = useState(true);
     const [revoking, setRevoking] = useState(false);
     const [revoked, setRevoked] = useState(false);
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
 
     useEffect(() => {
         let cancelled = false;
@@ -66,7 +66,9 @@ const LinkedRecommendationCard: React.FC<LinkedRecommendationCardProps> = ({
         }).finally(() => {
             if (!cancelled) setLoading(false);
         });
-        return () => { cancelled = true; };
+        return () => {
+            cancelled = true;
+        };
     }, [tid, refreshKey]);
 
     if (loading) {
@@ -106,7 +108,12 @@ const LinkedRecommendationCard: React.FC<LinkedRecommendationCardProps> = ({
     };
 
     const daysLeft = rec.auto_close_at
-        ? Math.max(0, Math.ceil((new Date(rec.auto_close_at).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
+        ? Math.max(
+              0,
+              Math.ceil(
+                  (new Date(rec.auto_close_at).getTime() - Date.now()) / (1000 * 60 * 60 * 24)
+              )
+          )
         : null;
 
     const borderColor = isDarkMode ? '#1e3a5f' : '#d6e4ff';
@@ -114,7 +121,6 @@ const LinkedRecommendationCard: React.FC<LinkedRecommendationCardProps> = ({
 
     return (
         <>
-            {contextHolder}
             <Card
                 size="small"
                 style={{
@@ -124,30 +130,37 @@ const LinkedRecommendationCard: React.FC<LinkedRecommendationCardProps> = ({
                 }}
                 styles={{ body: { padding: '12px 16px' } }}
             >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                <div
+                    style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: 8,
+                    }}
+                >
                     <Space size="small" wrap>
                         <LinkOutlined style={{ color: '#1677ff' }} />
-                        <Text strong style={{ fontSize: 13 }}>
+                        <Text strong style={{ fontSize: 'var(--ec-font-sm)' }}>
                             {gLang('feedback.linkedToFeedback')}
                         </Text>
                         <a
                             href={`/feedback/manage/${rec.target_feedback_tid}`}
                             target="_blank"
                             rel="noreferrer"
-                            style={{ fontSize: 13 }}
+                            style={{ fontSize: 'var(--ec-font-sm)' }}
                         >
                             {feedbackTitle} (#{rec.target_feedback_tid})
                         </a>
                         <Tag color={statusColor} style={{ margin: 0 }}>
                             {statusText}
                         </Tag>
-                        <Tag style={{ margin: 0, fontSize: 11 }}>
-                            {entryLabel}
-                        </Tag>
+                        <Tag style={{ margin: 0, fontSize: 'var(--ec-font-xs)' }}>{entryLabel}</Tag>
                         {daysLeft != null && daysLeft > 0 && canRevoke && (
-                            <Text type="secondary" style={{ fontSize: 11 }}>
+                            <Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                                 <ClockCircleOutlined style={{ marginRight: 3 }} />
-                                {daysLeft}{gLang('feedback.daysToAutoClose')}
+                                {daysLeft}
+                                {gLang('feedback.daysToAutoClose')}
                             </Text>
                         )}
                     </Space>

@@ -4,20 +4,27 @@ import React, { useEffect, useState } from 'react';
 import { Skeleton } from 'antd';
 import useDarkMode from '@common/hooks/useDarkMode';
 import MarkdownRenderer from '../../components/MarkdownRenderer';
-import Wrapper from '@common/components/Wrapper/Wrapper';
+import { PageShell } from '@common/components/PageLayout';
 import { BACKEND_DOMAIN } from '@common/global';
 import { gLang } from '@common/language';
 
 interface DocumentPageProps {
     docName: string;
+    content?: string;
 }
 
-const Document: React.FC<DocumentPageProps> = ({ docName }) => {
+const Document: React.FC<DocumentPageProps> = ({ docName, content }) => {
     const [markdownContent, setMarkdownContent] = useState<string>('');
     const [loading, setLoading] = useState(true);
     const isDarkMode = useDarkMode();
 
     useEffect(() => {
+        if (content !== undefined) {
+            setMarkdownContent(content);
+            setLoading(false);
+            return;
+        }
+
         let isCancelled = false;
         const run = async () => {
             try {
@@ -39,10 +46,10 @@ const Document: React.FC<DocumentPageProps> = ({ docName }) => {
         return () => {
             isCancelled = true;
         };
-    }, [docName]);
+    }, [docName, content]);
 
     return (
-        <Wrapper>
+        <PageShell variant="standard">
             {loading ? (
                 <Skeleton active paragraph={{ rows: 4 }} />
             ) : (
@@ -52,7 +59,7 @@ const Document: React.FC<DocumentPageProps> = ({ docName }) => {
                     baseUrl="https://www.easecation.net/docs/"
                 />
             )}
-        </Wrapper>
+        </PageShell>
     );
 };
 

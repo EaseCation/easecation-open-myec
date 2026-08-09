@@ -7,9 +7,10 @@ import { gLang } from '@common/language';
 import TicketListComponent from '../../../components/TicketListComponent';
 import { Ticket } from '@ecuc/shared/types/ticket.types';
 import { useTicketStatusUpdate, useTicketCountUpdate } from '@common/hooks/useTicketStatusUpdate';
+import { AdminPage } from '@common/components/PageLayout';
 
 const TicketMyAdmin = () => {
-    const { Title, Paragraph } = Typography;
+    const { Title } = Typography;
     const [ticketList, setTicketList] = useState<{
         done: Ticket[];
         inProgress: Ticket[];
@@ -32,24 +33,26 @@ const TicketMyAdmin = () => {
         });
     }, [countUpdateTrigger]);
     return (
-        <Space direction="vertical" style={{ width: '100%' }}>
-            <Typography>
-                <Title>{gLang('ticketMyAdmin.title')}</Title>
-                <Paragraph>{gLang('ticketMyAdmin.intro')}</Paragraph>
-            </Typography>
-            <Title level={3}>{gLang('ticketMyAdmin.inProgress')}</Title>
-            <TicketListComponent
-                tickets={updatedInProgressTickets}
-                to={ticket => `/ticket/operate/backToMy/${ticket.tid}`}
-                loading={isSpinning}
-            />
-            <Title level={3}>{gLang('ticketMyAdmin.done')}</Title>
-            <TicketListComponent
-                tickets={updatedDoneTickets}
-                to={ticket => `/ticket/operate/backToMy/${ticket.tid}`}
-                loading={isSpinning}
-            />
-        </Space>
+        <AdminPage
+            variant="wide"
+            title={gLang('ticketMyAdmin.title')}
+            description={gLang('ticketMyAdmin.intro')}
+        >
+            <Space direction="vertical" style={{ width: '100%' }}>
+                <Title level={3}>{gLang('ticketMyAdmin.inProgress')}</Title>
+                <TicketListComponent
+                    tickets={updatedInProgressTickets}
+                    to={ticket => `/ticket/operate/backToMy/${ticket.tid}`}
+                    loading={isSpinning}
+                />
+                <Title level={3}>{gLang('ticketMyAdmin.done')}</Title>
+                <TicketListComponent
+                    tickets={updatedDoneTickets}
+                    to={ticket => `/ticket/operate/backToMy/${ticket.tid}`}
+                    loading={isSpinning}
+                />
+            </Space>
+        </AdminPage>
     );
 };
 

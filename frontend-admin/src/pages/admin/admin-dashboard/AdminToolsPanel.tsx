@@ -1,15 +1,17 @@
 // 管理面板，实用工具
 
 import React, { useMemo, useState } from 'react';
-import { Button, Col, Input, Modal, Row, Space, Typography, Select } from 'antd';
+import { Button, Input, Typography, Select } from 'antd';
 import { SearchOutlined } from '@ant-design/icons';
 import useIsPC from '@common/hooks/useIsPC';
 import { gLang } from '@common/language';
 import { isValidOpenid } from '@common/utils/openidUtils';
-import AdminToolCard from '../components/AdminToolCard';
+import UtilityToolEntry from '../components/UtilityToolEntry';
 import OpenIDPanel from '../ticket/ticket-operate/components/openid-panel/OpenIDPanel';
 import type { MessageInstance } from 'antd/es/message/interface';
-import { getUtilityToolsConfig } from '../config/utilityTools.config';
+import { getUtilityToolsConfig, groupUtilityTools } from '../config/utilityTools.config';
+import styles from './AdminToolsPanel.module.css';
+import { ResponsiveModal } from '@common/components/Overlay';
 
 type Props = {
     onOpenSuperPanel: (ecid: string) => void;
@@ -108,70 +110,101 @@ const AdminToolsPanel: React.FC<Props> = ({
         { value: 'openid', label: gLang('adminMain.tools.openid') },
     ] as const;
 
+    const utilityToolGroups = useMemo(() => {
+        const permittedTools = getUtilityToolsConfig().filter(
+            tool => !tool.permission || user?.permission?.includes(tool.permission)
+        );
+
+        return groupUtilityTools(permittedTools);
+    }, [user]);
+
     return (
-        <Space direction="vertical" style={{ width: '100%' }}>
-            <Title level={4} style={{ marginBottom: 4 }}>
+        <div className={styles.panel}>
+            <Title level={2} className={styles['panel-title']}>
                 {gLang('adminMain.group.tools')}
             </Title>
 
-            {/* 搜索工具 */}
-            <Input.Search
-                value={query}
-                onChange={e => setQuery(e.target.value)}
-                placeholder={
-                    isPC
-                        ? gLang('adminMain.tools.searchPlaceholder')
-                        : gLang('adminMain.tools.searchPlaceholderMobile')
-                }
-                allowClear
-                enterButton={
-                    isPC ? (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <section className={styles['query-section']} aria-labelledby="admin-tools-quick-query">
+                <Title level={3} id="admin-tools-quick-query" className={styles['section-title']}>
+                    {gLang('utilityTools.quickQuery')}
+                </Title>
+                <Input.Search
+                    className={styles['query-control']}
+                    value={query}
+                    onChange={e => setQuery(e.target.value)}
+                    placeholder={
+                        isPC
+                            ? gLang('adminMain.tools.searchPlaceholder')
+                            : gLang('adminMain.tools.searchPlaceholderMobile')
+                    }
+                    allowClear
+                    enterButton={
+                        isPC ? (
+                            <span className={styles['search-button-content']}>
+                                <SearchOutlined />
+                                {gLang('adminMain.tools.search')}
+                            </span>
+                        ) : (
                             <SearchOutlined />
-                            {gLang('adminMain.tools.search')}
-                        </span>
-                    ) : (
-                        <SearchOutlined />
-                    )
-                }
-                onSearch={handleSubmit}
-                style={{ marginTop: isPC ? 12 : 6, marginBottom: isPC ? 12 : 6 }}
-                addonBefore={
-                    <Select
-                        value={mode}
-                        onChange={(v: 'auto' | 'ticket' | 'ecid' | 'openid') => setMode(v)}
-                        options={modeOptions as unknown as { value: string; label: string }[]}
-                        size={isPC ? 'middle' : 'small'}
-                        style={{ minWidth: isPC ? 96 : 72 }}
-                    />
-                }
-            />
+                        )
+                    }
+                    onSearch={handleSubmit}
+                    addonBefore={
+                        <Select
+                            value={mode}
+                            onChange={(v: 'auto' | 'ticket' | 'ecid' | 'openid') => setMode(v)}
+                            options={modeOptions as unknown as { value: string; label: string }[]}
+                            size={isPC ? 'middle' : 'small'}
+                            style={{ minWidth: isPC ? 96 : 72 }}
+                        />
+                    }
+                />
+            </section>
 
-            {/* 工具卡片 */}
-            {(() => {
-                const utilityTools = getUtilityToolsConfig().filter(
-                    tool => !tool.permission || user?.permission?.includes(tool.permission)
-                );
+            <div className={styles['tool-groups']}>
+                {utilityToolGroups.map(group => {
+                    const headingId = `admin-tools-group-${group.key}`;
 
-                const columnSpan = isPC ? 6 : 12;
-                return (
-                    <Row gutter={[16, 16]}>
-                        {utilityTools.map(tool => (
-                            <Col key={tool.key} span={columnSpan}>
-                                <AdminToolCard
-                                    to={tool.key === 'jwt' ? undefined : tool.route}
-                                    onClick={tool.key === 'jwt' ? showJwtToken : undefined}
-                                    icon={<tool.Icon />}
-                                    text={tool.title}
-                                />
-                            </Col>
-                        ))}
-                    </Row>
-                );
-            })()}
+                    return (
+                        <section key={group.key} aria-labelledby={headingId}>
+                            <Title level={3} id={headingId} className={styles['section-title']}>
+                                {group.label}
+                            </Title>
+                            <div className={styles['tool-grid']}>
+                                {group.tools.map(tool => {
+                                    const sharedProps = {
+                                        Icon: tool.Icon,
+                                        title: tool.title,
+                                        description: tool.desc,
+                                    };
+
+                                    if (tool.key === 'jwt') {
+                                        return (
+                                            <UtilityToolEntry
+                                                key={tool.key}
+                                                {...sharedProps}
+                                                onClick={showJwtToken}
+                                            />
+                                        );
+                                    }
+
+                                    return tool.route ? (
+                                        <UtilityToolEntry
+                                            key={tool.key}
+                                            {...sharedProps}
+                                            to={tool.route}
+                                        />
+                                    ) : null;
+                                })}
+                            </div>
+                        </section>
+                    );
+                })}
+            </div>
 
             {/* JWT令牌模态框 */}
-            <Modal
+            <ResponsiveModal
+                size="standard"
                 title={gLang('adminMain.jwt.modalTitle')}
                 open={jwtModalVisible}
                 onCancel={() => setJwtModalVisible(false)}
@@ -187,11 +220,12 @@ const AdminToolsPanel: React.FC<Props> = ({
                 <Text type="warning" style={{ display: 'block' }}>
                     {gLang('adminMain.jwt.securityTip')}
                 </Text>
-                <Input.TextArea value={jwtValue} readOnly rows={6} style={{ marginTop: 16 }} />
-            </Modal>
+                <Input.TextArea value={jwtValue} readOnly rows={6} />
+            </ResponsiveModal>
 
             {/* OpenID面板模态框 */}
-            <Modal
+            <ResponsiveModal
+                size="standard"
                 title={`OpenID: ${currentOpenid}`}
                 open={openidModalVisible}
                 onCancel={() => setOpenidModalVisible(false)}
@@ -200,12 +234,10 @@ const AdminToolsPanel: React.FC<Props> = ({
                         {gLang('adminMain.jwt.closeButton')}
                     </Button>,
                 ]}
-                width={1200}
-                style={{ top: 20 }}
             >
                 {currentOpenid && <OpenIDPanel openid={currentOpenid} defaultExpanded={true} />}
-            </Modal>
-        </Space>
+            </ResponsiveModal>
+        </div>
     );
 };
 

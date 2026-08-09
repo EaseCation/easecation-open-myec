@@ -5,12 +5,14 @@
  */
 
 import React, { useEffect, useState, useCallback } from 'react';
-import { Modal, Input, Spin, Button, App, Grid, Segmented, Form } from 'antd';
+import { Input, Spin, Button, App, Segmented, Form } from 'antd';
 import { UserOutlined } from '@ant-design/icons';
-import axiosInstance from '@common/axiosConfig';
+import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
 import { TicketAction } from '@ecuc/shared/types/ticket.types';
 import PunishmentManagementModal from './openid-panel/PunishmentManagementModal';
+import FeedbackAttachmentEditor from '../../../feedback/components/FeedbackAttachmentEditor';
+import { ResponsiveModal } from '@common/components/Overlay';
 
 const NOTE_REGEX = /\[\[\[NOTE\|([\s\S]*?)\]\]\]/g;
 
@@ -64,23 +66,36 @@ export const FeedbackDetailEditModal: React.FC<FeedbackDetailEditModalProps> = (
     onSaved,
 }) => {
     const { message: messageApi } = App.useApp();
-    const screens = Grid.useBreakpoint();
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
     const [punishmentModalOpen, setPunishmentModalOpen] = useState(false);
     const [operator, setOperator] = useState('');
     const [displayTitle, setDisplayTitle] = useState('');
     const [content, setContent] = useState('');
+    const [attachments, setAttachments] = useState<string[]>([]);
+    const [isUploading, setIsUploading] = useState(false);
     const [action, setAction] = useState<string>(TicketAction.Reply);
     const [featured, setFeatured] = useState(false);
     const [onlyDisplayToPoster, setOnlyDisplayToPoster] = useState(false);
 
     const loadDetail = useCallback(async () => {
         if (!open || detailId == null) return;
+        setIsUploading(false);
         setLoading(true);
         try {
-            const res = await axiosInstance.get(`/feedback/admin/detail/${detailId}`);
-            const data = res?.data ?? {};
+            const data = await fetchData<{
+                EPF_code?: number;
+                message?: string;
+                EPF_description?: string;
+                content?: string;
+                operator?: string;
+                displayTitle?: string;
+                action?: string;
+                attachments?: string[];
+            }>({
+                url: `/feedback/admin/detail/${detailId}`,
+                method: 'GET',
+            });
             if (data.EPF_code != null && data.EPF_code !== 200) {
                 messageApi.error(
                     data.message || data.EPF_description || gLang('admin.feedbackEditLoadFailed')
@@ -92,6 +107,7 @@ export const FeedbackDetailEditModal: React.FC<FeedbackDetailEditModalProps> = (
             setOperator(data.operator ?? '');
             setDisplayTitle(data.displayTitle ?? '');
             setContent(stripNoteMarkers(rawContent));
+            setAttachments(data.attachments ?? []);
             setAction(data.action === TicketAction.Note ? TicketAction.Note : TicketAction.Reply);
             setFeatured(feat);
             setOnlyDisplayToPoster(
@@ -115,12 +131,17 @@ export const FeedbackDetailEditModal: React.FC<FeedbackDetailEditModalProps> = (
         setSaving(true);
         try {
             const only_display_openids = onlyDisplayToPoster && operator ? [operator] : [];
-            await axiosInstance.put(`/feedback/admin/detail/${detailId}`, {
-                action,
-                displayTitle,
-                content: normalizeEmptyLines(content),
-                featured,
-                only_display_openids,
+            await fetchData({
+                url: `/feedback/admin/detail/${detailId}`,
+                method: 'PUT',
+                data: {
+                    action,
+                    displayTitle,
+                    content: normalizeEmptyLines(content),
+                    attachments,
+                    featured,
+                    only_display_openids,
+                },
             });
             messageApi.success(gLang('common.saved'));
             onSaved?.();
@@ -154,35 +175,16 @@ export const FeedbackDetailEditModal: React.FC<FeedbackDetailEditModalProps> = (
 
     return (
         <>
-            <Modal
+            <ResponsiveModal
+                size="standard"
                 title={modalTitle}
                 open={open}
                 onCancel={onClose}
-                footer={[
-                    <Button key="cancel" onClick={onClose} disabled={saving}>
-                        {gLang('common.cancel')}
-                    </Button>,
-                    <Button
-                        key="save"
-                        type="primary"
-                        onClick={handleSave}
-                        loading={saving}
-                        disabled={loading}
-                    >
-                        {gLang('common.save')}
-                    </Button>,
-                ]}
-                width={600}
-                destroyOnClose
-                style={{ borderRadius: 8 }}
-                styles={{
-                    body: {
-                        padding: '16px 16px 0 8px',
-                    },
-                    footer: {
-                        padding: '12px 16px 16px',
-                    },
-                }}
+                onOk={handleSave}
+                okText={gLang('common.save')}
+                cancelText={gLang('common.cancel')}
+                confirmLoading={saving}
+                okButtonProps={{ disabled: loading || isUploading }}
             >
                 <Spin spinning={loading}>
                     <Form
@@ -191,9 +193,12 @@ export const FeedbackDetailEditModal: React.FC<FeedbackDetailEditModalProps> = (
                         labelAlign="right"
                         labelCol={{ flex: '64px' }}
                         wrapperCol={{ flex: 1 }}
-                        style={{ paddingTop: 4 }}
+                        preserve={false}
                     >
-                        <Form.Item label={gLang('feedback.messageType')} style={{ marginBottom: 20 }}>
+                        <Form.Item
+                            label={gLang('feedback.messageType')}
+                            style={{ marginBottom: 20 }}
+                        >
                             <Segmented
                                 value={featured ? 'featured' : 'normal'}
                                 onChange={val => setFeatured(val === 'featured')}
@@ -203,7 +208,10 @@ export const FeedbackDetailEditModal: React.FC<FeedbackDetailEditModalProps> = (
                                 ]}
                             />
                         </Form.Item>
-                        <Form.Item label={gLang('feedback.visibility')} style={{ marginBottom: 20 }}>
+                        <Form.Item
+                            label={gLang('feedback.visibility')}
+                            style={{ marginBottom: 20 }}
+                        >
                             <Segmented
                                 value={onlyDisplayToPoster ? 'poster' : 'all'}
                                 onChange={val => setOnlyDisplayToPoster(val === 'poster')}
@@ -248,14 +256,24 @@ export const FeedbackDetailEditModal: React.FC<FeedbackDetailEditModalProps> = (
                                 rows={6}
                             />
                         </Form.Item>
+                        <Form.Item
+                            label={gLang('feedback.attachmentsLabel')}
+                            extra={gLang('feedback.attachmentManageHint')}
+                            style={{ marginTop: 20, marginBottom: 0 }}
+                        >
+                            <FeedbackAttachmentEditor
+                                attachments={attachments}
+                                onChange={setAttachments}
+                                onUploadingChange={setIsUploading}
+                            />
+                        </Form.Item>
                     </Form>
                 </Spin>
-            </Modal>
+            </ResponsiveModal>
             <PunishmentManagementModal
                 openid={operator}
                 visible={punishmentModalOpen}
                 onClose={() => setPunishmentModalOpen(false)}
-                screens={screens}
             />
         </>
     );

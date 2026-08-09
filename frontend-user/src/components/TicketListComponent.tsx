@@ -8,7 +8,11 @@ import {
     ltransTicketStatusColor,
     ltransTicketStatusForUser,
 } from '@common/languageTrans';
-import { Skeleton, Space } from 'antd';
+import { Skeleton, Space, Tag } from 'antd';
+import {
+    isSpecialTicketChannel,
+    SPECIAL_TICKET_UI_COPY,
+} from '@ecuc/shared/constants/special-ticket-channel.constants';
 
 interface TicketListComponentProps {
     tickets?: Ticket[];
@@ -56,9 +60,16 @@ const TicketListComponent: React.FC<TicketListComponentProps> = ({
                     key={ticket.tid}
                     title={typeof title === 'function' ? title(ticket) : (title ?? ticket.title)}
                     subTitle={
-                        subTitle
-                            ? subTitle(ticket) || undefined
-                            : `TID#${ticket.tid} - ${ltransTicketPriority(ticket.priority)}`
+                        subTitle ? (
+                            subTitle(ticket) || undefined
+                        ) : isSpecialTicketChannel(ticket.type) ? (
+                            <>
+                                {`TID#${ticket.tid} - ${ltransTicketPriority(ticket.priority)} `}
+                                <Tag color="red">{SPECIAL_TICKET_UI_COPY.specialTicketTag}</Tag>
+                            </>
+                        ) : (
+                            `TID#${ticket.tid} - ${ltransTicketPriority(ticket.priority)}`
+                        )
                     }
                     loading={false}
                     to={to ? to(ticket) : `/ticket/${ticket.tid}`}
@@ -76,7 +87,7 @@ const TicketListComponent: React.FC<TicketListComponentProps> = ({
                     badgeColor={
                         typeof badgeColor === 'function'
                             ? badgeColor(ticket)
-                            : (badgeColor ?? ltransTicketStatusColor(ticket.status))
+                            : (badgeColor ?? ltransTicketStatusColor(ticket.status, ticket.type))
                     }
                     isHoverable
                     onClick={onTicketClick ? () => onTicketClick(ticket.tid) : undefined}

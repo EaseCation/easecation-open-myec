@@ -1,10 +1,11 @@
 // 媒体换绑工单组件
 
 import React, { useState } from 'react';
-import { Button, Form, Input, Modal, Select, Typography } from 'antd';
+import { Form, Input, Select, Typography } from 'antd';
 import { gLang } from '@common/language';
 import { submitData } from '../../../../axiosConfig';
 import { TicketAccount } from '@ecuc/shared/types/ticket.types';
+import { ResponsiveModal } from '@common/components/Overlay';
 
 const { Paragraph } = Typography;
 
@@ -32,11 +33,15 @@ const RebindingTicket: React.FC<ECIDUpdateModalProps> = ({
     };
 
     return (
-        <Modal
+        <ResponsiveModal
+            size="standard"
             title={gLang('mediaList.updateECIDTitle')}
             open={isOpen}
-            footer={false}
             onCancel={onClose}
+            onOk={() => form.submit()}
+            okText={gLang('mediaList.applySubmit')}
+            cancelText={gLang('cancel')}
+            confirmLoading={isFormDisabled}
         >
             <Typography>
                 <Paragraph>{gLang('mediaList.updateECID')}</Paragraph>
@@ -47,6 +52,7 @@ const RebindingTicket: React.FC<ECIDUpdateModalProps> = ({
             <Form
                 form={form}
                 name="update"
+                preserve={false}
                 onFinish={values =>
                     submitData({
                         data: {
@@ -103,13 +109,8 @@ const RebindingTicket: React.FC<ECIDUpdateModalProps> = ({
                         disabled={isFormDisabled}
                     />
                 </Form.Item>
-                <Form.Item>
-                    <Button type="primary" htmlType="submit">
-                        {gLang('mediaList.applySubmit')}
-                    </Button>
-                </Form.Item>
             </Form>
-        </Modal>
+        </ResponsiveModal>
     );
 };
 

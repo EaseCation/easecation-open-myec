@@ -1,9 +1,10 @@
 import { TicketType, TicketStatus } from '../types';
+import { SPECIAL_TICKET_CHANNELS } from './special-ticket-channel.constants';
 
 // 工单类型常量
 export const TICKET_TYPE_NAME_MAP: { [key: string]: string } = {
     [TicketType.Argument]: '账号自助申诉申请',
-    [TicketType.Application]: '管理招新申请',
+    [TicketType.Application]: '招新申请',
     [TicketType.ReportPlayer]: '游戏违规举报',
     [TicketType.ResendProduct]: '物品补发申请',
     [TicketType.WeChatUnfreeze]: '工单账号解冻申请',
@@ -21,6 +22,9 @@ export const TICKET_TYPE_NAME_MAP: { [key: string]: string } = {
     [TicketType.Feedback]: '反馈',
     [TicketType.Judgement]: '裁决',
     [TicketType.ManualReview]: '人工复审',
+    ...Object.fromEntries(
+        SPECIAL_TICKET_CHANNELS.map(channel => [channel.code, channel.name])
+    ),
 };
 
 // 工单字段标签（发起人与目标）
@@ -66,7 +70,7 @@ export const TARGET_LABELS: { [key in TicketType]: string } = {
     [TicketType.MediaEvents]: '',
     [TicketType.WikiBinding]: 'WIKI用户名',
     [TicketType.Feedback]: '',
-    [TicketType.Judgement]: '被裁决对象',
+    [TicketType.Judgement]: '被举报方',
     [TicketType.ManualReview]: '',
 };
 

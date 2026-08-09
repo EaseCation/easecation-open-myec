@@ -4,14 +4,12 @@ import { fetchData } from '@common/axiosConfig';
 import { useEffect, useState } from 'react';
 import { Badge, Button, Flex, Space, Tabs, Tag, theme, Tooltip, Typography, Watermark } from 'antd';
 import { gLang } from '@common/language';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router';
 import {
     CarryOutOutlined,
     ContainerOutlined,
     HomeOutlined,
     IssuesCloseOutlined,
-    VideoCameraOutlined,
-    MessageOutlined,
 } from '@ant-design/icons';
 import { useAuth } from '@common/contexts/AuthContext';
 import { Ticket, TicketCountPublic } from '@ecuc/shared/types/ticket.types';
@@ -145,31 +143,6 @@ const AdminPCSidebar = () => {
                             </Button>
                         </Badge>
                     </Link>
-                    {/* 新增媒体管理中心按钮（PC端） */}
-                    {user?.permission?.includes('ticket.media') ? (
-                        <Link to={'/media'}>
-                            <Badge styles={{ root: { width: '100%' } }}>
-                                <Button size="large" block icon={<VideoCameraOutlined />}>
-                                    {gLang('adminMain.ticket.media')}
-                                </Button>
-                            </Badge>
-                        </Link>
-                    ) : (
-                        <></>
-                    )}
-                    {/* 反馈管理中心按钮 */}
-                    <Link to="/feedback">
-                        <Badge styles={{ root: { width: '100%' } }}>
-                            <Button
-                                size="large"
-                                block
-                                icon={<MessageOutlined />}
-                                type={pathname.startsWith('/feedback') ? 'primary' : 'default'}
-                            >
-                                {gLang('feedback.manageTitle')}
-                            </Button>
-                        </Badge>
-                    </Link>
                 </Space>
                 <Tabs
                     activeKey={activeTab}
@@ -211,7 +184,7 @@ const AdminPCSidebar = () => {
                             label: gLang('adminMain.query'),
                             children: (
                                 <Flex vertical style={{ marginTop: 8 }}>
-                                    <TicketQuery type="common" />
+                                    <TicketQuery type="common" embedded />
                                 </Flex>
                             ),
                         },

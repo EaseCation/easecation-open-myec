@@ -1,4 +1,5 @@
 import { Ticket, TicketType } from '@ecuc/shared/types/ticket.types';
+import { isSpecialTicketChannel } from '@ecuc/shared/constants/special-ticket-channel.constants';
 
 // 显示媒体账号快捷面板的工单
 export const ticketWithCreator = (ticket: Ticket) => {
@@ -25,12 +26,16 @@ export const ticketWithInitiator = (ticket: Ticket) => {
 
 // 显示工单目标ECID快捷面板的工单
 export const ticketWithTarget = (ticket: Ticket) => {
-    return [
+    return (
+        isSpecialTicketChannel(ticket.type) ||
+        [
         TicketType.ReportPlayer,
+        TicketType.Judgement,
         TicketType.MediaMonthlyReport,
         TicketType.MediaAudit,
         TicketType.Others,
         TicketType.MediaApplyBinding,
         TicketType.MediaUpdate,
-    ].includes(ticket.type);
+        ].includes(ticket.type)
+    );
 };

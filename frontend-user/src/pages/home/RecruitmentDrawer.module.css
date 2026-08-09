@@ -1,0 +1,54 @@
+.content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ec-space-5);
+    min-width: 0;
+}
+
+.intro,
+.roleDescription,
+.closing {
+    margin: 0;
+    line-height: 1.75;
+    color: var(--ec-text-secondary);
+}
+
+.intro strong {
+    color: var(--ec-text-primary);
+}
+
+.roles {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ec-space-5);
+}
+
+.role {
+    padding-bottom: var(--ec-space-5);
+    border-bottom: 1px solid var(--ec-border);
+}
+
+.role:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.roleTitle {
+    margin: 0 0 var(--ec-space-2);
+    font-size: var(--ec-font-md);
+    font-weight: 700;
+    line-height: 1.5;
+    color: var(--ec-text-primary);
+}
+
+.closing {
+    font-weight: 600;
+    color: var(--ec-text-primary);
+}
+
+.footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ec-space-2);
+    justify-content: flex-end;
+}

@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Alert, Descriptions, Modal, Space, Typography } from 'antd';
+import { Alert, Descriptions, Space, Typography } from 'antd';
 import { gLang } from '@common/language';
 import TicketListComponent from '../../../../../components/TicketListComponent';
 import OpenidPanelComponent from '../../../ticket/ticket-operate/components/openid-panel/OpenIDPanel';
+import { ResponsiveDrawer } from '@common/components/Overlay';
 
 const { Title, Text } = Typography;
 
@@ -102,19 +103,17 @@ export const TicketTab: React.FC<TicketTabProps> = ({
             />
 
             {/* OpenIDPanel模态框 */}
-            <Modal
+            <ResponsiveDrawer
+                size="large"
                 title={gLang('admin.ticketOpenidPanel', { openid: selectedOpenid })}
                 open={openidPanelVisible}
-                onCancel={handleOpenidPanelClose}
+                onClose={handleOpenidPanelClose}
                 footer={null}
-                width="95%"
-                style={{ top: 20 }}
-                destroyOnHidden
             >
                 <div style={{ height: '80vh', overflow: 'auto' }}>
                     <OpenidPanelComponent openid={selectedOpenid} defaultExpanded={true} />
                 </div>
-            </Modal>
+            </ResponsiveDrawer>
         </Space>
     );
 };

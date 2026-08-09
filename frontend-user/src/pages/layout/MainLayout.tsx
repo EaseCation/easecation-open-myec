@@ -1,12 +1,10 @@
 import React from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { gLang, languageConfig } from '@common/language';
 import MainLayoutComponent from './components/MainLayoutComponent';
 import { useAuth } from '@common/contexts/AuthContext';
-import { message } from 'antd';
-import { toggleUglyFlashByUserId } from '@common/utils/uglyFlash.util';
-import { UGLY_FLASH_USER_IDS } from '@ecuc/shared/constants/media.constants';
-import axiosInstance from '@common/axiosConfig';
+import { App } from 'antd';
+import { fetchData } from '@common/axiosConfig';
 // set timezone to Shanghai
 Intl.DateTimeFormat().resolvedOptions().timeZone = 'Asia/Shanghai';
 
@@ -16,16 +14,7 @@ const MainLayout = () => {
     };
     const { user, setUser } = useAuth();
     const navigate = useNavigate();
-    const [messageApi, messageContextHolder] = message.useMessage();
-
-    React.useEffect(() => {
-        const cleanup = toggleUglyFlashByUserId(user?.userid, UGLY_FLASH_USER_IDS);
-        return () => {
-            if (cleanup) {
-                cleanup();
-            }
-        };
-    }, [user?.userid]);
+    const { message: messageApi } = App.useApp();
 
     const location = useLocation();
     const pathSnippets = location.pathname.split('/').filter(i => i);
@@ -33,14 +22,17 @@ const MainLayout = () => {
     // Check if user has authorize.normal permission
     const hasAdminPermission = user?.permission?.includes('authorize.normal');
 
-    // 获取面包屑显示名称的函数
+    const shouldHideBreadcrumbItem = (url: string): boolean =>
+        /^\/account\/[^/]+\/replay$/.test(url);
+
+    // 获取面包屑显示名称的函数（仅移动端展示，PC 端页面自带标题）
     const getBreadcrumbDisplayName = (url: string, pathSegment: string, _index: number) => {
         // 首先尝试直接匹配
         if (breadcrumbNameMap[url]) {
             return breadcrumbNameMap[url];
         }
 
-        // 尝试匹配动态路径模式
+        // 尝试匹配动态路径模式（包含:ecid、:id等参数）
         const patterns = Object.keys(breadcrumbNameMap);
         for (const pattern of patterns) {
             // 检查是否匹配动态路径模式（包含:ecid、:id等参数）
@@ -80,51 +72,55 @@ const MainLayout = () => {
     };
 
     const breadcrumbItems = [
-        {
-            key: '/',
-            title: <Link to="/">{gLang('pageTitle./')}</Link>,
-        },
-        ...pathSnippets
-            .map((_snippet, index) => {
-                let url = `/${pathSnippets.slice(0, index + 1).join('/')}`;
+        ...(pathSnippets.length > 0
+            ? [
+                  {
+                      key: '/',
+                      title: <Link to="/">{gLang('pageTitle./')}</Link>,
+                  },
+              ]
+            : []),
+        ...pathSnippets.map((_snippet, index) => {
+            let url = `/${pathSnippets.slice(0, index + 1).join('/')}`;
 
-                // For users without authorize.normal permission, replace /admin with /admin/utility-tools
-                if (
-                    !hasAdminPermission &&
-                    url === '/admin' &&
-                    location.pathname.startsWith('/admin')
-                ) {
-                    url = '/admin/utility-tools';
-                }
+            // For users without authorize.normal permission, replace /admin with /admin/utility-tools
+            if (!hasAdminPermission && url === '/admin' && location.pathname.startsWith('/admin')) {
+                url = '/admin/utility-tools';
+            }
 
-                const displayName = getBreadcrumbDisplayName(url, pathSnippets[index], index);
-                return {
-                    key: url,
-                    title:
-                        index === pathSnippets.length - 1 ? (
-                            displayName
-                        ) : (
-                            <Link to={url}>{displayName}</Link>
-                        ),
-                };
-            })
-            .filter((item, index, array) => {
-                // Remove duplicate items: if the current URL is the same as the last item's URL, skip it
-                // This handles the case where /admin is replaced with /admin/utility-tools
-                const lastItem = array[array.length - 1];
-                if (item.key === lastItem.key && index !== array.length - 1) {
-                    return false;
-                }
-                return true;
-            }),
-    ];
+            const displayName = getBreadcrumbDisplayName(url, pathSnippets[index], index);
+            return {
+                key: url,
+                title:
+                    index === pathSnippets.length - 1 ? (
+                        displayName
+                    ) : (
+                        <Link to={url}>{displayName}</Link>
+                    ),
+            };
+        }),
+    ].filter((item, index, array) => {
+        if (shouldHideBreadcrumbItem(String(item.key))) {
+            return false;
+        }
+        // Remove duplicate items: if the current URL is the same as the last item's URL, skip it
+        const lastItem = array[array.length - 1];
+        if (item.key === lastItem.key && index !== array.length - 1) {
+            return false;
+        }
+        return true;
+    });
 
     // 登出处理函数
     const handleLogout = async () => {
         try {
             const refreshToken = localStorage.getItem('jwt_refresh');
             if (refreshToken) {
-                await axiosInstance.post('/user/logout', { refresh_token: refreshToken });
+                await fetchData({
+                    url: '/user/logout',
+                    method: 'POST',
+                    data: { refresh_token: refreshToken },
+                });
             }
 
             // 清除 JWT 令牌
@@ -153,8 +149,7 @@ const MainLayout = () => {
 
     return (
         <>
-            {messageContextHolder}
-            {MainLayoutComponent({ breadcrumbItems, onLogout: handleLogout })}
+            <MainLayoutComponent breadcrumbItems={breadcrumbItems} onLogout={handleLogout} />
         </>
     );
 };

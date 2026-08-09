@@ -2,10 +2,10 @@
 
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
+    App,
     Card,
     Button,
     Space,
-    message,
     Switch,
     Form,
     Input,
@@ -50,6 +50,9 @@ import { convertUTCToFormat } from '@common/components/TimeConverter';
 import { ltransTicketStatusColor, ltransTicketStatusForUser } from '@common/languageTrans';
 import FeedbackTagGroup from '@common/components/Feedback/FeedbackTagGroup';
 import FeedbackTagSelect from '@common/components/Feedback/FeedbackTagSelect';
+import CollapsibleFeedbackBody, {
+    getFeedbackPlainTextLength,
+} from '@common/components/Feedback/CollapsibleFeedbackBody';
 import { getUploadProps } from '@common/utils/uploadUtils';
 import {
     getFeedbackCenterActionWrapperStyle,
@@ -59,6 +62,8 @@ import {
     getReplyHeaderMetaStyle,
     getReplyHeaderTimeStyle,
 } from './FeedbackCenterCard.layout';
+import { dispatchTicketFeedbackMigrationSync } from '../ticketFeedbackMigrationSync';
+import { sanitizeUserHtml } from '@common/utils/sanitizeUserHtml';
 
 const { TextArea } = Input;
 const { Text } = Typography;
@@ -70,7 +75,7 @@ const FEEDBACK_REPLY_CONTENT_STYLE = `
 .feedback-reply-content th { background: rgba(0,0,0,0.02); font-weight: 600; }
 .feedback-reply-content pre { margin: 8px 0; padding: 12px; overflow-x: auto; background: rgba(0,0,0,0.04); border-radius: 6px; border: 1px solid #f0f0f0; }
 .feedback-reply-content pre code { padding: 0; background: transparent; }
-.feedback-reply-content code { font-family: monospace; font-size: 13px; background: rgba(0,0,0,0.06); padding: 2px 6px; border-radius: 4px; }
+.feedback-reply-content code { font-family: monospace; font-size: var(--ec-font-sm); background: rgba(0,0,0,0.06); padding: 2px 6px; border-radius: 4px; }
 .feedback-reply-content pre code { background: transparent; padding: 0; }
 .feedback-reply-content del { text-decoration: line-through; }
 [data-theme="dark"] .feedback-reply-content th, [data-theme="dark"] .feedback-reply-content td { border-color: #434343; }
@@ -148,7 +153,7 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
     const [adminLinkedTid, setAdminLinkedTid] = useState<number | null>(null);
     // 已存在的关联反馈 tid（从后端获取，用于禁用重复关联按钮）
     const [existingLinkedFeedbackTid, setExistingLinkedFeedbackTid] = useState<number | null>(null);
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
 
     // 检测是否存在AI_MATCH的内容（取最新一条）
     const aiMatchDetail = useMemo(() => {
@@ -216,6 +221,47 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                 .map((d: TicketDetail) => d.id),
         [sourceReplyDetails]
     );
+
+    const emitMigrationSync = useCallback(
+        (feedbackTid: number, options?: { excerptCount?: number; attachmentCount?: number }) => {
+            if (!ticket?.tid) return;
+            const defaultAttachmentCount = sourceReplyDetails
+                .filter((detail: TicketDetail) => defaultUserReplyIds.includes(detail.id))
+                .flatMap((detail: TicketDetail) => detail.attachments ?? []).length;
+            dispatchTicketFeedbackMigrationSync({
+                sourceTid: ticket.tid,
+                feedbackTid,
+                excerptCount: options?.excerptCount ?? defaultUserReplyIds.length,
+                attachmentCount: options?.attachmentCount ?? defaultAttachmentCount,
+            });
+        },
+        [defaultUserReplyIds, sourceReplyDetails, ticket?.tid]
+    );
+
+    const activeFeedbackTidForSync = useMemo(() => {
+        const defaultKey = matchedFeedbacks.length > 0 ? `match-${matchedFeedbacks[0].tid}` : '';
+        const key = activeTabKey ?? defaultKey;
+        const matched = key.match(/^(?:match|manual)-(\d+)$/);
+        return matched?.[1] ? Number(matched[1]) : null;
+    }, [activeTabKey, matchedFeedbacks]);
+
+    useEffect(() => {
+        const feedbackTid =
+            subscribedFeedbackTid ??
+            createdFeedbackTid ??
+            adminLinkedTid ??
+            existingLinkedFeedbackTid ??
+            activeFeedbackTidForSync;
+        if (!feedbackTid) return;
+        emitMigrationSync(feedbackTid);
+    }, [
+        activeFeedbackTidForSync,
+        adminLinkedTid,
+        createdFeedbackTid,
+        emitMigrationSync,
+        existingLinkedFeedbackTid,
+        subscribedFeedbackTid,
+    ]);
 
     // 加载工单详情用于预览
     const loadTicketPreview = useCallback(async (tid: number) => {
@@ -363,12 +409,6 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
         };
     }, [ticket?.tid, ticket?.details?.length]);
 
-    // 如果没有AI_MATCH内容，且非强制展示（如从卡片导航在非JY工单打开），则不显示此Card
-    // 注意：必须在所有hooks之后进行早期返回
-    if (!aiMatchDetail && !forceShowWithoutMatch && ticket?.type !== TicketType.Suggestion) {
-        return null;
-    }
-
     // 当切换到标签页时加载工单详情
     const handleTabChange = (activeKey: string) => {
         // 切换 tab 时重置合并表单
@@ -489,6 +529,7 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                 data: { sourceTid: ticket.tid, targetFeedbackTid: feedbackTid },
                 setData: () => {
                     setAdminLinkedTid(feedbackTid);
+                    emitMigrationSync(feedbackTid);
                     messageApi.success(gLang('feedback.adminLinkSuccess'));
                     if (onRefresh) onRefresh();
                 },
@@ -571,6 +612,10 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                 setData: (response: { tid: number; title: string }) => {
                     if (response?.tid) {
                         setCreatedFeedbackTid(response.tid);
+                        emitMigrationSync(response.tid, {
+                            excerptCount: selectedExcerptIds.size,
+                            attachmentCount: createAttachments.length,
+                        });
                         messageApi.success(
                             gLang('feedback.createSuccessWithTid', { tid: response.tid })
                         );
@@ -632,7 +677,6 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                 data: {
                     tid: feedbackTid,
                     targetOpenid: mergeCreatorOpenid || ticket?.creator_openid,
-                    sourceTid: ticket?.tid,
                 },
                 setData: () => {},
             });
@@ -646,6 +690,7 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                     details: finalMergeDetails,
                     files: mergeAttachments,
                     authorOpenid: mergeCreatorOpenid || undefined,
+                    sourceTid: ticket?.tid,
                 },
                 setData: (response: any) => {
                     const data = response?.data || response;
@@ -656,6 +701,19 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
             });
 
             // 3. 如需要，将该条回复设为精华
+            if (createdDetailId != null && ticket?.tid) {
+                await fetchData({
+                    url: '/ticket/admin/recommendation',
+                    method: 'POST',
+                    data: {
+                        sourceTid: ticket.tid,
+                        targetFeedbackTid: feedbackTid,
+                        publishedDetailId: createdDetailId,
+                    },
+                    setData: () => setAdminLinkedTid(feedbackTid),
+                });
+            }
+
             if (mergeFeatured && createdDetailId != null) {
                 await fetchData({
                     url: '/feedback/admin/set-featured',
@@ -668,6 +726,10 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                 });
             }
             setSubscribedFeedbackTid(feedbackTid);
+            emitMigrationSync(feedbackTid, {
+                excerptCount: mergeSelectedExcerptIds.size,
+                attachmentCount: mergeAttachments.length,
+            });
             messageApi.success(gLang('feedback.forwardSuccess'));
             setMergeAttachments([]);
             setMergeFormShown(false);
@@ -762,6 +824,12 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
         getSelectedAttachmentPaths,
     ]);
 
+    // 如果没有AI_MATCH内容，且非强制展示（如从卡片导航在非JY工单打开），则不显示此Card
+    // 注意：必须在所有hooks之后进行早期返回
+    if (!aiMatchDetail && !forceShowWithoutMatch && ticket?.type !== TicketType.Suggestion) {
+        return null;
+    }
+
     // 渲染附件列表（可删除）
     const renderAttachmentList = (attachments: string[], setAttachments: (v: string[]) => void) => (
         <Flex wrap="wrap" gap={6} style={{ marginBottom: attachments.length > 0 ? 6 : 0 }}>
@@ -819,11 +887,16 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                             />
                             <div style={{ flex: 1, minWidth: 0 }}>
                                 {isStaff ? (
-                                    <Tag color="blue" style={{ margin: '0 0 2px', fontSize: 11 }}>
+                                    <Tag
+                                        color="blue"
+                                        style={{ margin: '0 0 2px', fontSize: 'var(--ec-font-xs)' }}
+                                    >
                                         {gLang('feedback.official')}
                                     </Tag>
                                 ) : (
-                                    <Tag style={{ margin: '0 0 2px', fontSize: 11 }}>
+                                    <Tag
+                                        style={{ margin: '0 0 2px', fontSize: 'var(--ec-font-xs)' }}
+                                    >
                                         {d.displayTitle ||
                                             gLang('feedback.recommendation.userLabel')}
                                     </Tag>
@@ -831,7 +904,7 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                                 <Text
                                     type="secondary"
                                     style={{
-                                        fontSize: 12,
+                                        fontSize: 'var(--ec-font-xs)',
                                         display: 'block',
                                         wordBreak: 'break-word',
                                     }}
@@ -898,7 +971,10 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                     <Text style={{ color: 'inherit', display: 'block' }}>
                         {gLang('feedback.forwardSuccess')}
                     </Text>
-                    <Text type="secondary" style={{ display: 'block', marginTop: 4, fontSize: 12 }}>
+                    <Text
+                        type="secondary"
+                        style={{ display: 'block', marginTop: 4, fontSize: 'var(--ec-font-xs)' }}
+                    >
                         {gLang('feedback.forwardNextStepHint')}
                     </Text>
                 </div>
@@ -938,11 +1014,18 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                         >
                             <Text
                                 strong
-                                style={{ fontSize: 12, display: 'block', marginBottom: 4 }}
+                                style={{
+                                    fontSize: 'var(--ec-font-xs)',
+                                    display: 'block',
+                                    marginBottom: 4,
+                                }}
                             >
                                 {gLang('feedback.modeRecommend')}
                             </Text>
-                            <Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
+                            <Text
+                                type="secondary"
+                                style={{ fontSize: 'var(--ec-font-xs)', display: 'block' }}
+                            >
                                 {gLang('feedback.adminLinkHint')}
                             </Text>
                         </div>
@@ -953,7 +1036,11 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                                 </Button>
                                 <Text
                                     type="secondary"
-                                    style={{ fontSize: 12, display: 'block', marginTop: 6 }}
+                                    style={{
+                                        fontSize: 'var(--ec-font-xs)',
+                                        display: 'block',
+                                        marginTop: 6,
+                                    }}
                                 >
                                     {gLang('feedback.adminLinkOtherLinked')}
                                 </Text>
@@ -988,30 +1075,41 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                         >
                             <Text
                                 strong
-                                style={{ fontSize: 12, display: 'block', marginBottom: 4 }}
+                                style={{
+                                    fontSize: 'var(--ec-font-xs)',
+                                    display: 'block',
+                                    marginBottom: 4,
+                                }}
                             >
                                 {gLang('feedback.modeForward')}
                             </Text>
-                            <Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
+                            <Text
+                                type="secondary"
+                                style={{ fontSize: 'var(--ec-font-xs)', display: 'block' }}
+                            >
                                 {gLang('feedback.forwardHint')}
                             </Text>
                             <Text
                                 type="secondary"
-                                style={{ fontSize: 12, display: 'block', marginTop: 4 }}
+                                style={{
+                                    fontSize: 'var(--ec-font-xs)',
+                                    display: 'block',
+                                    marginTop: 4,
+                                }}
                             >
                                 {gLang('feedback.forwardStateHint')}
                             </Text>
                         </div>
-                        <Text type="secondary" style={{ fontSize: 12 }}>
+                        <Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                             {gLang('feedback.forwardSelectionSummary')
                                 .replace('{count}', String(mergeSelectedExcerptIds.size))
                                 .replace('{attachments}', String(mergeAttachments.length))}
                         </Text>
-                        <Text type="secondary" style={{ fontSize: 12 }}>
+                        <Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                             {gLang('feedback.forwardDefaultHint')}
                         </Text>
                         {mergeSelectedExcerptIds.size === 0 && mergeAttachments.length === 0 && (
-                            <Text type="warning" style={{ fontSize: 12 }}>
+                            <Text type="warning" style={{ fontSize: 'var(--ec-font-xs)' }}>
                                 {gLang('feedback.forwardEmptySelectionHint')}
                             </Text>
                         )}
@@ -1052,12 +1150,18 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                                             size="small"
                                         >
                                             <div>
-                                                <Text strong style={{ fontSize: 12 }}>
+                                                <Text
+                                                    strong
+                                                    style={{ fontSize: 'var(--ec-font-xs)' }}
+                                                >
                                                     {gLang('feedback.creatorOpenid')}
                                                 </Text>
                                                 <Text
                                                     type="secondary"
-                                                    style={{ fontSize: 11, marginLeft: 6 }}
+                                                    style={{
+                                                        fontSize: 'var(--ec-font-xs)',
+                                                        marginLeft: 6,
+                                                    }}
                                                 >
                                                     {gLang('feedback.creatorOpenidMergeHelp')}
                                                 </Text>
@@ -1076,7 +1180,7 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                                                     <Text
                                                         strong
                                                         style={{
-                                                            fontSize: 12,
+                                                            fontSize: 'var(--ec-font-xs)',
                                                             display: 'block',
                                                             marginBottom: 6,
                                                         }}
@@ -1089,7 +1193,10 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                                             <div>
                                                 <Text
                                                     strong
-                                                    style={{ fontSize: 12, marginRight: 8 }}
+                                                    style={{
+                                                        fontSize: 'var(--ec-font-xs)',
+                                                        marginRight: 8,
+                                                    }}
                                                 >
                                                     {gLang('feedback.featured')}
                                                 </Text>
@@ -1100,7 +1207,10 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                                                 />
                                                 <Text
                                                     type="secondary"
-                                                    style={{ fontSize: 11, marginLeft: 6 }}
+                                                    style={{
+                                                        fontSize: 'var(--ec-font-xs)',
+                                                        marginLeft: 6,
+                                                    }}
                                                 >
                                                     {gLang('feedback.mergeFeaturedHelp')}
                                                 </Text>
@@ -1151,7 +1261,7 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                 >
                     <Space direction="vertical" size={6} style={{ width: '100%' }}>
                         <Text strong>{gLang('feedback.createFlowTitle')}</Text>
-                        <Text type="secondary" style={{ fontSize: 12 }}>
+                        <Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                             {gLang('feedback.createFlowDesc')}
                         </Text>
                         <Space wrap>
@@ -1164,7 +1274,7 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                                 {gLang('feedback.aiGenerateFeedback')}
                             </Button>
                             {hasAiContent && (
-                                <Text type="success" style={{ fontSize: 12 }}>
+                                <Text type="success" style={{ fontSize: 'var(--ec-font-xs)' }}>
                                     {gLang('feedback.aiDraftReady')}
                                 </Text>
                             )}
@@ -1283,7 +1393,7 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                                                             color="blue"
                                                             style={{
                                                                 margin: 0,
-                                                                fontSize: 11,
+                                                                fontSize: 'var(--ec-font-xs)',
                                                             }}
                                                         >
                                                             {gLang('feedback.official')}
@@ -1292,7 +1402,7 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                                                         <Tag
                                                             style={{
                                                                 margin: 0,
-                                                                fontSize: 11,
+                                                                fontSize: 'var(--ec-font-xs)',
                                                             }}
                                                         >
                                                             {d.displayTitle ||
@@ -1305,7 +1415,7 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                                                 <Text
                                                     type="secondary"
                                                     style={{
-                                                        fontSize: 12,
+                                                        fontSize: 'var(--ec-font-xs)',
                                                         wordBreak: 'break-word',
                                                     }}
                                                 >
@@ -1341,7 +1451,10 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                             {
                                 key: 'more-settings',
                                 label: (
-                                    <Text type="secondary" style={{ fontSize: 12 }}>
+                                    <Text
+                                        type="secondary"
+                                        style={{ fontSize: 'var(--ec-font-xs)' }}
+                                    >
                                         {gLang('feedback.moreSettings')}
                                     </Text>
                                 ),
@@ -1479,7 +1592,7 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                                     {detail.operator}
                                 </Tag>
                             )}
-                            <Text type="secondary" style={{ fontSize: 12 }}>
+                            <Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                                 #{floorNumber}
                                 {gLang('feedback.floorSuffix')}
                             </Text>
@@ -1494,38 +1607,49 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                         </Text>
                     )}
                 </div>
-                <div
-                    style={{ lineHeight: 1.6, wordBreak: 'break-word' }}
-                    className="feedback-reply-content"
-                    onClick={e => {
-                        const target = (e.target as HTMLElement).closest('a');
-                        if (!target) return;
-                        const href = target.getAttribute('href');
-                        if (!href || !href.startsWith('/')) return;
-                        e.preventDefault();
-                        const tidMatch = href.match(/^\/ticket\/operate\/backToMy\/(\d+)$/);
-                        if (tidMatch) {
-                            window.dispatchEvent(
-                                new CustomEvent('openTidFromDetail', {
-                                    detail: { tid: Number(tidMatch[1]) },
-                                })
-                            );
-                        } else {
-                            window.history.pushState({}, '', href);
-                            window.dispatchEvent(new PopStateEvent('popstate'));
-                        }
-                    }}
-                    {...(detail.contentHtml != null && detail.contentHtml !== ''
-                        ? { dangerouslySetInnerHTML: { __html: detail.contentHtml } }
-                        : {
-                              children: (detail.content || '').split('\n').map((line, i) => (
-                                  <React.Fragment key={i}>
-                                      {line}
-                                      {i < (detail.content || '').split('\n').length - 1 && <br />}
-                                  </React.Fragment>
-                              )),
-                          })}
-                ></div>
+                <CollapsibleFeedbackBody
+                    plainTextLength={getFeedbackPlainTextLength(detail.content, detail.contentHtml)}
+                    collapsible={floorNumber > 1}
+                >
+                    <div
+                        style={{ lineHeight: 1.6, wordBreak: 'break-word' }}
+                        className="feedback-reply-content"
+                        onClick={e => {
+                            const target = (e.target as HTMLElement).closest('a');
+                            if (!target) return;
+                            const href = target.getAttribute('href');
+                            if (!href || !href.startsWith('/')) return;
+                            e.preventDefault();
+                            const tidMatch = href.match(/^\/ticket\/operate\/backToMy\/(\d+)$/);
+                            if (tidMatch) {
+                                window.dispatchEvent(
+                                    new CustomEvent('openTidFromDetail', {
+                                        detail: { tid: Number(tidMatch[1]) },
+                                    })
+                                );
+                            } else {
+                                window.history.pushState({}, '', href);
+                                window.dispatchEvent(new PopStateEvent('popstate'));
+                            }
+                        }}
+                        {...(detail.contentHtml != null && detail.contentHtml !== ''
+                            ? {
+                                  dangerouslySetInnerHTML: {
+                                      __html: sanitizeUserHtml(detail.contentHtml),
+                                  },
+                              }
+                            : {
+                                  children: (detail.content || '')
+                                      .split('\n')
+                                      .map((line, i, lines) => (
+                                          <React.Fragment key={i}>
+                                              {line}
+                                              {i < lines.length - 1 && <br />}
+                                          </React.Fragment>
+                                      )),
+                              })}
+                    ></div>
+                </CollapsibleFeedbackBody>
             </Card>
         );
     };
@@ -1548,7 +1672,7 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                     <Space direction="vertical" style={{ width: '100%' }} size="small">
                         <div
                             style={{
-                                fontSize: 16,
+                                fontSize: 'var(--ec-font-md)',
                                 fontWeight: 'bold',
                                 marginBottom: 8,
                                 wordBreak: 'break-word',
@@ -1644,7 +1768,7 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                         style={{ flex: 1 }}
                     />
                 </Flex>
-                <Text type="secondary" style={{ fontSize: 12 }}>
+                <Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                     {gLang('feedback.manualOpenFeedbackHint')}
                 </Text>
             </Space>
@@ -1693,7 +1817,10 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                                                         flexWrap: 'wrap',
                                                     }}
                                                 >
-                                                    <Text strong style={{ fontSize: 14 }}>
+                                                    <Text
+                                                        strong
+                                                        style={{ fontSize: 'var(--ec-font-sm)' }}
+                                                    >
                                                         {title || `TID#${item.tid}`}
                                                     </Text>
                                                     <FeedbackTagGroup
@@ -1709,7 +1836,11 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                                                         </Tag>
                                                     ) : null}
                                                 </div>
-                                                <Space wrap size="small" style={{ fontSize: 12 }}>
+                                                <Space
+                                                    wrap
+                                                    size="small"
+                                                    style={{ fontSize: 'var(--ec-font-xs)' }}
+                                                >
                                                     {item.create_time && (
                                                         <Space size={4}>
                                                             <ClockCircleOutlined />
@@ -1833,7 +1964,6 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
 
     return (
         <>
-            {contextHolder}
             <style>{FEEDBACK_REPLY_CONTENT_STYLE}</style>
             <Card
                 title={
@@ -1875,7 +2005,7 @@ export const FeedbackCenterCard: React.FC<FeedbackCenterCardProps> = ({
                         <Text strong style={{ display: 'block', marginBottom: 4 }}>
                             {gLang('feedback.feedbackCenterManualGuideTitle')}
                         </Text>
-                        <Text type="secondary" style={{ fontSize: 12 }}>
+                        <Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                             {gLang('feedback.feedbackCenterManualGuideDesc')}
                         </Text>
                     </div>

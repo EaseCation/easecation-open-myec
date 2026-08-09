@@ -11,10 +11,16 @@ import Popover from 'antd/es/popover';
 import Button from 'antd/es/button';
 import { BellOutlined, BellFilled, MoreOutlined } from '@ant-design/icons';
 import { gLang } from '@common/language';
-import { Feedback, FeedbackTagSummary, TicketDetail, Ticket } from '@ecuc/shared/types/ticket.types';
+import {
+    Feedback,
+    FeedbackTagSummary,
+    TicketDetail,
+    Ticket,
+} from '@ecuc/shared/types/ticket.types';
 import { useTheme } from '@common/contexts/ThemeContext';
 import { ltransTicketStatusColor, ltransTicketStatusForUser } from '@common/languageTrans';
 import { formatSmartTime } from '@common/components/TimeConverter';
+import { buildEnterMotionStyle } from '@common/utils/motion';
 import ReplyCard from './ReplyCard';
 import FeedbackReplyRoute from './FeedbackReplyRoute';
 import FeedbackTagGroup, { ProgressTag } from './FeedbackTagGroup';
@@ -36,6 +42,8 @@ interface FeedbackContentProps {
     onSetFeatured?: (detailId: number) => void;
     /** 管理端：编辑该条 detail */
     onEditDetail?: (detailId: number) => void;
+    /** 用户侧：撤回 30 秒内发表的反馈发言 */
+    onRevokeDetail?: (detailId: number) => void;
     animationDelay: number;
     cardIndex: React.MutableRefObject<number>;
     /** 当前用户各 openid 的订阅状态 { [openid]: boolean } */
@@ -51,6 +59,8 @@ interface FeedbackContentProps {
     adminNotesOverride?: React.ReactNode;
     /** 使用 contentHtml（管理端 URL）代替 contentHtmlUser */
     useAdminHtml?: boolean;
+    /** 渲染在一楼正文正下方的附属工具（例如公投）。 */
+    afterMainPost?: React.ReactNode;
     /** 回复区门槛状态 */
     replyGuard?: {
         mode: 'active' | 'login' | 'settings' | 'punished' | 'loading' | 'closed';
@@ -73,6 +83,7 @@ const FeedbackContent: React.FC<FeedbackContentProps> = ({
     isFormDisabled,
     onSetFeatured,
     onEditDetail,
+    onRevokeDetail,
     animationDelay,
     cardIndex,
     subscribed,
@@ -82,6 +93,7 @@ const FeedbackContent: React.FC<FeedbackContentProps> = ({
     adminFilterSlot,
     adminNotesOverride,
     useAdminHtml,
+    afterMainPost,
     replyGuard,
 }) => {
     const { getThemeColor } = useTheme();
@@ -90,10 +102,9 @@ const FeedbackContent: React.FC<FeedbackContentProps> = ({
         if (animationDelay <= 0) {
             return undefined;
         }
-        return {
-            opacity: 0,
-            animation: `fadeInUp 0.5s ease-in-out ${cardIndex.current++ * animationDelay}s forwards`,
-        };
+        return buildEnterMotionStyle(cardIndex.current++, {
+            staggerVar: `${Math.round(animationDelay * 1000)}ms`,
+        });
     };
 
     const otherOpenids = useMemo(() => {
@@ -156,20 +167,19 @@ const FeedbackContent: React.FC<FeedbackContentProps> = ({
     }
 
     return (
-        <div>
-            <Space orientation="vertical" style={{ width: '100%' }} size={8}>
+        <div style={{ minWidth: 0, maxWidth: '100%' }}>
+            <Space orientation="vertical" style={{ width: '100%', minWidth: 0 }} size={8}>
                 {/* 帖子标题和元信息 */}
-                <div
-                    style={getFadeInStyle()}
-                >
+                <div id="feedback-detail-header" style={getFadeInStyle()}>
                     <Card style={{ borderRadius: 8 }} bodyStyle={{ padding: '16px' }}>
                         <Space orientation="vertical" style={{ width: '100%' }} size={8}>
                             {/* 标题与右上角状态标签 */}
                             <div style={{ position: 'relative' }}>
                                 <div
                                     style={{
-                                        fontSize: '24px',
+                                        fontSize: 'var(--ec-font-xl)',
                                         fontWeight: 'bold',
+                                        overflowWrap: 'anywhere',
                                         wordBreak: 'break-word',
                                         lineHeight: 1.4,
                                     }}
@@ -177,7 +187,7 @@ const FeedbackContent: React.FC<FeedbackContentProps> = ({
                                     {ticket.title.replace(/^反馈:\s*/, '')}
                                 </div>
                                 {/* 元信息：创建时间、回复数、最后回复时间 */}
-                                <Space wrap size="small" style={{ fontSize: 12, marginTop: 8 }}>
+                                <Space wrap size="small" style={{ fontSize: 'var(--ec-font-xs)', marginTop: 8 }}>
                                     {ticket.create_time && (
                                         <Text type="secondary">
                                             {gLang('feedback.createdAt')}{' '}
@@ -212,9 +222,12 @@ const FeedbackContent: React.FC<FeedbackContentProps> = ({
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'space-between',
+                                    flexWrap: 'wrap',
+                                    gap: 8,
+                                    minWidth: 0,
                                 }}
                             >
-                                <Space>
+                                <Space wrap style={{ minWidth: 0, flex: '1 1 auto' }}>
                                     <Tag color={ltransTicketStatusColor(ticket.status)}>
                                         {ltransTicketStatusForUser(
                                             ticket.status,
@@ -255,7 +268,7 @@ const FeedbackContent: React.FC<FeedbackContentProps> = ({
                                                         <div
                                                             style={{
                                                                 marginBottom: 8,
-                                                                fontSize: 12,
+                                                                fontSize: 'var(--ec-font-xs)',
                                                                 color: 'var(--colorTextSecondary)',
                                                             }}
                                                         >
@@ -276,7 +289,7 @@ const FeedbackContent: React.FC<FeedbackContentProps> = ({
                                                                         gap: 12,
                                                                     }}
                                                                 >
-                                                                    <Text style={{ fontSize: 13 }}>
+                                                                    <Text style={{ fontSize: 'var(--ec-font-sm)' }}>
                                                                         {oid.startsWith('EC-')
                                                                             ? `ecid: ${oid.slice(3)}`
                                                                             : oid}
@@ -305,7 +318,7 @@ const FeedbackContent: React.FC<FeedbackContentProps> = ({
                                                 <MoreOutlined
                                                     style={{
                                                         cursor: 'pointer',
-                                                        fontSize: 16,
+                                                        fontSize: 'var(--ec-font-md)',
                                                         color: 'var(--colorTextSecondary)',
                                                     }}
                                                 />
@@ -332,10 +345,12 @@ const FeedbackContent: React.FC<FeedbackContentProps> = ({
                                     detailIdToFloor={detailIdToFloor}
                                     onSetFeatured={onSetFeatured}
                                     onEditDetail={onEditDetail}
+                                    onRevokeDetail={onRevokeDetail}
                                     marginBottom={0}
                                     useAdminHtml={useAdminHtml}
                                 />
                             )}
+                            {mainPost && afterMainPost}
                         </Space>
 
                         {/* 筛选选项 */}
@@ -344,15 +359,17 @@ const FeedbackContent: React.FC<FeedbackContentProps> = ({
                                 style={{
                                     width: '100%',
                                     justifyContent: 'space-between',
-                                    marginTop:
-                                        mainPost.attachments && mainPost.attachments.length > 0
-                                            ? 16
-                                            : 0,
+                                    marginTop: afterMainPost
+                                        ? 8
+                                        : mainPost.attachments && mainPost.attachments.length > 0
+                                          ? 16
+                                          : 0,
                                 }}
                             >
-                                <Space wrap size={6}>
+                                <Space wrap size={6} style={{ minWidth: 0, flex: '1 1 auto' }}>
                                     {!adminNotesOverride && (
-                                        <Segmented
+                                        <div style={{ maxWidth: '100%', overflowX: 'auto' }}>
+                                            <Segmented
                                             value={filterType}
                                             onChange={value =>
                                                 onFilterChange(value as 'all' | 'official')
@@ -367,7 +384,8 @@ const FeedbackContent: React.FC<FeedbackContentProps> = ({
                                                     value: 'official',
                                                 },
                                             ]}
-                                        />
+                                            />
+                                        </div>
                                     )}
                                     {adminFilterSlot}
                                 </Space>
@@ -380,8 +398,8 @@ const FeedbackContent: React.FC<FeedbackContentProps> = ({
                 {adminNotesOverride != null && adminNotesOverride}
 
                 {/* 回复列表 */}
-                {adminNotesOverride == null && (
-                    filteredReplies.length > 0 ? (
+                {adminNotesOverride == null &&
+                    (filteredReplies.length > 0 ? (
                         <div style={getFadeInStyle()}>
                             <ReplyCard
                                 details={filteredReplies}
@@ -391,6 +409,7 @@ const FeedbackContent: React.FC<FeedbackContentProps> = ({
                                 onReplyTo={onReplyTo}
                                 onSetFeatured={onSetFeatured}
                                 onEditDetail={onEditDetail}
+                                onRevokeDetail={onRevokeDetail}
                                 useAdminHtml={useAdminHtml}
                             />
                         </div>
@@ -400,13 +419,14 @@ const FeedbackContent: React.FC<FeedbackContentProps> = ({
                                 <Text type="secondary">{gLang('feedback.noMatchingReplies')}</Text>
                             </Card>
                         </div>
-                    ) : null
-                )}
+                    ) : null)}
 
                 {/* 回复表单 - 使用路由分发组件，根据设备类型选择合适的回复框 */}
                 {/* 管理端不显示回复框，参考设为精华工具的实现 */}
-                {onReply && onCancelReply && !onSetFeatured && (
-                    replyGuardMode === 'active' ? (
+                {onReply &&
+                    onCancelReply &&
+                    !onSetFeatured &&
+                    (replyGuardMode === 'active' ? (
                         <FeedbackReplyRoute
                             ticket={ticket as unknown as Ticket}
                             onReply={onReply}
@@ -436,13 +456,13 @@ const FeedbackContent: React.FC<FeedbackContentProps> = ({
                                     }}
                                 >
                                     <div
-                                            style={{
-                                                minHeight: 112,
-                                                borderRadius: 8,
-                                                border: `1px dashed ${getThemeColor({ light: '#d9d9d9', dark: '#434343' })}`,
-                                                padding: 16,
-                                                display: 'flex',
-                                                alignItems: 'center',
+                                        style={{
+                                            minHeight: 112,
+                                            borderRadius: 8,
+                                            border: `1px dashed ${getThemeColor({ light: '#d9d9d9', dark: '#434343' })}`,
+                                            padding: 16,
+                                            display: 'flex',
+                                            alignItems: 'center',
                                             justifyContent: 'center',
                                         }}
                                     >
@@ -473,7 +493,10 @@ const FeedbackContent: React.FC<FeedbackContentProps> = ({
                                         <Text>{replyGuard?.message}</Text>
                                         {replyGuard?.actionLabel && replyGuard?.onAction && (
                                             <div>
-                                                <Button type="primary" onClick={replyGuard.onAction}>
+                                                <Button
+                                                    type="primary"
+                                                    onClick={replyGuard.onAction}
+                                                >
                                                     {replyGuard.actionLabel}
                                                 </Button>
                                             </div>
@@ -482,8 +505,7 @@ const FeedbackContent: React.FC<FeedbackContentProps> = ({
                                 </div>
                             </Card>
                         </div>
-                    )
-                )}
+                    ))}
             </Space>
         </div>
     );

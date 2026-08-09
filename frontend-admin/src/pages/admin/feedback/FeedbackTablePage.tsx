@@ -13,12 +13,8 @@ import {
     Flex,
     Segmented,
 } from 'antd';
-import {
-    SearchOutlined,
-    SortAscendingOutlined,
-    EyeOutlined,
-} from '@ant-design/icons';
-import { useParams, useNavigate } from 'react-router-dom';
+import { SearchOutlined, SortAscendingOutlined, EyeOutlined } from '@ant-design/icons';
+import { useParams, useNavigate } from 'react-router';
 import { gLang } from '@common/language';
 import {
     FeedbackAdvancedFilter,
@@ -35,8 +31,9 @@ import FeedbackDetailDrawer from './components/FeedbackDetailDrawer';
 import FeedbackTableToolbar from './components/FeedbackTableToolbar';
 import FeedbackTableSummary from './components/FeedbackTableSummary';
 import { FeedbackStatus } from './feedbackStatus';
+import { AdminPage } from '@common/components/PageLayout';
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 const createEmptyFeedbackSummary = (): FeedbackListSummary => ({
     statusCounts: {
@@ -89,7 +86,7 @@ const FeedbackTablePage: React.FC = () => {
 
     const filters = useFeedbackFilters({
         pageSize: 20,
-        initialFilters: { filterStatus: [FeedbackStatus.Open], sortBy: 'lastReplyTime', order: 'desc' },
+        initialFilters: { filterStatus: [], sortBy: 'lastReplyTime', order: 'desc' },
     });
     const {
         publicTagIds,
@@ -232,11 +229,14 @@ const FeedbackTablePage: React.FC = () => {
         };
     }, [searchKeyword, setPage]);
 
-    const openDrawer = useCallback((ticket: FeedbackAdminListItemDto) => {
-        setSelectedTicket(ticket);
-        setDrawerVisible(true);
-        navigate(`/feedback/table/${ticket.tid}`, { replace: true });
-    }, [navigate]);
+    const openDrawer = useCallback(
+        (ticket: FeedbackAdminListItemDto) => {
+            setSelectedTicket(ticket);
+            setDrawerVisible(true);
+            navigate(`/feedback/table/${ticket.tid}`, { replace: true });
+        },
+        [navigate]
+    );
 
     const closeDrawer = useCallback(() => {
         setDrawerVisible(false);
@@ -251,9 +251,7 @@ const FeedbackTablePage: React.FC = () => {
             key: 'tid',
             align: 'center',
             width: 80,
-            render: (tid: number) => (
-                <Text strong>{tid}</Text>
-            ),
+            render: (tid: number) => <Text strong>{tid}</Text>,
         },
         {
             title: gLang('feedback.table.columns.title'),
@@ -276,13 +274,12 @@ const FeedbackTablePage: React.FC = () => {
             key: 'feedbackType',
             align: 'center',
             width: 100,
-            render: (type: string) => (
+            render: (type: string) =>
                 type === 'BUG' ? (
                     <Tag color="red">{gLang('feedback.typeBug')}</Tag>
                 ) : type === 'SUGGESTION' ? (
                     <Tag color="green">{gLang('feedback.typeSuggestion')}</Tag>
-                ) : null
-            ),
+                ) : null,
         },
         {
             title: gLang('feedback.table.columns.status'),
@@ -291,9 +288,17 @@ const FeedbackTablePage: React.FC = () => {
             align: 'center',
             width: 120,
             render: (status: string, record: FeedbackAdminListItemDto) => (
-                <Text ellipsis={{ tooltip: gLang(ltransTicketStatusForUser(status, record.priority, true, record.type)) }}>
+                <Text
+                    ellipsis={{
+                        tooltip: gLang(
+                            ltransTicketStatusForUser(status, record.priority, true, record.type)
+                        ),
+                    }}
+                >
                     <Tag color={ltransTicketStatusColor(status)}>
-                        {gLang(ltransTicketStatusForUser(status, record.priority, true, record.type))}
+                        {gLang(
+                            ltransTicketStatusForUser(status, record.priority, true, record.type)
+                        )}
                     </Tag>
                 </Text>
             ),
@@ -304,9 +309,7 @@ const FeedbackTablePage: React.FC = () => {
             key: 'tags',
             align: 'center',
             width: 150,
-            render: (tags: any[]) => (
-                <FeedbackTagGroup publicTags={tags} />
-            ),
+            render: (tags: any[]) => <FeedbackTagGroup publicTags={tags} />,
         },
         {
             title: gLang('admin.feedbackTableDeveloper'),
@@ -314,9 +317,7 @@ const FeedbackTablePage: React.FC = () => {
             key: 'developerTags',
             align: 'center',
             width: 150,
-            render: (tags: any[]) => (
-                <FeedbackTagGroup developerTags={tags} showDeveloper />
-            ),
+            render: (tags: any[]) => <FeedbackTagGroup developerTags={tags} showDeveloper />,
         },
         {
             title: gLang('admin.feedbackTableProgress'),
@@ -324,8 +325,7 @@ const FeedbackTablePage: React.FC = () => {
             key: 'progressTag',
             align: 'center',
             width: 100,
-            render: (tag: any) =>
-                tag ? <ProgressTag tag={tag} /> : null,
+            render: (tag: any) => (tag ? <ProgressTag tag={tag} /> : null),
         },
         {
             title: gLang('feedback.table.columns.replyCount'),
@@ -333,9 +333,7 @@ const FeedbackTablePage: React.FC = () => {
             key: 'replyCount',
             align: 'center',
             width: 80,
-            render: (count: number) => (
-                <Text>{count}</Text>
-            ),
+            render: (count: number) => <Text>{count}</Text>,
         },
         {
             title: gLang('feedback.table.columns.createTime'),
@@ -343,9 +341,7 @@ const FeedbackTablePage: React.FC = () => {
             key: 'create_time',
             align: 'center',
             width: 150,
-            render: (time: string) => (
-                <Text>{convertUTCToFormat(time)}</Text>
-            ),
+            render: (time: string) => <Text>{convertUTCToFormat(time)}</Text>,
         },
         {
             title: gLang('feedback.table.columns.lastReplyTime'),
@@ -353,9 +349,7 @@ const FeedbackTablePage: React.FC = () => {
             key: 'lastReplyTime',
             align: 'center',
             width: 150,
-            render: (time: string) => (
-                <Text>{time ? convertUTCToFormat(time) : '-'}</Text>
-            ),
+            render: (time: string) => <Text>{time ? convertUTCToFormat(time) : '-'}</Text>,
         },
         {
             title: gLang('feedback.table.columns.action'),
@@ -382,7 +376,9 @@ const FeedbackTablePage: React.FC = () => {
                 if (Array.isArray(parsedColumns)) {
                     const newColumns = parsedColumns
                         .filter((col: any) => col.visible)
-                        .map((col: any) => defaultColumns.find(defaultCol => defaultCol.key === col.key))
+                        .map((col: any) =>
+                            defaultColumns.find(defaultCol => defaultCol.key === col.key)
+                        )
                         .filter(Boolean);
                     setColumnsConfig(newColumns.length > 0 ? newColumns : defaultColumns);
                 } else {
@@ -479,27 +475,39 @@ const FeedbackTablePage: React.FC = () => {
         key: ticket.tid,
     }));
 
-    const toggleSummaryPublicTag = useCallback((tagIds: number[], canonicalTagId: number) => {
-        setPublicTagIds(toggleTagGroupIds(publicTagIds, tagIds, canonicalTagId));
-        setPage(1);
-    }, [publicTagIds, setPublicTagIds, setPage]);
+    const toggleSummaryPublicTag = useCallback(
+        (tagIds: number[], canonicalTagId: number) => {
+            setPublicTagIds(toggleTagGroupIds(publicTagIds, tagIds, canonicalTagId));
+            setPage(1);
+        },
+        [publicTagIds, setPublicTagIds, setPage]
+    );
 
-    const toggleSummaryInternalTag = useCallback((tagIds: number[], canonicalTagId: number) => {
-        setInternalTagIds(toggleTagGroupIds(internalTagIds, tagIds, canonicalTagId));
-        setPage(1);
-    }, [internalTagIds, setInternalTagIds, setPage]);
+    const toggleSummaryInternalTag = useCallback(
+        (tagIds: number[], canonicalTagId: number) => {
+            setInternalTagIds(toggleTagGroupIds(internalTagIds, tagIds, canonicalTagId));
+            setPage(1);
+        },
+        [internalTagIds, setInternalTagIds, setPage]
+    );
 
-    const toggleQuickDeveloper = useCallback((tagIds: number[], canonicalTagId: number) => {
-        setDeveloperTagIds(toggleTagGroupIds(developerTagIds, tagIds, canonicalTagId));
-        setPage(1);
-    }, [developerTagIds, setDeveloperTagIds, setPage]);
+    const toggleQuickDeveloper = useCallback(
+        (tagIds: number[], canonicalTagId: number) => {
+            setDeveloperTagIds(toggleTagGroupIds(developerTagIds, tagIds, canonicalTagId));
+            setPage(1);
+        },
+        [developerTagIds, setDeveloperTagIds, setPage]
+    );
 
-    const toggleQuickProgress = useCallback((tagIds: number[], canonicalTagId: number) => {
-        // 选择具体进度时，取消"无状态"
-        setNoProgressTag(undefined);
-        setProgressTagIds(toggleTagGroupIds(progressTagIds, tagIds, canonicalTagId));
-        setPage(1);
-    }, [progressTagIds, setProgressTagIds, setNoProgressTag, setPage]);
+    const toggleQuickProgress = useCallback(
+        (tagIds: number[], canonicalTagId: number) => {
+            // 选择具体进度时，取消"无状态"
+            setNoProgressTag(undefined);
+            setProgressTagIds(toggleTagGroupIds(progressTagIds, tagIds, canonicalTagId));
+            setPage(1);
+        },
+        [progressTagIds, setProgressTagIds, setNoProgressTag, setPage]
+    );
 
     const toggleNoProgressTag = useCallback(() => {
         if (noProgressTag) {
@@ -512,21 +520,18 @@ const FeedbackTablePage: React.FC = () => {
     }, [noProgressTag, setNoProgressTag, setProgressTagIds, setPage]);
 
     const selectedIndex = useMemo(
-        () => selectedTicket ? tickets.findIndex(t => t.tid === selectedTicket.tid) : -1,
+        () => (selectedTicket ? tickets.findIndex(t => t.tid === selectedTicket.tid) : -1),
         [selectedTicket, tickets]
     );
 
     const showInitialSkeleton = spinning && !hasLoadedOnce;
 
     return (
-        <div style={{ width: '100%', height: '100%' }}>
-            <Typography style={{ marginBottom: 24 }}>
-                <Title level={4} style={{ marginBottom: 8 }}>
-                    {gLang('feedback.table.title')}
-                </Title>
-                <Text type="secondary">{gLang('feedback.table.description')}</Text>
-            </Typography>
-
+        <AdminPage
+            variant="wide"
+            title={gLang('feedback.table.title')}
+            description={gLang('feedback.table.description')}
+        >
             {showInitialSkeleton ? (
                 <Skeleton active paragraph={{ rows: 8 }} />
             ) : (
@@ -569,7 +574,9 @@ const FeedbackTablePage: React.FC = () => {
                                             <Segmented
                                                 size="small"
                                                 value={selectedStatusValue}
-                                                onChange={value => handleStatusChange(String(value))}
+                                                onChange={value =>
+                                                    handleStatusChange(String(value))
+                                                }
                                                 options={statusOptions}
                                             />
                                         </>
@@ -618,10 +625,7 @@ const FeedbackTablePage: React.FC = () => {
                             onToggleNoProgressTag={toggleNoProgressTag}
                         />
 
-                        <Card
-                            size="small"
-                            title={gLang('feedback.table.listTitle')}
-                        >
+                        <Card size="small" title={gLang('feedback.table.listTitle')}>
                             <Space direction="vertical" size="middle" style={{ width: '100%' }}>
                                 <Table
                                     columns={columns}
@@ -658,11 +662,11 @@ const FeedbackTablePage: React.FC = () => {
                     if (selectedIndex > 0) openDrawer(tickets[selectedIndex - 1]);
                 }}
                 onNext={() => {
-                    if (selectedIndex >= 0 && selectedIndex < tickets.length - 1) openDrawer(tickets[selectedIndex + 1]);
+                    if (selectedIndex >= 0 && selectedIndex < tickets.length - 1)
+                        openDrawer(tickets[selectedIndex + 1]);
                 }}
             />
-
-        </div>
+        </AdminPage>
     );
 };
 

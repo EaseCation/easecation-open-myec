@@ -5,7 +5,7 @@ import { fetchData } from '@common/axiosConfig';
 import { Ticket, TicketSimple, TicketType } from '@ecuc/shared/types/ticket.types';
 import TicketListPanel from '../../../media/media-list/components/TicketListPanel';
 import { gLang } from '@common/language';
-import { message } from 'antd';
+import { App } from 'antd';
 
 interface MediaMonthlyTicketsPanelProps {
     ticket: Ticket;
@@ -14,7 +14,7 @@ interface MediaMonthlyTicketsPanelProps {
 const MediaMonthlyTicketsPanel: React.FC<MediaMonthlyTicketsPanelProps> = ({ ticket }) => {
     const [relatedTickets, setRelatedTickets] = useState<TicketSimple[]>([]);
     const [loading, setLoading] = useState(false);
-    const [messageApi, messageContextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
 
     // 获取相关工单
     const fetchRelatedTickets = async () => {
@@ -53,7 +53,6 @@ const MediaMonthlyTicketsPanel: React.FC<MediaMonthlyTicketsPanelProps> = ({ tic
 
     return (
         <>
-            {messageContextHolder}
             <TicketListPanel
                 title={gLang('mediaAdmin.ticket.monthlyMediaReview')}
                 tickets={relatedTickets as Ticket[]}

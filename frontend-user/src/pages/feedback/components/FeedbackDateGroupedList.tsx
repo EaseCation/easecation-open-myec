@@ -5,6 +5,7 @@ import { Typography } from 'antd';
 import { FeedbackListItemDto } from '@ecuc/shared/types/ticket.types';
 import { useTheme } from '@common/contexts/ThemeContext';
 import { gLang } from '@common/language';
+import { buildEnterMotionStyle } from '@common/utils/motion';
 
 const { Text } = Typography;
 
@@ -64,17 +65,23 @@ function groupByCompleteDate(items: FeedbackListItemDto[]): DateGroup[] {
 }
 
 // 淡入动画样式
-const getAnimationStyle = (index: number, animationDelay: number): React.CSSProperties => ({
-    opacity: 0,
-    willChange: 'transform, opacity',
-    animation: `fadeInUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) ${Math.min(index * animationDelay, 0.2)}s forwards`,
-});
+const getAnimationStyle = (
+    index: number,
+    animationDelay: number,
+    enableAnimation: boolean
+): React.CSSProperties => {
+    if (!enableAnimation) return {};
+    return buildEnterMotionStyle(index, {
+        staggerVar: `${Math.round(animationDelay * 1000)}ms`,
+    });
+};
 
 interface FeedbackDateGroupedListProps {
     items: FeedbackListItemDto[];
     renderItem: (item: FeedbackListItemDto, index: number) => React.ReactNode;
     gap?: number;
     animationDelay?: number;
+    enableAnimation?: boolean;
 }
 
 const FeedbackDateGroupedList: React.FC<FeedbackDateGroupedListProps> = ({
@@ -82,6 +89,7 @@ const FeedbackDateGroupedList: React.FC<FeedbackDateGroupedListProps> = ({
     renderItem,
     gap = 12,
     animationDelay = 0.015,
+    enableAnimation = true,
 }) => {
     const { getThemeColor } = useTheme();
     const groups = useMemo(() => groupByCompleteDate(items), [items]);
@@ -104,13 +112,13 @@ const FeedbackDateGroupedList: React.FC<FeedbackDateGroupedListProps> = ({
                                 alignItems: 'center',
                                 gap: 16,
                                 padding: '8px 0 4px',
-                                ...getAnimationStyle(separatorIndex, animationDelay),
+                                ...getAnimationStyle(separatorIndex, animationDelay, enableAnimation),
                             }}
                         >
                             <div style={{ flex: 1, height: 1, background: lineColor }} />
                             <Text
                                 style={{
-                                    fontSize: 13,
+                                    fontSize: 'var(--ec-font-sm)',
                                     fontWeight: 500,
                                     color: textColor,
                                     whiteSpace: 'nowrap',
@@ -128,7 +136,7 @@ const FeedbackDateGroupedList: React.FC<FeedbackDateGroupedListProps> = ({
                             return (
                                 <div
                                     key={item.tid}
-                                    style={getAnimationStyle(itemIndex, animationDelay)}
+                                    style={getAnimationStyle(itemIndex, animationDelay, enableAnimation)}
                                 >
                                     {renderItem(item, itemIndex)}
                                 </div>

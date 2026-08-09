@@ -22,7 +22,7 @@ class ErrorBoundary extends Component<{ children: React.ReactNode }> {
         if (this.state.hasError) {
             return (
                 <Alert
-                    message={<strong style={{ fontSize: 18 }}>{gLang('error.general')}</strong>}
+                    message={<strong style={{ fontSize: 'var(--ec-font-lg)' }}>{gLang('error.general')}</strong>}
                     description={
                         <div>
                             <p>

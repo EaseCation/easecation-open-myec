@@ -5,11 +5,16 @@ import { Card, Typography, Space, Tag, Image, Flex, Button, theme } from 'antd';
 import { CrownOutlined } from '@ant-design/icons';
 import { TicketDetail } from '@ecuc/shared/types/ticket.types';
 import useDarkMode from '@common/hooks/useDarkMode';
-import VideoPlayerComponent from '../../../../components/VideoPlayerComponent';
+import { VideoPlayerComponent } from '@common/components/Common';
 import { generateTemporaryUrl } from '@common/utils/uploadUtils';
 import { Spin } from 'antd';
 import dayjs from 'dayjs';
 import { gLang } from '@common/language';
+import CollapsibleFeedbackBody, {
+    getFeedbackPlainTextLength,
+} from '@common/components/Feedback/CollapsibleFeedbackBody';
+import { instantImagePreviewConfig } from '@common/components/ImagePreview/previewConfig';
+import { sanitizeUserHtml } from '@common/utils/sanitizeUserHtml';
 
 const { Text } = Typography;
 
@@ -48,7 +53,7 @@ const AttachmentPreview: React.FC<{ attachments: string[] }> = ({ attachments })
 
     return (
         <Flex wrap gap="small" style={{ marginTop: 12 }}>
-            <Image.PreviewGroup>
+            <Image.PreviewGroup preview={instantImagePreviewConfig}>
                 {attachments?.map(attachment => {
                     const lowerAttachment = attachment.toLowerCase();
                     if (loading) {
@@ -112,7 +117,7 @@ const FEEDBACK_REPLY_CONTENT_STYLE = `
 .feedback-reply-content th { background: rgba(0,0,0,0.02); font-weight: 600; }
 .feedback-reply-content pre { margin: 8px 0; padding: 12px; overflow-x: auto; background: rgba(0,0,0,0.04); border-radius: 6px; border: 1px solid #f0f0f0; }
 .feedback-reply-content pre code { padding: 0; background: transparent; }
-.feedback-reply-content code { font-family: monospace; font-size: 13px; background: rgba(0,0,0,0.06); padding: 2px 6px; border-radius: 4px; }
+.feedback-reply-content code { font-family: monospace; font-size: var(--ec-font-sm); background: rgba(0,0,0,0.06); padding: 2px 6px; border-radius: 4px; }
 .feedback-reply-content pre code { background: transparent; padding: 0; }
 .feedback-reply-content del { text-decoration: line-through; }
 [data-theme="dark"] .feedback-reply-content th, [data-theme="dark"] .feedback-reply-content td { border-color: #434343; }
@@ -138,7 +143,9 @@ const ReplyCard: React.FC<ReplyCardProps> = ({ detail, floorNumber }) => {
         // 匹配 /ticket/operate/backToMy/{tid} 格式的工单引用链接
         const tidMatch = href.match(/^\/ticket\/operate\/backToMy\/(\d+)$/);
         if (tidMatch) {
-            window.dispatchEvent(new CustomEvent('openTidFromDetail', { detail: { tid: Number(tidMatch[1]) } }));
+            window.dispatchEvent(
+                new CustomEvent('openTidFromDetail', { detail: { tid: Number(tidMatch[1]) } })
+            );
         } else {
             window.history.pushState({}, '', href);
             window.dispatchEvent(new PopStateEvent('popstate'));
@@ -182,42 +189,52 @@ const ReplyCard: React.FC<ReplyCardProps> = ({ detail, floorNumber }) => {
                                         {detail.operator}
                                     </Tag>
                                 )}
-                                <Text type="secondary" style={{ fontSize: 12 }}>
+                                <Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                                     #{floorNumber}
                                     {gLang('feedback.floorSuffix')}
                                 </Text>
                             </Space>
                             {detail.create_time && (
-                                <Text type="secondary" style={{ fontSize: 12 }}>
+                                <Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                                     {detail.create_time}
                                 </Text>
                             )}
                         </div>
 
                         {/* 回复内容（仅支持 Markdown，后端解析为 HTML 展示） */}
-                        <div
-                            style={{
-                                marginTop: 8,
-                                lineHeight: 1.6,
-                                wordBreak: 'break-word',
-                            }}
-                            className="feedback-reply-content"
-                            onClick={handleContentClick}
-                            {...(detail.contentHtml != null && detail.contentHtml !== ''
-                                ? { dangerouslySetInnerHTML: { __html: detail.contentHtml } }
-                                : {
-                                      children: (detail.content || '')
-                                          .split('\n')
-                                          .map((line, i) => (
-                                              <React.Fragment key={i}>
-                                                  <span>{line}</span>
-                                                  {i <
-                                                      (detail.content || '').split('\n').length -
-                                                          1 && <br />}
-                                              </React.Fragment>
-                                          )),
-                                  })}
-                        ></div>
+                        <CollapsibleFeedbackBody
+                            plainTextLength={getFeedbackPlainTextLength(
+                                detail.content,
+                                detail.contentHtml
+                            )}
+                            collapsible={floorNumber > 1}
+                        >
+                            <div
+                                style={{
+                                    marginTop: 8,
+                                    lineHeight: 1.6,
+                                    wordBreak: 'break-word',
+                                }}
+                                className="feedback-reply-content"
+                                onClick={handleContentClick}
+                                {...(detail.contentHtml != null && detail.contentHtml !== ''
+                                    ? {
+                                          dangerouslySetInnerHTML: {
+                                              __html: sanitizeUserHtml(detail.contentHtml),
+                                          },
+                                      }
+                                    : {
+                                          children: (detail.content || '')
+                                              .split('\n')
+                                              .map((line, i, lines) => (
+                                                  <React.Fragment key={i}>
+                                                      <span>{line}</span>
+                                                      {i < lines.length - 1 && <br />}
+                                                  </React.Fragment>
+                                              )),
+                                      })}
+                            ></div>
+                        </CollapsibleFeedbackBody>
 
                         {/* 附件 */}
                         {detail.attachments && detail.attachments.length > 0 && (

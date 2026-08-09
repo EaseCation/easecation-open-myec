@@ -6,23 +6,11 @@ import {
     PublicStageDataSGScoreboardItem,
 } from '@ecuc/shared/types/player.types';
 import { fetchData } from '@common/axiosConfig';
-import {
-    Collapse,
-    CollapseProps,
-    Descriptions,
-    DescriptionsProps,
-    Empty,
-    Popover,
-    Space,
-    Spin,
-    Table,
-    theme,
-    Typography,
-} from 'antd';
+import { Collapse, Descriptions, Empty, Popover, Skeleton, Space, Table, theme } from 'antd';
+import type { CollapseProps, DescriptionsProps } from 'antd';
 import { gLang } from '@common/language';
 import { convertUTCToFormat } from '@common/components/TimeConverter';
-
-const { Title, Paragraph } = Typography;
+import { PageHeader } from '@common/components/PageLayout';
 
 const PublicStageDataSGMatch: React.FC = () => {
     const [data, setData] = useState<PublicStageDataSG[] | undefined>(undefined);
@@ -161,18 +149,22 @@ const PublicStageDataSGMatch: React.FC = () => {
     };
 
     return (
-        <Space direction="vertical" size="large" style={{ width: '100%' }}>
-            <Typography>
-                <Title>{gLang('sgMatchScore.title')}</Title>
-                <Paragraph>{gLang('sgMatchScore.intro')}</Paragraph>
-            </Typography>
-            <img
-                alt="sg_chibaobei"
-                src="/image/sg_chibaobei.jpg"
-                style={{ maxHeight: 400, objectFit: 'cover', width: '100%' }}
+        <div style={{ width: '100%', maxWidth: 1040, margin: '0 auto' }}>
+            <PageHeader
+                variant="section"
+                title={gLang('sgMatchScore.title')}
+                description={gLang('sgMatchScore.intro')}
             />
-            <Spin spinning={data === undefined}>
-                {data !== undefined && data?.length > 0 ? (
+            <Space direction="vertical" size="large" style={{ width: '100%' }}>
+                <img
+                    alt="sg_chibaobei"
+                    src="/image/sg_chibaobei.jpg"
+                    style={{ maxHeight: 400, objectFit: 'cover', width: '100%' }}
+                />
+                {data === undefined ? (
+                    // 加载态：战绩列表结构可预估，使用骨架屏
+                    <Skeleton active paragraph={{ rows: 4 }} />
+                ) : data.length > 0 ? (
                     <Collapse
                         style={{ flex: 1, background: 'transparent' }}
                         bordered={false}
@@ -185,8 +177,8 @@ const PublicStageDataSGMatch: React.FC = () => {
                         style={{ paddingTop: 24 }}
                     />
                 )}
-            </Spin>
-        </Space>
+            </Space>
+        </div>
     );
 };
 

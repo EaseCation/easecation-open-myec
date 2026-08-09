@@ -1,11 +1,16 @@
 /* 基本样式 */
 body {
     margin: 0;
-    font-family:
-        -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell',
-        'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+    font-family: var(--ec-font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+}
+
+/* 管理端滚动发生在内部视口（.admin-sidebar-viewport / .admin-page-viewport），
+   html 本身不产生滚动条；覆盖 common 样式中的 scrollbar-gutter 预留，
+   避免页面右侧出现一条与布局背景色不同的永久空隙（左右边距也不对称） */
+html {
+    scrollbar-gutter: auto;
 }
 
 .risk-approval-row-pending {

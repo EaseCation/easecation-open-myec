@@ -1,0 +1,39 @@
+.panel {
+    width: 100%;
+}
+
+.panel-title {
+    margin-bottom: var(--ec-space-5) !important;
+    font-size: var(--ec-font-lg) !important;
+}
+
+.query-section {
+    margin-bottom: var(--ec-space-5);
+}
+
+.section-title {
+    margin: 0 0 var(--ec-space-3) !important;
+    font-size: var(--ec-font-md) !important;
+}
+
+.query-control {
+    width: 100%;
+}
+
+.search-button-content {
+    display: inline-flex;
+    gap: var(--ec-space-2);
+    align-items: center;
+}
+
+.tool-groups {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ec-space-5);
+}
+
+.tool-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    gap: var(--ec-space-3);
+}

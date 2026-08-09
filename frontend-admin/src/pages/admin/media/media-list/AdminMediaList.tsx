@@ -1,19 +1,7 @@
 // 管理员媒体列表页面
 
-import {
-    Col,
-    Input,
-    Modal,
-    Row,
-    Select,
-    Space,
-    Table,
-    TableProps,
-    Tag,
-    Typography,
-    Button,
-    message,
-} from 'antd';
+import { App, Col, Input, Row, Select, Space, Table, Tag, Button } from 'antd';
+import type { TableProps } from 'antd';
 import { useEffect, useState } from 'react';
 import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
@@ -24,6 +12,8 @@ import utc from 'dayjs/plugin/utc';
 import { saveAs } from 'file-saver';
 import { DownloadOutlined } from '@ant-design/icons';
 import { buildCsvContent, ensureCsvExtension } from '@common/utils/csvExport';
+import { AdminPage } from '@common/components/PageLayout';
+import { ResponsiveDrawer } from '@common/components/Overlay';
 
 // 注册UTC插件
 dayjs.extend(utc);
@@ -71,10 +61,9 @@ export function getStatusNumber(status: string): string {
 const AdminMediaList = () => {
     const [filteredMediaList, setFilteredMediaList] = useState<MediaUser[]>([]);
     const [mediaList, setMediaList] = useState<MediaUser[]>([]);
-    const { Title, Paragraph } = Typography;
     const [editMedia, setEditMedia] = useState<MediaUser | null>(null);
     const [isLoading, setIsLoading] = useState<boolean>(false);
-    const [messageApi, messageContextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
 
     // 新的搜索框状态
     const [searchField, setSearchField] = useState<string>('media_id'); // 默认按媒体ID搜索
@@ -306,83 +295,85 @@ const AdminMediaList = () => {
     };
 
     return (
-        <Space direction="vertical" style={{ width: '100%' }}>
-            {messageContextHolder}
-            <Typography>
-                <Title level={3}>{gLang('mediaListAdmin.title')}</Title>
-                <Paragraph type="secondary">{gLang('mediaListAdmin.intro')}</Paragraph>
-            </Typography>
+        <AdminPage
+            variant="wide"
+            title={gLang('mediaListAdmin.title')}
+            description={gLang('mediaListAdmin.intro')}
+        >
+            <Space direction="vertical" style={{ width: '100%' }}>
+                {/* 搜索部分：左侧选择搜索字段，右侧输入搜索内容，最右侧导出按钮 */}
+                <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 16 }}>
+                    <Col xs={24} sm={6}>
+                        <Select
+                            value={searchField}
+                            onChange={value => {
+                                setSearchField(value);
+                                // 切换搜索字段时重置搜索内容和结果
+                                setSearchText('');
+                                setFilteredMediaList(mediaList);
+                            }}
+                            style={{ width: '100%' }}
+                        >
+                            <Select.Option value="media_id">
+                                {gLang('mediaPanel.media_id')}
+                            </Select.Option>
+                            <Select.Option value="link">{gLang('mediaPanel.link')}</Select.Option>
+                            <Select.Option value="remark">
+                                {gLang('mediaPanel.remark')}
+                            </Select.Option>
+                            <Select.Option value="mpa">{gLang('mediaPanel.mpa')}</Select.Option>
+                            <Select.Option value="ecid">{gLang('mediaPanel.ecid')}</Select.Option>
+                        </Select>
+                    </Col>
+                    <Col xs={24} sm={10}>
+                        <Input.Search
+                            placeholder={gLang('admin.mediaListSearchPlaceholder', {
+                                field: gLang('mediaPanel.' + searchField),
+                            })}
+                            value={searchText}
+                            onChange={e => setSearchText(e.target.value)}
+                            onSearch={onSearch}
+                            style={{ width: '100%' }}
+                        />
+                    </Col>
+                    <Col xs={24} sm={8}>
+                        <Button icon={<DownloadOutlined />} onClick={exportToCsv}>
+                            {gLang('admin.mediaListExportButton')}
+                        </Button>
+                    </Col>
+                </Row>
 
-            {/* 搜索部分：左侧选择搜索字段，右侧输入搜索内容，最右侧导出按钮 */}
-            <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 16 }}>
-                <Col xs={24} sm={6}>
-                    <Select
-                        value={searchField}
-                        onChange={value => {
-                            setSearchField(value);
-                            // 切换搜索字段时重置搜索内容和结果
-                            setSearchText('');
-                            setFilteredMediaList(mediaList);
-                        }}
-                        style={{ width: '100%' }}
-                    >
-                        <Select.Option value="media_id">
-                            {gLang('mediaPanel.media_id')}
-                        </Select.Option>
-                        <Select.Option value="link">{gLang('mediaPanel.link')}</Select.Option>
-                        <Select.Option value="remark">{gLang('mediaPanel.remark')}</Select.Option>
-                        <Select.Option value="mpa">{gLang('mediaPanel.mpa')}</Select.Option>
-                        <Select.Option value="ecid">{gLang('mediaPanel.ecid')}</Select.Option>
-                    </Select>
-                </Col>
-                <Col xs={24} sm={10}>
-                    <Input.Search
-                        placeholder={gLang('admin.mediaListSearchPlaceholder', {
-                            field: gLang('mediaPanel.' + searchField),
-                        })}
-                        value={searchText}
-                        onChange={e => setSearchText(e.target.value)}
-                        onSearch={onSearch}
-                        style={{ width: '100%' }}
-                    />
-                </Col>
-                <Col xs={24} sm={8}>
-                    <Button icon={<DownloadOutlined />} onClick={exportToCsv}>
-                        {gLang('admin.mediaListExportButton')}
-                    </Button>
-                </Col>
-            </Row>
+                <Table
+                    loading={isLoading}
+                    columns={columns}
+                    dataSource={filteredMediaList}
+                    rowKey={record => record.id}
+                    scroll={{ x: 1500 }}
+                    pagination={{
+                        pageSize,
+                        current: currentPage,
+                        showSizeChanger: true,
+                        pageSizeOptions: ['10', '20', '50', '100'],
+                        onChange: (page, size) => {
+                            setCurrentPage(page);
+                            setPageSize(size || 10);
+                        },
+                    }}
+                />
 
-            <Table
-                loading={isLoading}
-                columns={columns}
-                dataSource={filteredMediaList}
-                rowKey={record => record.id}
-                scroll={{ x: 1500 }}
-                pagination={{
-                    pageSize,
-                    current: currentPage,
-                    showSizeChanger: true,
-                    pageSizeOptions: ['10', '20', '50', '100'],
-                    onChange: (page, size) => {
-                        setCurrentPage(page);
-                        setPageSize(size || 10);
-                    },
-                }}
-            />
-
-            <Modal
-                title={editMedia ? `${gLang('ticketOperate.modifyMedia')}` : ''}
-                open={!!editMedia}
-                onCancel={() => setEditMedia(null)}
-                footer={null}
-                width={800}
-            >
-                <div style={{ overflowY: 'auto' }}>
-                    {editMedia && <MediaPanelComponent openid={editMedia.openID} />}
-                </div>
-            </Modal>
-        </Space>
+                <ResponsiveDrawer
+                    size="large"
+                    title={editMedia ? `${gLang('ticketOperate.modifyMedia')}` : ''}
+                    open={!!editMedia}
+                    onClose={() => setEditMedia(null)}
+                    footer={null}
+                >
+                    <div style={{ overflowY: 'auto' }}>
+                        {editMedia && <MediaPanelComponent openid={editMedia.openID} />}
+                    </div>
+                </ResponsiveDrawer>
+            </Space>
+        </AdminPage>
     );
 };
 

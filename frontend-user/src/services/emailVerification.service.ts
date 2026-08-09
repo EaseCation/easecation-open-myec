@@ -1,4 +1,4 @@
-import axiosInstance from '@common/axiosConfig';
+import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
 import { EmailVerificationActionType } from '../../../shared/types/user.types';
 
@@ -18,16 +18,20 @@ export const sendEmailVerification = async (
     actionData?: any
 ): Promise<SendEmailVerificationResult> => {
     try {
-        const response = await axiosInstance.post('/email-verification/send', {
-            ecid,
-            action_type: actionType,
-            action_data: actionData,
+        const response = await fetchData<{ EPF_code?: number; message?: string }>({
+            url: '/email-verification/send',
+            method: 'POST',
+            data: {
+                ecid,
+                action_type: actionType,
+                action_data: actionData,
+            },
         });
 
-        if (response.data.EPF_code === 200) return { success: true };
+        if (response.EPF_code === 200) return { success: true };
         return {
             success: false,
-            message: response.data.message || gLang('emailVerificationService.sendFailedRetry'),
+            message: response.message || gLang('emailVerificationService.sendFailedRetry'),
         };
     } catch (error: any) {
         console.error(gLang('emailVerificationService.sendVerifyFailed'), error);
@@ -56,13 +60,16 @@ export const verifyEmailToken = async (token: string, newPasswordHash?: string):
         }
 
         // 通过请求头传递 token（后端会优先从 referer 读取，如果没有则从请求头读取）
-        const response = await axiosInstance.post('/email-verification/verify', data, {
-            headers: {
-                'x-email-verification-token': token,
+        return await fetchData({
+            url: '/email-verification/verify',
+            method: 'POST',
+            data,
+            config: {
+                headers: {
+                    'x-email-verification-token': token,
+                },
             },
         });
-
-        return response.data;
     } catch (error) {
         console.error(gLang('emailVerificationService.verifyTokenFailed'), error);
         throw error;

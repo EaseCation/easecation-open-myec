@@ -35,7 +35,7 @@ export const getReplyHeaderMetaStyle = (isNarrowPreviewHeader: boolean): React.C
 });
 
 export const getReplyHeaderTimeStyle = (isNarrowPreviewHeader: boolean): React.CSSProperties => ({
-    fontSize: 12,
+    fontSize: 'var(--ec-font-xs)',
     maxWidth: '100%',
     wordBreak: 'break-word',
     textAlign: isNarrowPreviewHeader ? 'right' : 'left',

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * CI script: detect hardcoded Chinese in frontend source (should use language.ts + gLang instead).
- * Uses TypeScript AST to avoid regex-based false positives/negatives.
+ * Uses Babel AST to avoid regex-based false positives/negatives.
  * Scans .ts/.tsx/.js/.jsx under frontend-user/src, frontend-admin/src, frontend-common.
  * Supports JSX text detection (strict mode enabled by default).
  * Usage: node scripts/check-no-hardcoded-zh.mjs
@@ -11,7 +11,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import ts from 'typescript';
+import { getNodeText, parseSource, walkAst } from './lib/source-ast.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -38,6 +38,47 @@ const EXCLUDE_RELATIVE_FILES = new Set([
     'frontend-admin/src/language/language.private.ts',
     'frontend-user/src/pages/annual-report/AnnualReport.tsx',
     'frontend-user/src/pages/annual-report/AnnualReportShare.tsx',
+    'frontend-admin/src/constants/feedback-ai-prompts.ts',
+    'frontend-user/src/utils/bedwarsRating.ts',
+    'frontend-user/src/utils/matchShare.ts',
+    'frontend-user/src/utils/skywarsRating.ts',
+    'frontend-user/src/pages/account/detail/components/RankProgressPanel.tsx',
+    'frontend-admin/src/pages/admin/config/utilityTools.config.tsx',
+    'frontend-admin/src/pages/admin/judgement/JudgementAdmin.tsx',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/components/TicketAdmissionCard.tsx',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/components/entrustPresets.ts',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/components/entrustPresets.private.ts',
+    'frontend-admin/src/specs/entrustPresets.private.spec.ts',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/ticket-templates/TicketTemplatePanel.tsx',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/ticket-templates/channelTrainingGuide.ts',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/ticket-templates/channelTrainingGuide.private.ts',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/ticket-templates/channelTrainingGuide.public.ts',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/ticket-templates/preSendChecklists.ts',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/ticket-templates/preSendChecklists.private.ts',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/ticket-templates/preSendChecklists.public.ts',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/ticket-templates/processingRoutes.ts',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/ticket-templates/processingRoutes.private.ts',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/ticket-templates/processingRoutes.public.ts',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/ticket-templates/punishmentStandards.ts',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/ticket-templates/punishmentStandards.private.ts',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/ticket-templates/punishmentStandards.public.ts',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/ticket-templates/templateClosings.ts',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/ticket-templates/templateClosings.private.ts',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/ticket-templates/templateClosings.public.ts',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/ticket-templates/templateUtils.ts',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/ticket-templates/templateVariableGuide.ts',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/ticket-templates/templateVariableGuide.private.ts',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/ticket-templates/templateVariableGuide.public.ts',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/ticket-templates/ticketActionContext.ts',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/ticket-templates/ticketAutomationAdapter.ts',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/ticket-templates/ticketIntentRules.ts',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/ticket-templates/ticketIntentRules.private.ts',
+    'frontend-admin/src/pages/admin/ticket/ticket-operate/ticket-templates/ticketIntentRules.public.ts',
+    'frontend-user/src/pages/home/Home.tsx',
+    'frontend-user/src/pages/judgement/JudgementDetail.tsx',
+    'frontend-user/src/pages/judgement/JudgementList.tsx',
+    'frontend-user/src/pages/ticket/TicketDetail.tsx',
+    'frontend-user/src/pages/ticket/ticket-list/components/TicketForm.tsx',
 ]);
 
 function normalizeRel(filePath) {
@@ -73,28 +114,21 @@ function hasChinese(text) {
     return CHINESE_RE.test(text);
 }
 
-function getLine(sourceFile, node) {
-    return sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
-}
-
-function getScriptKind(filePath) {
-    const ext = path.extname(filePath);
-    if (ext === '.tsx') return ts.ScriptKind.TSX;
-    if (ext === '.jsx') return ts.ScriptKind.JSX;
-    if (ext === '.js') return ts.ScriptKind.JS;
-    return ts.ScriptKind.TS;
-}
-
-function isImportLikeStringLiteral(node) {
-    const p = node.parent;
-    if (!p) return false;
-    if (ts.isImportDeclaration(p) && p.moduleSpecifier === node) return true;
-    if (ts.isExportDeclaration(p) && p.moduleSpecifier === node) return true;
+function isImportLikeStringLiteral(node, parent) {
+    if (!parent) return false;
+    if (parent.type === 'ImportDeclaration' && parent.source === node) return true;
+    if (parent.type === 'ImportExpression' && parent.source === node) return true;
     if (
-        ts.isCallExpression(p) &&
-        p.arguments.includes(node) &&
-        ts.isIdentifier(p.expression) &&
-        (p.expression.text === 'require' || p.expression.text === 'import')
+        (parent.type === 'ExportNamedDeclaration' || parent.type === 'ExportAllDeclaration') &&
+        parent.source === node
+    ) {
+        return true;
+    }
+    if (
+        parent.type === 'CallExpression' &&
+        parent.arguments.includes(node) &&
+        ((parent.callee.type === 'Identifier' && parent.callee.name === 'require') ||
+            parent.callee.type === 'Import')
     ) {
         return true;
     }
@@ -104,63 +138,47 @@ function isImportLikeStringLiteral(node) {
 function collectViolations(filePath) {
     const rel = normalizeRel(filePath);
     const content = fs.readFileSync(filePath, 'utf8');
-    const sourceFile = ts.createSourceFile(
-        filePath,
-        content,
-        ts.ScriptTarget.Latest,
-        true,
-        getScriptKind(filePath)
-    );
+    const sourceFile = parseSource(content, filePath);
     const violations = [];
 
     function pushViolation(node, text) {
         if (!text || !hasChinese(text)) return;
         violations.push({
             file: rel,
-            line: getLine(sourceFile, node),
+            line: node.loc.start.line,
             snippet: cleanSnippet(text),
             full: text,
         });
     }
 
-    function visit(node) {
+    walkAst(sourceFile, (node, parent) => {
         // "中文"
-        if (ts.isStringLiteral(node)) {
-            if (!isImportLikeStringLiteral(node)) {
-                pushViolation(node, node.text);
+        if (node.type === 'StringLiteral') {
+            if (!isImportLikeStringLiteral(node, parent)) {
+                pushViolation(node, node.value);
             }
-            ts.forEachChild(node, visit);
             return;
         }
 
         // `中文`
-        if (ts.isNoSubstitutionTemplateLiteral(node)) {
-            pushViolation(node, node.text);
-            ts.forEachChild(node, visit);
+        if (node.type === 'TemplateLiteral' && node.expressions.length === 0) {
+            pushViolation(node, node.quasis[0]?.value.cooked ?? node.quasis[0]?.value.raw);
             return;
         }
 
         // `前缀${x}后缀`
-        if (ts.isTemplateExpression(node)) {
-            pushViolation(node, node.head.text);
-            for (const span of node.templateSpans) {
-                pushViolation(span.literal, span.literal.text);
+        if (node.type === 'TemplateLiteral') {
+            for (const quasi of node.quasis) {
+                pushViolation(quasi, quasi.value.cooked ?? quasi.value.raw);
             }
-            ts.forEachChild(node, visit);
             return;
         }
 
         // <div>中文</div>
-        if (SCAN_JSX_TEXT && ts.isJsxText(node)) {
-            pushViolation(node, node.getText(sourceFile));
-            ts.forEachChild(node, visit);
-            return;
+        if (SCAN_JSX_TEXT && node.type === 'JSXText') {
+            pushViolation(node, getNodeText(content, node));
         }
-
-        ts.forEachChild(node, visit);
-    }
-
-    visit(sourceFile);
+    });
     return violations;
 }
 

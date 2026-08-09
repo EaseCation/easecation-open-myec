@@ -2,6 +2,8 @@
 
 import React, { useMemo } from 'react';
 import { Button, Space } from 'antd';
+import type { FormInstance } from 'antd';
+
 import { StaffShortcut } from '@ecuc/shared/types/player.types';
 import { gLang } from '@common/language';
 
@@ -11,9 +13,18 @@ function getPresetActions() {
             labelKey: 'admin.quickMsgInsufficient',
             contentKey: 'admin.quickMsgInsufficientBodyFull',
         },
+        {
+            labelKey: 'admin.quickMsgReportFormat',
+            contentKey: 'admin.quickMsgReportFormatBodyFull',
+        },
         { labelKey: 'admin.quickMsgSupervise', contentKey: 'admin.quickMsgSuperviseBodyFull' },
+        {
+            labelKey: 'admin.quickMsgAppealRejected',
+            contentKey: 'admin.quickMsgAppealRejectedBodyFull',
+        },
         { labelKey: 'admin.quickMsgDeceptive', contentKey: 'admin.quickMsgDeceptiveBodyFull' },
         { labelKey: 'admin.quickMsgOffline', contentKey: 'admin.quickMsgOfflineBodyFull' },
+        { labelKey: 'admin.quickMsgWaiting', contentKey: 'admin.quickMsgWaitingBodyFull' },
         { labelKey: 'admin.quickMsgLife', contentKey: 'admin.quickMsgLifeBodyFull' },
         { labelKey: 'admin.quickMsgEcidExplain', contentKey: 'admin.quickMsgEcidBodyFull' },
     ];
@@ -21,10 +32,10 @@ function getPresetActions() {
 
 interface QuickActionsProps {
     shortcuts: StaffShortcut[];
-    form: any;
+    form: FormInstance;
 }
 
-export const QuickMessages = React.memo(({ shortcuts, form }: QuickActionsProps) => {
+function QuickMessagesComponent({ shortcuts, form }: QuickActionsProps) {
     const presetActions = useMemo(
         () =>
             getPresetActions().map(({ labelKey, contentKey }) => ({
@@ -64,4 +75,6 @@ export const QuickMessages = React.memo(({ shortcuts, form }: QuickActionsProps)
             ))}
         </Space>
     );
-});
+}
+
+export const QuickMessages = React.memo(QuickMessagesComponent);

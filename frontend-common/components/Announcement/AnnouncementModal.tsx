@@ -1,5 +1,5 @@
 import React from 'react';
-import { Modal, Tag, Space, Button, Select, List } from 'antd';
+import { Tag, Space, Button, Select, List } from 'antd';
 import {
     renderTextWithLinks,
     isAnnouncementActive,
@@ -9,6 +9,7 @@ import {
 import { gLang } from '../../language';
 import { Announcement } from '@ecuc/shared/types/media.types';
 import { useTheme } from '../../contexts/ThemeContext';
+import { ResponsiveModal } from '../Overlay';
 
 interface AnnouncementModalProps {
     visible: boolean;
@@ -33,30 +34,23 @@ const AnnouncementModal: React.FC<AnnouncementModalProps> = ({
     useTheme();
     const activeAnnouncements = announcements.filter(isAnnouncementActive);
 
-    const popupSettingOptions = React.useMemo(
-        () =>
-            POPUP_SETTING_OPTIONS.map(option => {
-                const labelValue = gLang(option.labelKey);
-                const label = labelValue === option.labelKey ? option.fallback : labelValue;
-                return {
-                    value: option.value,
-                    label,
-                };
-            }),
-        [gLang]
-    );
+    const popupSettingOptions = POPUP_SETTING_OPTIONS.map(option => {
+        const labelValue = gLang(option.labelKey);
+        const label = labelValue === option.labelKey ? option.fallback : labelValue;
+        return {
+            value: option.value,
+            label,
+        };
+    });
 
     return (
-        <Modal
-            title={
-                <span style={{ fontSize: '20px', fontWeight: '600' }}>
-                    {gLang('announcement.modal.title')}
-                </span>
-            }
+        <ResponsiveModal
+            size="standard"
+            title={gLang('announcement.modal.title')}
             open={visible}
             onCancel={onClose}
             footer={[
-                <Space key="popup-setting" style={{ marginRight: 16 }}>
+                <Space key="popup-setting">
                     <Select<PopupSetting>
                         value={popupSetting}
                         options={popupSettingOptions}
@@ -75,7 +69,6 @@ const AnnouncementModal: React.FC<AnnouncementModalProps> = ({
                     {gLang('announcement.modal.close')}
                 </Button>,
             ]}
-            width={800}
         >
             <List
                 dataSource={activeAnnouncements || []}
@@ -84,10 +77,12 @@ const AnnouncementModal: React.FC<AnnouncementModalProps> = ({
                         <List.Item.Meta
                             title={
                                 <Space align="center">
-                                    <Tag color="blue" style={{ fontSize: '16px' }}>
+                                    <Tag color="blue" style={{ fontSize: 'var(--ec-font-md)' }}>
                                         {gLang('announcement.modal.active')}
                                     </Tag>
-                                    <span style={{ fontSize: '18px', fontWeight: '500' }}>
+                                    <span
+                                        style={{ fontSize: 'var(--ec-font-lg)', fontWeight: '500' }}
+                                    >
                                         {announcement.title}
                                     </span>
                                 </Space>
@@ -98,7 +93,7 @@ const AnnouncementModal: React.FC<AnnouncementModalProps> = ({
                                         style={{
                                             whiteSpace: 'pre-wrap',
                                             color: '#666',
-                                            fontSize: '16px',
+                                            fontSize: 'var(--ec-font-md)',
                                         }}
                                     >
                                         {renderTextWithLinks(announcement.content, onModalOpen)}
@@ -112,7 +107,7 @@ const AnnouncementModal: React.FC<AnnouncementModalProps> = ({
                     emptyText: gLang('announcement.modal.empty'),
                 }}
             />
-        </Modal>
+        </ResponsiveModal>
     );
 };
 

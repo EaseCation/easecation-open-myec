@@ -1,62 +1,18 @@
 // 文档中心
 
-import { useNavigate } from 'react-router-dom';
-import PageTitle from '@common/components/PageTitle/PageTitle';
-import CardItem from '@common/components/CardItem/CardItem';
-import Wrapper from '@common/components/Wrapper/Wrapper';
+import CardItem, { CardItemGrid } from '@common/components/CardItem/CardItem';
+import { PageHeader, PageShell } from '@common/components/PageLayout';
 import { IoDocumentText } from 'react-icons/io5';
 import { FaUsers, FaShoppingCart, FaCrown, FaGift } from 'react-icons/fa';
 import { gLang } from '@common/language';
-import { Row } from 'antd';
 import usePageTitle from '@common/hooks/usePageTitle';
 import { useTheme } from '@common/contexts/ThemeContext';
 import { CUSTOM_THEME_PALETTES } from '@common/themes/customPalettes';
+import { buildEnterMotionStyle } from '@common/utils/motion';
 
 const DocumentCenter = () => {
     usePageTitle(); // 使用页面标题管理Hook
-    const { isDark, getThemeColor, customTheme, isCustomThemeActive } = useTheme();
-    const activeCustomPalette =
-        isCustomThemeActive && customTheme ? CUSTOM_THEME_PALETTES[customTheme] : null;
-    const cardBackground = getThemeColor({
-        light: '#FFFFFF',
-        dark: '#171717',
-        custom: {
-            blackOrange: CUSTOM_THEME_PALETTES.blackOrange.surface,
-            whiteMinimal: CUSTOM_THEME_PALETTES.whiteMinimal.surface,
-        },
-    });
-    const cardHover = getThemeColor({
-        light: '#F5F5F5',
-        dark: '#2A2A2A',
-        custom: {
-            blackOrange: CUSTOM_THEME_PALETTES.blackOrange.hover,
-            whiteMinimal: CUSTOM_THEME_PALETTES.whiteMinimal.hover,
-        },
-    });
-    const cardBorder = getThemeColor({
-        light: '#E0E0E0',
-        dark: '#303030',
-        custom: {
-            blackOrange: CUSTOM_THEME_PALETTES.blackOrange.border,
-            whiteMinimal: CUSTOM_THEME_PALETTES.whiteMinimal.border,
-        },
-    });
-    const cardText = getThemeColor({
-        light: '#1A1A1A',
-        dark: '#EEF2F7',
-        custom: {
-            blackOrange: CUSTOM_THEME_PALETTES.blackOrange.textPrimary,
-            whiteMinimal: CUSTOM_THEME_PALETTES.whiteMinimal.textPrimary,
-        },
-    });
-    const cardDesc = getThemeColor({
-        light: '#00000099',
-        dark: '#FFFFFF99',
-        custom: {
-            blackOrange: CUSTOM_THEME_PALETTES.blackOrange.textMuted,
-            whiteMinimal: CUSTOM_THEME_PALETTES.whiteMinimal.textMuted,
-        },
-    });
+    const { getThemeColor } = useTheme();
     const documentCards = [
         {
             key: 'general',
@@ -119,6 +75,21 @@ const DocumentCenter = () => {
             }),
         },
         {
+            key: 'playerSupplement',
+            title: gLang('documentCenter.playerSupplement.title'),
+            desc: gLang('documentCenter.playerSupplement.desc'),
+            route: '/player-guidelines-supplement',
+            Icon: IoDocumentText,
+            color: getThemeColor({
+                light: '#13c2c2',
+                dark: '#5cdbd3',
+                custom: {
+                    blackOrange: CUSTOM_THEME_PALETTES.blackOrange.accent,
+                    whiteMinimal: CUSTOM_THEME_PALETTES.whiteMinimal.accent,
+                },
+            }),
+        },
+        {
             key: 'lotteries',
             title: gLang('documentCenter.lotteries.title'),
             desc: gLang('documentCenter.lotteries.desc'),
@@ -134,19 +105,16 @@ const DocumentCenter = () => {
             }),
         },
     ];
-    const navigate = useNavigate();
     return (
-        <Wrapper>
-            <div
-                style={{
-                    opacity: 0,
-                    transform: 'translateY(-10px)',
-                    animation: 'fadeInUp 0.5s ease-in-out forwards',
-                }}
-            >
-                <PageTitle title={gLang('documentCenter.title')} />
+        <PageShell variant="standard">
+            <div style={buildEnterMotionStyle(0)}>
+                <PageHeader
+                    variant="center"
+                    title={gLang('documentCenter.title')}
+                    description={gLang('documentCenter.description')}
+                />
             </div>
-            <Row gutter={[16, 16]}>
+            <CardItemGrid>
                 {documentCards.map((doc, index) => (
                     <CardItem
                         key={doc.key}
@@ -154,21 +122,12 @@ const DocumentCenter = () => {
                         color={doc.color}
                         title={doc.title}
                         description={doc.desc}
-                        isDark={isDark}
-                        backgroundColor={cardBackground}
-                        borderColor={activeCustomPalette ? activeCustomPalette.border : cardBorder}
-                        hoverColor={
-                            activeCustomPalette ? activeCustomPalette.surfaceAlt : cardHover
-                        }
-                        textColor={cardText}
-                        descColor={cardDesc}
-                        isResponsive={true}
                         fadeInDelay={0.1 + index * 0.05}
-                        onClick={() => navigate(doc.route)}
+                        to={doc.route}
                     />
                 ))}
-            </Row>
-        </Wrapper>
+            </CardItemGrid>
+        </PageShell>
     );
 };
 

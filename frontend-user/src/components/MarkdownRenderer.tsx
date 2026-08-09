@@ -7,10 +7,10 @@ import remarkBreaks from 'remark-breaks';
 
 const getMarkdownStyles = (isDarkMode: boolean) => ({
     h1: { color: isDarkMode ? '#fff' : '#222', fontSize: 32, margin: '32px 0 16px' },
-    h2: { color: isDarkMode ? '#e6e6e6' : '#262626', fontSize: 26, margin: '28px 0 12px' },
-    h3: { color: isDarkMode ? '#d9d9d9' : '#434343', fontSize: 22, margin: '24px 0 10px' },
-    h4: { color: isDarkMode ? '#bfbfbf' : '#595959', fontSize: 18, margin: '20px 0 8px' },
-    h5: { color: isDarkMode ? '#a6a6a6' : '#8c8c8c', fontSize: 16, margin: '16px 0 6px' },
+    h2: { color: isDarkMode ? '#e6e6e6' : '#262626', fontSize: 'var(--ec-font-xl)', margin: '28px 0 12px' },
+    h3: { color: isDarkMode ? '#d9d9d9' : '#434343', fontSize: 'var(--ec-font-xl)', margin: '24px 0 10px' },
+    h4: { color: isDarkMode ? '#bfbfbf' : '#595959', fontSize: 'var(--ec-font-lg)', margin: '20px 0 8px' },
+    h5: { color: isDarkMode ? '#a6a6a6' : '#8c8c8c', fontSize: 'var(--ec-font-md)', margin: '16px 0 6px' },
     p: { color: isDarkMode ? '#f0f0f0' : '#222', lineHeight: 1.8, margin: '8px 0' },
     a: { color: isDarkMode ? '#40a9ff' : '#1677ff' },
     ul: { margin: '8px 0 8px 24px' },
@@ -39,7 +39,7 @@ const getMarkdownStyles = (isDarkMode: boolean) => ({
         color: isDarkMode ? '#ffb86c' : '#c41d7f',
         padding: '2px 6px',
         borderRadius: 4,
-        fontSize: 14,
+        fontSize: 'var(--ec-font-sm)',
     },
     pre: {
         background: isDarkMode ? '#23272e' : '#f6f8fa',
@@ -108,12 +108,19 @@ const MarkdownComponents = ({ isDarkMode, baseUrl }: MarkdownComponentsProps) =>
         p: (props: any) => <p style={markdownStyles.p}>{props.children}</p>,
         a: (props: any) => {
             const resolved = resolveUri(props.href, baseUrl);
+            if (resolved?.startsWith('#')) {
+                return (
+                    <a style={markdownStyles.a} href={resolved}>
+                        {props.children}
+                    </a>
+                );
+            }
             return (
                 <a
                     style={markdownStyles.a}
                     href={resolved}
-                    target={resolved && resolved.startsWith('#') ? undefined : '_blank'}
-                    rel={resolved && resolved.startsWith('#') ? undefined : 'noopener noreferrer'}
+                    target="_blank"
+                    rel="noopener noreferrer"
                 >
                     {props.children}
                 </a>

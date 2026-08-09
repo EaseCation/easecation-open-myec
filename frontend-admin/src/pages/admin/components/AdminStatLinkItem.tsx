@@ -1,6 +1,6 @@
 import React from 'react';
 import { Card, Statistic, Typography } from 'antd';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import styles from '../admin-dashboard/Admin.module.css';
 
 type AdminStatLinkItemProps = {
@@ -34,7 +34,7 @@ const AdminStatLinkItem: React.FC<AdminStatLinkItemProps> = props => {
                 {buttonText && (
                     <Typography.Text
                         type="secondary"
-                        style={{ fontSize: 12, marginTop: 4, display: 'inline-block' }}
+                        style={{ fontSize: 'var(--ec-font-xs)', marginTop: 4, display: 'inline-block' }}
                     >
                         {buttonText}
                     </Typography.Text>

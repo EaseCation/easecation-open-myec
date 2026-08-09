@@ -1,16 +1,14 @@
 import { useEffect, useState } from 'react';
 import {
-    Alert,
+    App,
     Button,
     Card,
     Form,
     Input,
     Space,
     Typography,
-    message,
     Popconfirm,
     Table,
-    Modal,
     Switch,
     Checkbox,
     Divider,
@@ -21,13 +19,14 @@ import { gLang, getErrorMessage } from '@common/language';
 import useIsPC from '@common/hooks/useIsPC';
 import { StaffAlias } from '@ecuc/shared/types/staff.types';
 import { useAuth } from '@common/contexts/AuthContext';
+import { ResponsiveModal } from '@common/components/Overlay';
 
 const StaffAliasAdminPublic = () => {
     const [aliases, setAliases] = useState<StaffAlias[]>([]);
     const [loading, setLoading] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [form] = Form.useForm<{ name: string }>();
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
     const [editingAlias, setEditingAlias] = useState<StaffAlias | null>(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isRandomSettingModalOpen, setIsRandomSettingModalOpen] = useState(false);
@@ -43,7 +42,10 @@ const StaffAliasAdminPublic = () => {
             return null;
         }
         return {
-            name: alias.trim(),
+            name: alias
+                .trim()
+                .replace(/\s+#\d+$/, '')
+                .trim(),
         };
     };
 
@@ -190,6 +192,12 @@ const StaffAliasAdminPublic = () => {
         setIsModalOpen(true);
     };
 
+    const handleCloseAliasModal = () => {
+        setIsModalOpen(false);
+        setEditingAlias(null);
+        form.resetFields();
+    };
+
     const handleEdit = (alias: StaffAlias) => {
         setEditingAlias(alias);
         const parsed = parseAlias(alias.alias);
@@ -288,12 +296,12 @@ const StaffAliasAdminPublic = () => {
                 <Space>
                     <Typography.Text>{alias}</Typography.Text>
                     {record.is_default && (
-                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                        <Typography.Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                             ({gLang('staffAlias.form.default')})
                         </Typography.Text>
                     )}
                     {record.id === 0 && (
-                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                        <Typography.Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                             ({gLang('staffAlias.form.hideStaffNameDesc')})
                         </Typography.Text>
                     )}
@@ -305,7 +313,7 @@ const StaffAliasAdminPublic = () => {
             dataIndex: 'updated_at',
             key: 'updated_at',
             render: (updatedAt: string) => (
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                     {updatedAt}
                 </Typography.Text>
             ),
@@ -353,16 +361,6 @@ const StaffAliasAdminPublic = () => {
 
     return (
         <Space direction="vertical" style={{ width: '100%' }} size={24}>
-            {contextHolder}
-            <Typography>
-                <Typography.Title level={3}>{gLang('staffAlias.title')}</Typography.Title>
-                <Typography.Paragraph type="secondary">
-                    {gLang('staffAlias.intro')}
-                </Typography.Paragraph>
-            </Typography>
-
-            <Alert type="warning" message={gLang('staffAlias.notice')} showIcon />
-
             <Card
                 title={gLang('staffAlias.form.listTitle')}
                 loading={loading}
@@ -434,7 +432,7 @@ const StaffAliasAdminPublic = () => {
                                                     <Typography.Text
                                                         type="secondary"
                                                         style={{
-                                                            fontSize: 12,
+                                                            fontSize: 'var(--ec-font-xs)',
                                                             display: 'block',
                                                             marginTop: 4,
                                                         }}
@@ -449,7 +447,7 @@ const StaffAliasAdminPublic = () => {
                                         {alias.updated_at && (
                                             <Typography.Text
                                                 type="secondary"
-                                                style={{ fontSize: 12 }}
+                                                style={{ fontSize: 'var(--ec-font-xs)' }}
                                             >
                                                 {gLang('staffAlias.table.lastUpdated')}:{' '}
                                                 {alias.updated_at}
@@ -515,25 +513,19 @@ const StaffAliasAdminPublic = () => {
                 )}
             </Card>
 
-            <Modal
+            <ResponsiveModal
+                size="standard"
                 title={
                     editingAlias ? gLang('staffAlias.form.edit') : gLang('staffAlias.form.addNew')
                 }
                 open={isModalOpen}
-                onCancel={() => {
-                    setIsModalOpen(false);
-                    setEditingAlias(null);
-                    form.resetFields();
-                }}
-                footer={null}
-                width={isPC ? undefined : '95%'}
+                onCancel={handleCloseAliasModal}
+                onOk={() => form.submit()}
+                okText={gLang('staffAlias.form.submit')}
+                cancelText={gLang('cancel')}
+                confirmLoading={submitting}
             >
-                <Form
-                    form={form}
-                    layout="vertical"
-                    onFinish={handleSubmit}
-                    style={{ marginTop: 16 }}
-                >
+                <Form preserve={false} form={form} layout="vertical" onFinish={handleSubmit}>
                     <Form.Item
                         name="name"
                         label={gLang('staffAlias.form.name')}
@@ -547,51 +539,21 @@ const StaffAliasAdminPublic = () => {
                     >
                         <Input placeholder={gLang('staffAlias.form.namePlaceholder')} />
                     </Form.Item>
-                    <Form.Item>
-                        {isPC ? (
-                            <Space>
-                                <Button type="primary" htmlType="submit" loading={submitting}>
-                                    {gLang('staffAlias.form.submit')}
-                                </Button>
-                                <Button
-                                    onClick={() => {
-                                        setIsModalOpen(false);
-                                        setEditingAlias(null);
-                                        form.resetFields();
-                                    }}
-                                >
-                                    {gLang('cancel')}
-                                </Button>
-                            </Space>
-                        ) : (
-                            <Space direction="vertical" style={{ width: '100%' }} size={8}>
-                                <Button type="primary" htmlType="submit" loading={submitting} block>
-                                    {gLang('staffAlias.form.submit')}
-                                </Button>
-                                <Button
-                                    onClick={() => {
-                                        setIsModalOpen(false);
-                                        setEditingAlias(null);
-                                        form.resetFields();
-                                    }}
-                                    block
-                                >
-                                    {gLang('cancel')}
-                                </Button>
-                            </Space>
-                        )}
-                    </Form.Item>
                 </Form>
-            </Modal>
+            </ResponsiveModal>
 
-            <Modal
+            <ResponsiveModal
+                size="standard"
                 title={gLang('staffAlias.randomSetting.title')}
                 open={isRandomSettingModalOpen}
                 onCancel={() => {
                     setIsRandomSettingModalOpen(false);
                 }}
-                footer={null}
-                width={isPC ? 600 : '95%'}
+                onOk={handleApplyRandomSetting}
+                okText={gLang('staffAlias.randomSetting.apply')}
+                cancelText={gLang('staffAlias.randomSetting.cancel')}
+                confirmLoading={savingRandomSetting}
+                okButtonProps={{ disabled: randomEnabled && selectedAliasIds.length === 0 }}
                 loading={loadingRandomSetting}
             >
                 <Space direction="vertical" style={{ width: '100%' }} size={16}>
@@ -667,7 +629,7 @@ const StaffAliasAdminPublic = () => {
                                                 {alias.is_default && (
                                                     <Typography.Text
                                                         type="secondary"
-                                                        style={{ fontSize: 12 }}
+                                                        style={{ fontSize: 'var(--ec-font-xs)' }}
                                                     >
                                                         ({gLang('staffAlias.form.default')})
                                                     </Typography.Text>
@@ -680,39 +642,8 @@ const StaffAliasAdminPublic = () => {
                     </div>
 
                     <Divider style={{ margin: '12px 0' }} />
-
-                    {isPC ? (
-                        <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
-                            <Button onClick={() => setIsRandomSettingModalOpen(false)}>
-                                {gLang('staffAlias.randomSetting.cancel')}
-                            </Button>
-                            <Button
-                                type="primary"
-                                onClick={handleApplyRandomSetting}
-                                loading={savingRandomSetting}
-                                disabled={randomEnabled && selectedAliasIds.length === 0}
-                            >
-                                {gLang('staffAlias.randomSetting.apply')}
-                            </Button>
-                        </Space>
-                    ) : (
-                        <Space direction="vertical" style={{ width: '100%' }} size={8}>
-                            <Button
-                                type="primary"
-                                onClick={handleApplyRandomSetting}
-                                loading={savingRandomSetting}
-                                disabled={randomEnabled && selectedAliasIds.length === 0}
-                                block
-                            >
-                                {gLang('staffAlias.randomSetting.apply')}
-                            </Button>
-                            <Button onClick={() => setIsRandomSettingModalOpen(false)} block>
-                                {gLang('staffAlias.randomSetting.cancel')}
-                            </Button>
-                        </Space>
-                    )}
                 </Space>
-            </Modal>
+            </ResponsiveModal>
         </Space>
     );
 };

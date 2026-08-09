@@ -2,7 +2,7 @@
 
 import { Watermark } from 'antd';
 import { useAuth } from '@common/contexts/AuthContext';
-import { Outlet } from 'react-router-dom';
+import { Outlet } from 'react-router';
 
 const AdminWatermark = () => {
     const { user } = useAuth();

@@ -18,11 +18,11 @@ export default function BalanceInfoCard({
     screens,
     onViewPurchases,
 }: BalanceInfoCardProps) {
-    if (!userInfo) return null;
-
     const { getThemeColor, customTheme, isCustomThemeActive } = useTheme();
     const palette = CUSTOM_THEME_PALETTES.blackOrange;
     const isBlackOrangeActive = isCustomThemeActive && customTheme === 'blackOrange';
+
+    if (!userInfo) return null;
 
     const cardBackground = getThemeColor({
         light: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
@@ -79,7 +79,7 @@ export default function BalanceInfoCard({
                 <div style={{ flex: 1 }}>
                     <Statistic
                         title={
-                            <span style={{ color: secondaryText, fontSize: 16 }}>
+                            <span style={{ color: secondaryText, fontSize: 'var(--ec-font-md)' }}>
                                 {gLang('shop.EBalanceLabel')}
                             </span>
                         }
@@ -104,16 +104,16 @@ export default function BalanceInfoCard({
                 >
                     <div style={{ display: 'flex', gap: 16 }}>
                         <div>
-                            <div style={{ color: mutedText, fontSize: 12 }}>ECID</div>
-                            <div style={{ color: primaryText, fontSize: 14, fontWeight: 500 }}>
+                            <div style={{ color: mutedText, fontSize: 'var(--ec-font-xs)' }}>ECID</div>
+                            <div style={{ color: primaryText, fontSize: 'var(--ec-font-sm)', fontWeight: 500 }}>
                                 {userInfo?.ECID ?? '---'}
                             </div>
                         </div>
                         <div>
-                            <div style={{ color: mutedText, fontSize: 12 }}>
+                            <div style={{ color: mutedText, fontSize: 'var(--ec-font-xs)' }}>
                                 {gLang('shop.statusLabel')}
                             </div>
-                            <div style={{ color: primaryText, fontSize: 14, fontWeight: 500 }}>
+                            <div style={{ color: primaryText, fontSize: 'var(--ec-font-sm)', fontWeight: 500 }}>
                                 {userInfo?.status ? MEDIA_STATUS_MAP[userInfo.status] : ''}
                             </div>
                         </div>

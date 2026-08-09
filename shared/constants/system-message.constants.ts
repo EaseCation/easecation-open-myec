@@ -169,6 +169,17 @@ export const MESSAGE_STYLE_CONFIG: Record<string, MessageStyleConfig> = {
         icon: null,
         defaultExpanded: false,
     },
+
+    // AI 初审面试回复是对话正文，直接展示，不套折叠面板
+    'AI 初审面试官': {
+        type: SystemMessageDisplayType.NORMAL,
+        color: {
+            border: '',
+            background: '',
+            icon: '',
+        },
+        icon: null,
+    },
 };
 
 /**

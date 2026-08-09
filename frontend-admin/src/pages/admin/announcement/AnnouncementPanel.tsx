@@ -1,16 +1,5 @@
-import {
-    Button,
-    Col,
-    Input,
-    message,
-    Row,
-    Select,
-    Space,
-    Table,
-    TableProps,
-    Tag,
-    Typography,
-} from 'antd';
+import { Button, Col, Input, Row, Select, Space, Table, Tag } from 'antd';
+import type { TableProps } from 'antd';
 import { useEffect, useState } from 'react';
 import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
@@ -19,6 +8,7 @@ import utc from 'dayjs/plugin/utc';
 import { AnnouncementDetailModal } from './UpdateDetailModal';
 import CreateAnnouncementModal from './CreateModel';
 import { Announcement } from '@ecuc/shared/types/media.types';
+import { AdminPage } from '@common/components/PageLayout';
 
 // 注册UTC插件
 dayjs.extend(utc);
@@ -45,7 +35,6 @@ export function getPermissionColor(permission: number): string {
 const AdminAnnouncementList = () => {
     const [filteredAnnouncements, setFilteredAnnouncements] = useState<Announcement[]>([]);
     const [announcements, setAnnouncements] = useState<Announcement[]>([]);
-    const { Title, Paragraph } = Typography;
     const [editAnnouncement, setEditAnnouncement] = useState<Announcement | null>(null);
     const [isLoading, setIsLoading] = useState<boolean>(false);
     const [isCreateModalVisible, setIsCreateModalVisible] = useState(false);
@@ -165,26 +154,18 @@ const AdminAnnouncementList = () => {
         });
     };
 
-    const [, messageContextHolder] = message.useMessage();
-
     return (
-        <div style={{ width: '100%', overflowX: 'auto' }}>
-            {messageContextHolder}
-            <Space orientation="vertical" style={{ width: '100%' }}>
-                <Typography>
-                    <Title level={3}>{gLang('announcement.title')}</Title>
-                    <Paragraph type="secondary">{gLang('announcement.intro')}</Paragraph>
-                </Typography>
-
-                {/* 创建公告按钮 */}
-                <Button
-                    type="primary"
-                    onClick={() => setIsCreateModalVisible(true)}
-                    style={{ marginBottom: 16 }}
-                >
+        <AdminPage
+            variant="wide"
+            title={gLang('announcement.title')}
+            description={gLang('announcement.intro')}
+            actions={
+                <Button type="primary" onClick={() => setIsCreateModalVisible(true)}>
                     {gLang('common.create')}
                 </Button>
-
+            }
+        >
+            <Space orientation="vertical" style={{ width: '100%' }}>
                 {/* 搜索部分：左侧选择搜索字段，右侧输入搜索内容 */}
                 <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 16 }}>
                     <Col xs={24} sm={8}>
@@ -255,7 +236,7 @@ const AdminAnnouncementList = () => {
                     onSuccess={handleUpdate}
                 />
             </Space>
-        </div>
+        </AdminPage>
     );
 };
 

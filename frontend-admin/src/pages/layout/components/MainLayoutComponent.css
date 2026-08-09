@@ -1,30 +1,116 @@
 .main-content {
-    padding: 0 24px;
-}
-
-.main-breadcrumb {
-    margin: 16px 0;
+    padding: 0 32px;
 }
 
 .admin-content {
     padding: 0;
     height: calc(100vh - 56px);
-    overflow: auto;
+    /* 分栏各自滚动，避免页面入场位移触发父级滚动条并挤压侧栏。 */
+    overflow: hidden;
 }
 
 .mobile-admin-content {
-    padding: 0 8px;
+    padding: 0;
     overflow: auto;
     min-height: calc(100vh - 56px);
 }
 
+.admin-sidebar-viewport {
+    flex: 1;
+    height: 100%;
+    padding: 32px 24px;
+    overflow: auto;
+}
+
+.admin-page-viewport {
+    flex: 3;
+    min-width: 0;
+    min-height: 100%;
+    padding: 32px 32px 48px;
+    overflow: auto;
+}
+
+.admin-route-motion-content {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 100%;
+}
+
+/* 无侧边栏页面（AI 中心、裁议厅、商城管理等）：
+   路径导航与正文共用顶栏表面，不再用大卡片包裹。 */
+.main-content--surface {
+    padding: 0;
+}
+
+/* 路径导航（面包屑）基础间距：紧凑形态，无侧边栏时在 PC 与移动端均展示 */
+.main-breadcrumb {
+    margin: 8px 0;
+    font-size: var(--ec-font-sm);
+}
+
+.main-breadcrumb .ant-breadcrumb-separator {
+    margin-inline: 6px;
+}
+
+.admin-page-breadcrumb {
+    margin: 8px 0;
+    font-size: var(--ec-font-sm);
+}
+
+.admin-page-breadcrumb .ant-breadcrumb-separator {
+    margin-inline: 6px;
+}
+
+/* 展示面包屑时，由面包屑的上下间距替代视口顶部留白 */
+.admin-page-viewport--with-breadcrumb {
+    padding-top: 0;
+}
+
+.page-viewport {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 80vh;
+    padding: 24px 32px 48px;
+}
+
+.page-viewport--with-breadcrumb {
+    padding-top: 0;
+}
+
 @media (max-width: 767px) {
     .main-content {
-        padding: 0 8px;
+        padding: 0 16px;
     }
 
-    .main-breadcrumb {
-        margin: 8px 0;
+    /* 带侧边栏体系的页面容器横向铺满，两侧不留灰/黑边 */
+    .mobile-admin-content {
+        padding: 0;
+    }
+
+    .main-content--surface {
+        padding: 0;
+    }
+
+    .admin-page-viewport {
+        width: 100%;
+        padding: 24px 16px 32px;
+        overflow: visible;
+    }
+
+    /* 移动端展示面包屑时，由面包屑的上下间距替代视口顶部留白 */
+    .admin-page-viewport--with-breadcrumb {
+        padding-top: 0;
+    }
+
+    .page-viewport {
+        padding: 16px 16px 32px;
+    }
+
+    .page-viewport--with-breadcrumb {
+        padding-top: 0;
     }
 }
 

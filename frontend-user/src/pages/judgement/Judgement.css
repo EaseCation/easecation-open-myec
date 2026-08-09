@@ -1,0 +1,1064 @@
+/* 主题变量：页面根与弹窗 wrapper 共用，便于 Modal portal 继承 */
+@import '@common/components/Judgement/JudgementTheme.css';
+
+.ec-judgement-page {
+    width: 100%;
+}
+
+/* 裁议厅 Ant Design 卡片统一样式 - 仅用于弹窗和详情页 */
+.ec-judgement-theme-scope .ant-card {
+    color: var(--ec-judgement-text);
+    background: var(--ec-judgement-paper) !important;
+    border: none;
+    border-radius: var(--ec-judgement-card-radius);
+    box-shadow: none;
+}
+
+.ec-judgement-theme-scope .ant-card > .ant-card-head {
+    min-height: auto;
+    padding: 11px 16px;
+    color: var(--ec-judgement-text);
+    background: var(--ec-judgement-card-head-bg) !important;
+    border-bottom: none;
+}
+
+.ec-judgement-theme-scope .ant-card > .ant-card-head .ant-card-head-title {
+    font-size: var(--ec-font-sm);
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--ec-judgement-text) !important;
+}
+
+.ec-judgement-theme-scope .ant-card > .ant-card-head .ant-card-extra {
+    color: var(--ec-judgement-text-secondary);
+    font-size: var(--ec-font-xs);
+}
+
+.ec-judgement-theme-scope .ant-card > .ant-card-head .ant-card-extra .ant-tag {
+    margin: 0;
+}
+
+.ec-judgement-theme-scope .ant-card > .ant-card-body {
+    padding: 14px 16px;
+    color: var(--ec-judgement-text);
+    background: transparent !important;
+}
+
+/* 暗色模式卡片样式 - 仅用于详情页 */
+html[data-theme='dark'] .ec-judgement-theme-scope .ec-judgement-discussion-card.ant-card,
+html[data-theme='dark'] .ec-judgement-theme-scope .ec-judgement-detail-hero-card.ant-card,
+html[data-theme='dark'] .ec-judgement-theme-scope .ec-judgement-detail-vote-card.ant-card,
+html[data-theme='dark'] .ec-judgement-theme-scope .ec-judgement-detail-admission-card.ant-card,
+html[data-theme='dark'] .ec-judgement-theme-scope .ec-judgement-grid .ant-card {
+    color: var(--ec-judgement-text);
+}
+
+.ec-judgement-panel-card > .ant-card-head .ant-card-head-title::before,
+.ec-judgement-discussion-card > .ant-card-head .ant-card-head-title::before,
+.ec-judgement-detail-vote-card > .ant-card-head .ant-card-head-title::before,
+.ec-judgement-detail-admission-card > .ant-card-head .ant-card-head-title::before {
+    content: '';
+    display: inline-block;
+    width: 3px;
+    height: 12px;
+    margin-right: 8px;
+    vertical-align: -1px;
+    border-radius: 2px;
+    background: var(--ec-judgement-primary);
+}
+
+.ec-judgement-header-card {
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 16px;
+    border: none !important;
+    box-shadow: none;
+    background:
+        linear-gradient(180deg, var(--ec-judgement-gold-soft) 0, transparent 72px),
+        var(--ec-judgement-paper) !important;
+}
+
+.ec-judgement-header-card::before {
+    content: none;
+}
+
+.ec-judgement-header-card > .ant-card-body {
+    position: relative;
+    z-index: var(--ec-z-raised);
+    padding: 16px 18px;
+}
+
+.ec-judgement-subscriptions-hero {
+    margin-top: 0;
+}
+
+.ec-judgement-subscriptions-page .ec-judgement-header-card {
+    background: var(--ec-judgement-paper) !important;
+}
+
+.ec-judgement-subscriptions-page .ec-judgement-discussion-empty {
+    margin: 24px 0 8px;
+}
+
+.ec-judgement-header-card .ant-typography:not(.ant-typography-secondary) {
+    color: var(--ec-judgement-text);
+}
+
+.ec-judgement-header-card .ant-typography-secondary {
+    color: var(--ec-judgement-text-secondary);
+}
+
+.ec-judgement-header-card .ant-btn-link {
+    color: var(--ec-judgement-primary);
+}
+
+.ec-judgement-header-card .ant-btn-link:not(:disabled):hover {
+    color: var(--ec-judgement-primary-hover);
+}
+
+/* 订阅页仍在使用的列表卡片（/judgement/subscriptions） */
+.ec-judgement-list-card {
+    overflow: hidden;
+}
+
+.ec-judgement-list-card > .ant-card-body {
+    padding: 12px 16px 16px;
+}
+
+.ec-judgement-list-toolbar {
+    margin-bottom: 12px;
+}
+
+.ec-judgement-list-pagination {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 16px;
+}
+
+.ec-judgement-list-segmented {
+    width: 100%;
+}
+
+.ec-judgement-list-segmented .ant-segmented-item-label {
+    font-variant-numeric: tabular-nums;
+}
+
+.ec-judgement-list-card .ant-segmented {
+    background: var(--ec-judgement-surface);
+}
+
+.ec-judgement-list-card .ant-segmented-item-label {
+    color: var(--ec-judgement-text-secondary);
+}
+
+.ec-judgement-list-card .ant-segmented-item-selected .ant-segmented-item-label {
+    color: var(--ec-judgement-primary);
+}
+
+.ec-judgement-list-card .ant-segmented-thumb {
+    background: var(--ec-judgement-paper);
+}
+
+.ec-judgement-list-card .ant-empty-description {
+    color: var(--ec-judgement-text-secondary);
+}
+
+.ec-judgement-hero {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+/* Hero 徽章已移除 - 使用更简洁的布局 */
+
+.ec-judgement-hero-copy {
+    flex: 1;
+    min-width: 0;
+}
+
+.ec-judgement-hero-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.ec-judgement-hero-title {
+    flex: 1;
+    min-width: 0;
+    margin: 0 !important;
+    line-height: 1.2;
+}
+
+.ec-judgement-hero-line {
+    margin: 0 !important;
+}
+
+.ec-judgement-hero-more-btn {
+    flex-shrink: 0;
+    height: auto;
+    padding: 0;
+}
+
+.ec-judgement-hero-copy h2.ant-typography {
+    margin: 0;
+}
+
+.ec-judgement-hero-copy .ant-typography {
+    margin-bottom: 0;
+}
+
+.ec-judgement-action-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.ec-judgement-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0 12px;
+    font: inherit;
+    font-size: var(--ec-font-sm);
+    line-height: 1;
+    color: var(--ec-judgement-text);
+    white-space: nowrap;
+    appearance: none;
+    cursor: pointer;
+    background: transparent;
+    border: 1px solid var(--ec-judgement-frame);
+    border-radius: 6px;
+    transition:
+        color var(--motion-duration-fast) var(--motion-ease-standard),
+        border-color var(--motion-duration-fast) var(--motion-ease-standard),
+        background-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.ec-judgement-action-btn .anticon {
+    font-size: var(--ec-font-sm);
+    color: var(--ec-judgement-text-secondary);
+    transition: color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.ec-judgement-action-btn:hover:not(:disabled) {
+    color: var(--ec-judgement-primary);
+    background: var(--ec-judgement-primary-soft);
+    border-color: var(--ec-judgement-primary-border);
+}
+
+.ec-judgement-action-btn:hover:not(:disabled) .anticon {
+    color: var(--ec-judgement-primary);
+}
+
+.ec-judgement-action-btn:active:not(:disabled) {
+    background: var(--ec-judgement-paper);
+}
+
+.ec-judgement-action-btn:focus-visible {
+    outline: 2px solid var(--ec-judgement-primary);
+    outline-offset: 1px;
+}
+
+.ec-judgement-action-btn:disabled {
+    cursor: wait;
+    opacity: 0.65;
+}
+
+.ec-judgement-jury-action.is-eligible {
+    color: var(--ec-judgement-success);
+    background: var(--ec-judgement-success-bg);
+    border-color: var(--ec-judgement-success-border);
+}
+
+.ec-judgement-jury-action.is-eligible .anticon {
+    color: var(--ec-judgement-success);
+}
+
+.ec-judgement-jury-action.is-eligible:hover:not(:disabled) {
+    color: var(--ec-judgement-success);
+    background: var(--ec-judgement-success-bg);
+    border-color: var(--ec-judgement-success-border);
+}
+
+.ec-judgement-process-list {
+    display: grid;
+    gap: 10px;
+    padding: 12px;
+    background: var(--ec-judgement-surface);
+    border-radius: 12px;
+}
+
+.ec-judgement-process-item,
+.ec-judgement-modal-note {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.ec-judgement-modal-note {
+    padding-top: 2px;
+}
+
+.ec-judgement-jury-checklist {
+    display: grid;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.ec-judgement-jury-check-item {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--ec-judgement-frame);
+    border-radius: 10px;
+    background: var(--ec-judgement-surface);
+}
+
+.ec-judgement-jury-check-icon {
+    margin-top: 3px;
+    font-size: var(--ec-font-md);
+}
+
+.ec-judgement-jury-check-item.is-pass {
+    border-color: var(--ec-judgement-success-border);
+    background: var(--ec-judgement-success-bg);
+}
+
+.ec-judgement-jury-check-item.is-pass .ec-judgement-jury-check-icon,
+.ec-judgement-jury-check-item.is-pass .ant-tag {
+    color: var(--ec-judgement-success);
+}
+
+.ec-judgement-jury-check-item.is-fail {
+    border-color: var(--ec-judgement-error-border);
+    background: var(--ec-judgement-error-bg);
+}
+
+.ec-judgement-jury-check-item.is-fail .ec-judgement-jury-check-icon,
+.ec-judgement-jury-check-item.is-fail .ant-tag {
+    color: var(--ec-judgement-error);
+}
+
+.ec-judgement-jury-check-item.is-pending .ec-judgement-jury-check-icon,
+.ec-judgement-jury-check-item.is-pending .ant-tag {
+    color: var(--ec-judgement-ink-disabled);
+}
+
+.ec-judgement-witness-pledge {
+    padding: 12px;
+    color: var(--ec-judgement-text-secondary);
+    background: var(--ec-judgement-surface);
+    border: 1px solid var(--ec-judgement-frame);
+    border-radius: 12px;
+}
+
+.ec-judgement-witness-pledge ul {
+    margin: 8px 0 0 18px;
+    padding: 0;
+}
+
+.ec-judgement-witness-pledge li + li {
+    margin-top: 4px;
+}
+
+.ec-judgement-case-card {
+    transition:
+        box-shadow var(--motion-duration-fast) var(--motion-ease-standard),
+        transform var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.ec-judgement-case-card:hover {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    transform: translateY(-2px);
+}
+
+/* 裁决列表 - 使用纵向单列布局，与反馈中心一致 */
+.ec-judgement-case-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.ec-judgement-case-link {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    min-height: 28px;
+    padding: 0 10px;
+    color: var(--ec-judgement-primary);
+    font-size: var(--ec-font-xs);
+    background: var(--ec-judgement-paper-alt);
+    border: 1px solid var(--ec-judgement-frame);
+    border-radius: 6px;
+    transition:
+        color var(--motion-duration-fast) var(--motion-ease-standard),
+        border-color var(--motion-duration-fast) var(--motion-ease-standard),
+        background-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.ec-judgement-case-link:hover {
+    color: var(--ec-judgement-primary-hover);
+    background: var(--ec-judgement-paper);
+    border-color: var(--ec-judgement-primary-border);
+}
+
+.ec-judgement-detail-hero-card {
+    border: 1px solid var(--ec-judgement-frame);
+}
+
+.ec-judgement-detail-hero-card > .ant-card-body {
+    padding: 18px 20px;
+}
+
+.ec-judgement-detail-hero-card .ant-typography:not(.ant-typography-secondary) {
+    color: var(--ec-judgement-text);
+}
+
+.ec-judgement-detail-hero-card .ant-typography-secondary {
+    color: var(--ec-judgement-text-secondary);
+}
+
+.ec-judgement-detail-hero-card .ant-btn-text {
+    color: var(--ec-judgement-text-secondary);
+}
+
+.ec-judgement-detail-hero-card .ant-btn-text:hover {
+    color: var(--ec-judgement-primary);
+    background: var(--ec-judgement-paper-alt);
+}
+
+.ec-judgement-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-areas:
+        'main side'
+        'discussion side';
+    gap: 4px 16px;
+    width: 100%;
+    align-items: start;
+}
+
+.ec-judgement-grid.is-full-width {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+        'main'
+        'discussion';
+}
+
+.ec-judgement-detail-main {
+    grid-area: main;
+    min-width: 0;
+}
+
+.ec-judgement-detail-discussion-wrap {
+    grid-area: discussion;
+    width: 100%;
+    min-width: 0;
+}
+
+.ec-judgement-side-card {
+    grid-area: side;
+    position: sticky;
+    top: 16px;
+    min-width: 0;
+}
+
+.ec-judgement-detail-layout {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.ec-judgement-detail-hero-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.ec-judgement-detail-back-link {
+    margin-bottom: 0;
+}
+
+.ec-judgement-detail-hero-tags {
+    margin-bottom: 8px;
+}
+
+.ec-judgement-detail-hero-title {
+    margin: 0 0 8px !important;
+    font-size: var(--ec-font-xl) !important;
+    line-height: 1.35 !important;
+}
+
+.ec-judgement-detail-hero-reason {
+    margin: 0 0 12px !important;
+    font-size: var(--ec-font-sm);
+    line-height: 1.5;
+}
+
+.ec-judgement-detail-hero-divider {
+    margin: 12px 0 !important;
+}
+
+.ec-judgement-detail-hero-overview {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ec-judgement-detail-hero-overview-label {
+    font-size: var(--ec-font-md);
+    font-weight: 600;
+}
+
+.ec-judgement-detail-hero-descriptions .ant-descriptions-row > th,
+.ec-judgement-detail-hero-descriptions .ant-descriptions-row > td {
+    padding-bottom: 4px;
+}
+
+.ec-judgement-detail-main > .ant-alert {
+    padding: 8px 12px;
+}
+
+.ec-judgement-detail-admission-card > .ant-card-head .ant-card-extra {
+    padding: 0;
+}
+
+.ec-judgement-detail-admission-card > .ant-card-head .ant-card-extra .ant-tag {
+    margin: 0;
+}
+
+.ec-judgement-detail-vote-card > .ant-card-head {
+    border-bottom: none;
+}
+
+.ec-judgement-detail-vote-card > .ant-card-body {
+    padding: 12px 16px;
+}
+
+.ec-judgement-detail-admission-meta {
+    display: block;
+    margin-bottom: 8px;
+    font-size: var(--ec-font-xs);
+}
+
+.ec-judgement-detail-admission-intro {
+    margin: 0 0 10px !important;
+    font-size: var(--ec-font-xs);
+    line-height: 1.55;
+}
+
+.ec-judgement-detail-admission-body {
+    margin-bottom: 10px;
+    padding: 10px 12px;
+    background: var(--ec-judgement-surface);
+    border: 1px solid var(--ec-judgement-frame);
+    border-radius: 8px;
+}
+
+.ec-judgement-detail-admission-body.is-prompt {
+    margin-bottom: 12px;
+}
+
+.ec-judgement-detail-admission-label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: var(--ec-font-xs);
+}
+
+.ec-judgement-detail-admission-form {
+    margin-top: 4px;
+}
+
+.ec-judgement-detail-admission-form .ant-form-item {
+    margin-bottom: 10px;
+}
+
+.ec-judgement-detail-admission-form .ant-form-item-label > label {
+    font-size: var(--ec-font-xs);
+}
+
+.ec-judgement-detail-admission-pledge {
+    font-size: var(--ec-font-xs);
+    line-height: 1.45;
+}
+
+.ec-judgement-detail-descriptions .ant-descriptions-item {
+    padding-bottom: 6px;
+}
+
+.ec-judgement-detail-descriptions .ant-descriptions-item-label,
+.ec-judgement-detail-descriptions .ant-descriptions-item-content {
+    font-size: var(--ec-font-xs);
+}
+
+.ec-judgement-party-pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: 20px;
+    padding: 0 8px;
+    font-size: var(--ec-font-xs);
+    font-weight: 700;
+    line-height: 1;
+    border: 1px solid transparent;
+    border-radius: 999px;
+}
+
+.ec-judgement-party-pill.is-plaintiff {
+    color: var(--ec-judgement-plaintiff-color, #3b82f6);
+    background: var(--ec-judgement-plaintiff-bg, rgba(37, 99, 235, 0.08));
+    border-color: color-mix(
+        in srgb,
+        var(--ec-judgement-plaintiff-border, #60a5fa) 55%,
+        transparent
+    );
+}
+
+.ec-judgement-party-pill.is-defendant {
+    color: var(--ec-judgement-defendant-color, #ca8a04);
+    background: var(--ec-judgement-defendant-bg, rgba(234, 179, 8, 0.1));
+    border-color: color-mix(
+        in srgb,
+        var(--ec-judgement-defendant-border, #eab308) 55%,
+        transparent
+    );
+}
+
+html[data-theme='dark'] .ec-judgement-party-pill.is-plaintiff {
+    color: var(--ec-judgement-plaintiff-color, #1e40af);
+    background: var(--ec-judgement-plaintiff-bg, rgba(37, 99, 235, 0.14));
+    border-color: color-mix(
+        in srgb,
+        var(--ec-judgement-plaintiff-border, #2563eb) 58%,
+        transparent
+    );
+}
+
+html[data-theme='dark'] .ec-judgement-party-pill.is-defendant {
+    color: var(--ec-judgement-defendant-color, #a16207);
+    background: var(--ec-judgement-defendant-bg, rgba(202, 138, 4, 0.14));
+    border-color: color-mix(
+        in srgb,
+        var(--ec-judgement-defendant-border, #ca8a04) 58%,
+        transparent
+    );
+}
+
+.ec-judgement-detail-overview-divider {
+    margin: 10px 0 !important;
+}
+
+.ec-judgement-detail-vote-block {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ec-judgement-detail-vote-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.ec-judgement-detail-vote-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    font-size: var(--ec-font-xs);
+}
+
+.ec-judgement-detail-vote-stats .ant-typography {
+    font-size: var(--ec-font-xs);
+}
+
+.ec-judgement-detail-vote-progress {
+    margin: 0;
+}
+
+.ec-judgement-detail-vote-alert {
+    padding: 6px 10px;
+}
+
+.ec-judgement-detail-vote-alert .ant-alert-message {
+    font-size: var(--ec-font-sm);
+}
+
+.ec-judgement-detail-vote-alert .ant-alert-description {
+    font-size: var(--ec-font-xs);
+}
+
+.ec-judgement-participant-guide-card > .ant-card-head {
+    border-bottom: none;
+}
+
+.ec-judgement-participant-guide-list {
+    display: grid;
+    gap: 8px;
+}
+
+.ec-judgement-participant-guide-item {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 10px 12px;
+    color: var(--ec-judgement-text);
+    background: var(--ec-judgement-surface);
+    border: 1px solid var(--ec-judgement-frame);
+    border-radius: 8px;
+}
+
+.ec-judgement-participant-guide-item .anticon {
+    margin-top: 3px;
+    color: var(--ec-judgement-primary);
+}
+
+.ec-judgement-participant-invite-box {
+    padding: 12px;
+    color: var(--ec-judgement-text);
+    background: var(--ec-judgement-paper-alt);
+    border: 1px solid var(--ec-judgement-frame);
+    border-radius: 8px;
+}
+
+.ec-judgement-participant-invite-tag {
+    margin-inline-end: 0;
+}
+
+.ec-feedback-reply-composer.is-inline {
+    width: 100%;
+}
+
+.ec-judgement-detail-loading {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.ec-judgement-detail-skeleton-hero-title .ant-skeleton-title {
+    height: 32px;
+    margin: 0 0 8px;
+}
+
+.ec-judgement-detail-skeleton-hero-reason {
+    margin-bottom: 12px;
+}
+
+.ec-judgement-detail-skeleton-descriptions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px 20px;
+    margin-top: 8px;
+}
+
+.ec-judgement-detail-skeleton-desc-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.ec-judgement-detail-skeleton-desc-item .ant-skeleton-button {
+    border-radius: 999px;
+}
+
+.ec-judgement-detail-skeleton-tab-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 24px;
+    margin-bottom: 0;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--ec-judgement-frame, #d9d9d9);
+}
+
+.ec-judgement-detail-skeleton-tab.is-active {
+    position: relative;
+    padding-bottom: 8px;
+}
+
+.ec-judgement-detail-skeleton-tab.is-active::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -13px;
+    height: 2px;
+    background: var(--ec-judgement-primary, var(--ant-color-primary, #1677ff));
+    border-radius: 999px;
+}
+
+.ec-judgement-detail-skeleton-timeline-content {
+    margin-top: 6px;
+}
+
+.ec-judgement-detail-skeleton-timeline-content .ant-skeleton-paragraph {
+    margin-bottom: 0;
+}
+
+.ec-judgement-detail-skeleton-guard-box {
+    width: 100%;
+}
+
+.ec-judgement-detail-skeleton-guard-box .ant-skeleton-paragraph {
+    margin: 0 auto;
+    max-width: 520px;
+}
+
+.ec-judgement-detail-hero-top {
+    justify-content: space-between;
+    width: 100%;
+    gap: 16px;
+}
+
+.ec-judgement-detail-hero-copy {
+    flex: 1;
+    min-width: 0;
+}
+
+.ec-judgement-detail-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.ec-judgement-theme-scope .ec-judgement-process-list,
+.ec-judgement-theme-scope .ec-judgement-jury-check-item,
+.ec-judgement-theme-scope .ec-judgement-witness-pledge {
+    color: var(--ec-judgement-text);
+}
+
+.ec-judgement-theme-scope .ec-judgement-modal-note .ant-typography-secondary,
+.ec-judgement-theme-scope .ec-judgement-process-item .ant-typography-secondary {
+    color: var(--ec-judgement-text-secondary);
+}
+
+.ec-judgement-attachment-link {
+    display: inline-block;
+    max-width: 100%;
+    word-break: break-all;
+}
+
+@media (max-width: 767px) {
+    .ec-judgement-hero {
+        gap: 8px 10px;
+    }
+
+    .ec-judgement-hero-emblem {
+        width: 36px;
+        height: 36px;
+        font-size: var(--ec-font-lg);
+    }
+
+    .ec-judgement-hero-title {
+        font-size: var(--ec-font-xl) !important;
+    }
+
+    .ec-judgement-hero-more-label {
+        display: none;
+    }
+
+    .ec-judgement-hero-more-btn {
+        width: 22px;
+        padding: 0;
+    }
+
+    .ec-judgement-hero-more-btn .ant-btn-icon {
+        margin-inline-end: 0;
+    }
+
+    .ec-judgement-action-bar {
+        gap: 6px;
+    }
+
+    .ec-judgement-action-btn {
+        flex: 1 1 calc(50% - 3px);
+        justify-content: center;
+        min-width: 0;
+        padding: 0 10px;
+        font-size: var(--ec-font-xs);
+    }
+
+    .ec-judgement-case-grid {
+        gap: 10px;
+    }
+
+    .ec-judgement-case-card .ant-card-body {
+        padding: 10px 12px;
+    }
+
+    .ec-judgement-case-content {
+        gap: 6px;
+    }
+
+    .ec-judgement-case-head {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .ec-judgement-case-deadline {
+        width: 100%;
+        white-space: normal;
+    }
+
+    .ec-judgement-case-title {
+        font-size: var(--ec-font-sm);
+    }
+
+    .ec-judgement-case-footer {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+    }
+
+    .ec-judgement-case-link {
+        width: 100%;
+        min-height: 32px;
+    }
+
+    .ec-judgement-grid {
+        grid-template-columns: 1fr;
+        grid-template-areas:
+            'main'
+            'side'
+            'discussion';
+    }
+
+    .ec-judgement-side-card {
+        grid-row: auto;
+        position: static;
+    }
+
+    .ec-judgement-detail-skeleton-descriptions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 575px) {
+    .ec-judgement-page {
+        min-width: 0;
+        padding: 0;
+    }
+
+    .ec-judgement-detail-page {
+        padding: 0;
+    }
+
+    .ec-judgement-detail-page .ec-judgement-detail-layout {
+        gap: 3px;
+    }
+
+    .ec-judgement-header-card {
+        margin-bottom: 12px;
+    }
+
+    .ec-judgement-page .ant-card {
+        border-radius: 10px;
+    }
+
+    .ec-judgement-page .ant-card > .ant-card-body {
+        padding: 12px 14px;
+    }
+
+    .ec-judgement-detail-page .ant-card > .ant-card-head {
+        padding: 9px 10px;
+    }
+
+    .ec-judgement-detail-page .ant-card > .ant-card-body,
+    .ec-judgement-detail-page .ec-judgement-detail-hero-card > .ant-card-body,
+    .ec-judgement-detail-page .ec-judgement-detail-vote-card > .ant-card-body {
+        padding: 10px;
+    }
+
+    .ec-judgement-detail-page .ec-judgement-detail-hero-bar {
+        margin-bottom: 6px;
+    }
+
+    .ec-judgement-detail-page .ec-judgement-detail-hero-title {
+        margin-bottom: 4px !important;
+        font-size: var(--ec-font-lg) !important;
+        line-height: 1.25 !important;
+    }
+
+    .ec-judgement-detail-page .ec-judgement-detail-hero-reason {
+        margin-bottom: 8px !important;
+        font-size: var(--ec-font-sm);
+        line-height: 1.45;
+    }
+
+    .ec-judgement-detail-page .ec-judgement-detail-main,
+    .ec-judgement-detail-page .ec-judgement-side-card {
+        gap: 8px !important;
+    }
+
+    .ec-judgement-page h2.ant-typography {
+        font-size: var(--ec-font-xl);
+        line-height: 1.22;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
+
+    .ec-judgement-detail-hero-top {
+        flex-direction: column-reverse;
+        gap: 12px;
+    }
+
+    .ec-judgement-detail-hero-card .ant-btn-text {
+        align-self: flex-start;
+        padding-inline: 0;
+    }
+
+    .ec-judgement-page .ant-alert {
+        padding: 12px;
+    }
+
+    .ec-judgement-page .ant-alert-action {
+        margin-inline-start: 0;
+        margin-top: 12px;
+        width: 100%;
+    }
+
+    .ec-judgement-page .ant-alert-action .ant-space,
+    .ec-judgement-page .ant-alert-action .ant-btn {
+        width: 100%;
+    }
+
+    .ec-judgement-page .ant-segmented {
+        max-width: 100%;
+        overflow-x: auto;
+    }
+
+    .ec-judgement-list-card > .ant-card-body {
+        padding: 10px 12px 12px;
+    }
+
+    .ec-judgement-list-toolbar {
+        margin-bottom: 10px;
+    }
+
+    .ec-judgement-detail-skeleton-descriptions {
+        grid-template-columns: 1fr;
+    }
+
+    .ec-judgement-page .ant-radio-group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .ec-judgement-page .ant-radio-button-wrapper {
+        border-inline-start-width: 1px;
+        border-radius: 6px;
+    }
+}

@@ -1,6 +1,6 @@
 import { Card, Layout } from 'antd';
 import { Content } from 'antd/es/layout/layout';
-import { Outlet } from 'react-router-dom';
+import { Outlet } from 'react-router';
 
 const CardOnlyLayoutComponent = () => {
     return (

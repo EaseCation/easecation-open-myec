@@ -6,13 +6,11 @@ import { gLang } from '@common/language';
 import { EmailVerificationActionType } from '@ecuc/shared/types/user.types';
 import { sendEmailVerification, verifyEmailToken } from '../services/emailVerification.service';
 
-const mockPost = jest.fn();
+const mockFetchData = jest.fn();
 
 jest.mock('@common/axiosConfig', () => ({
     __esModule: true,
-    default: {
-        post: (...args: unknown[]) => mockPost(...args),
-    },
+    fetchData: (...args: unknown[]) => mockFetchData(...args),
 }));
 
 describe('emailVerification.service', () => {
@@ -29,21 +27,25 @@ describe('emailVerification.service', () => {
 
     describe('sendEmailVerification', () => {
         it(gLang('spec.emailVerifySuccess'), async () => {
-            (mockPost as any).mockResolvedValue({ data: { EPF_code: 200 } });
+            (mockFetchData as any).mockResolvedValue({ EPF_code: 200 });
             const result = await sendEmailVerification(
                 'ecid-1',
                 EmailVerificationActionType.ResetPassword
             );
-            expect(mockPost).toHaveBeenCalledWith('/email-verification/send', {
-                ecid: 'ecid-1',
-                action_type: EmailVerificationActionType.ResetPassword,
-                action_data: undefined,
+            expect(mockFetchData).toHaveBeenCalledWith({
+                url: '/email-verification/send',
+                method: 'POST',
+                data: {
+                    ecid: 'ecid-1',
+                    action_type: EmailVerificationActionType.ResetPassword,
+                    action_data: undefined,
+                },
             });
             expect(result).toEqual({ success: true });
         });
 
         it(gLang('spec.emailVerifyEpfNon200'), async () => {
-            (mockPost as any).mockResolvedValue({ data: { EPF_code: 4001, message: 'bad' } });
+            (mockFetchData as any).mockResolvedValue({ EPF_code: 4001, message: 'bad' });
             const result = await sendEmailVerification(
                 'ecid-1',
                 EmailVerificationActionType.SetSecurity
@@ -52,7 +54,7 @@ describe('emailVerification.service', () => {
         });
 
         it(gLang('spec.emailVerifyThrow'), async () => {
-            (mockPost as any).mockRejectedValue(new Error('network error'));
+            (mockFetchData as any).mockRejectedValue(new Error('network error'));
             const result = await sendEmailVerification(
                 'ecid-1',
                 EmailVerificationActionType.ClearSecurity
@@ -65,28 +67,30 @@ describe('emailVerification.service', () => {
     describe('verifyEmailToken', () => {
         it(gLang('spec.emailVerifyResponse'), async () => {
             const data = { token: 'x', EPF_code: 200 };
-            (mockPost as any).mockResolvedValue({ data });
+            (mockFetchData as any).mockResolvedValue(data);
             const result = await verifyEmailToken('token-abc');
-            expect(mockPost).toHaveBeenCalledWith(
-                '/email-verification/verify',
-                {},
-                { headers: { 'x-email-verification-token': 'token-abc' } }
-            );
+            expect(mockFetchData).toHaveBeenCalledWith({
+                url: '/email-verification/verify',
+                method: 'POST',
+                data: {},
+                config: { headers: { 'x-email-verification-token': 'token-abc' } },
+            });
             expect(result).toEqual(data);
         });
 
         it(gLang('spec.emailVerifyWithPassword'), async () => {
-            (mockPost as any).mockResolvedValue({ data: {} });
+            (mockFetchData as any).mockResolvedValue({});
             await verifyEmailToken('t', 'hash123');
-            expect(mockPost).toHaveBeenCalledWith(
-                '/email-verification/verify',
-                { newPasswordHash: 'hash123' },
-                expect.any(Object)
-            );
+            expect(mockFetchData).toHaveBeenCalledWith({
+                url: '/email-verification/verify',
+                method: 'POST',
+                data: { newPasswordHash: 'hash123' },
+                config: expect.any(Object),
+            });
         });
 
         it(gLang('spec.emailVerifyRequestFail'), async () => {
-            (mockPost as any).mockRejectedValue(new Error('verify failed'));
+            (mockFetchData as any).mockRejectedValue(new Error('verify failed'));
             await expect(verifyEmailToken('bad')).rejects.toThrow('verify failed');
         });
     });

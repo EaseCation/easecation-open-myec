@@ -1,10 +1,11 @@
 import React from 'react';
-import { Empty, Modal, Space, Spin, Table, Tag } from 'antd';
+import { Empty, Space, Spin, Table, Tag } from 'antd';
 import { HistoryOutlined } from '@ant-design/icons';
 import { BindPlayer } from '@ecuc/shared/types/player.types';
 import { UserBindStatus } from '@ecuc/shared/types';
 import { gLang } from '@common/language';
 import { TimeConverter } from '../../../../../../components/TimeConverter';
+import { ResponsiveDrawer } from '@common/components/Overlay';
 
 interface BindingHistoryModalProps {
     openid: string;
@@ -63,7 +64,8 @@ const BindingHistoryModal: React.FC<BindingHistoryModalProps> = ({
     ];
 
     return (
-        <Modal
+        <ResponsiveDrawer
+            size="large"
             title={
                 <Space>
                     <HistoryOutlined />
@@ -71,10 +73,8 @@ const BindingHistoryModal: React.FC<BindingHistoryModalProps> = ({
                 </Space>
             }
             open={visible}
-            onCancel={onClose}
+            onClose={onClose}
             footer={null}
-            width={screens.md ? '70%' : '95%'}
-            destroyOnHidden
         >
             <Spin spinning={loading}>
                 <Space direction="vertical" size={24} style={{ width: '100%' }}>
@@ -95,7 +95,7 @@ const BindingHistoryModal: React.FC<BindingHistoryModalProps> = ({
                     )}
                 </Space>
             </Spin>
-        </Modal>
+        </ResponsiveDrawer>
     );
 };
 

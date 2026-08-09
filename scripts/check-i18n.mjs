@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * CI script: check i18n key usage for gLang().
- * - Parse language objects via TypeScript AST (supports nested keys, e.g. a.b.c).
- * - Parse gLang(...) usages via TypeScript AST to avoid matching comments/strings.
+ * - Parse language objects via Babel AST (supports nested keys, e.g. a.b.c).
+ * - Parse gLang(...) usages via Babel AST to avoid matching comments/strings.
  * - Validate:
  *   1) exact keys: gLang('x.y.z')
  *   2) dynamic patterns: gLang(`x.${id}.z`) / gLang('x.' + id)
@@ -12,7 +12,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import ts from 'typescript';
+import { getNodeText, parseSource, walkAst } from './lib/source-ast.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -44,18 +44,14 @@ function escapeRegex(input) {
 
 function getPropertyName(node) {
     if (!node) return null;
-    if (ts.isIdentifier(node) || ts.isStringLiteral(node) || ts.isNumericLiteral(node)) {
-        return node.text;
+    if (node.type === 'Identifier') {
+        return node.name;
     }
-    if (ts.isComputedPropertyName(node)) {
-        const expr = node.expression;
-        if (
-            ts.isStringLiteral(expr) ||
-            ts.isNoSubstitutionTemplateLiteral(expr) ||
-            ts.isNumericLiteral(expr)
-        ) {
-            return expr.text;
-        }
+    if (node.type === 'StringLiteral' || node.type === 'NumericLiteral') {
+        return String(node.value);
+    }
+    if (node.type === 'TemplateLiteral' && node.expressions.length === 0) {
+        return node.quasis[0]?.value.cooked ?? node.quasis[0]?.value.raw ?? null;
     }
     return null;
 }
@@ -63,14 +59,14 @@ function getPropertyName(node) {
 function unwrapExpression(expr) {
     let current = expr;
     while (true) {
-        if (ts.isParenthesizedExpression(current)) {
+        if (current.type === 'ParenthesizedExpression') {
             current = current.expression;
             continue;
         }
         if (
-            ts.isAsExpression(current) ||
-            ts.isTypeAssertionExpression(current) ||
-            ts.isSatisfiesExpression(current)
+            current.type === 'TSAsExpression' ||
+            current.type === 'TSTypeAssertion' ||
+            current.type === 'TSSatisfiesExpression'
         ) {
             current = current.expression;
             continue;
@@ -81,21 +77,24 @@ function unwrapExpression(expr) {
 
 function looksLikeDynamicObject(expr) {
     return (
-        ts.isIdentifier(expr) ||
-        ts.isPropertyAccessExpression(expr) ||
-        ts.isElementAccessExpression(expr) ||
-        ts.isCallExpression(expr)
+        expr.type === 'Identifier' ||
+        expr.type === 'MemberExpression' ||
+        expr.type === 'CallExpression'
     );
 }
 
 function flattenObjectLiteral(node, prefix, exactKeys, wildcardPrefixes) {
     for (const prop of node.properties) {
-        if (ts.isPropertyAssignment(prop)) {
-            const name = getPropertyName(prop.name);
+        if (prop.type === 'ObjectProperty') {
+            const name = getPropertyName(prop.key);
             if (!name) continue;
             const fullKey = prefix ? `${prefix}.${name}` : name;
-            const initializer = unwrapExpression(prop.initializer);
-            if (ts.isObjectLiteralExpression(initializer)) {
+            if (prop.shorthand) {
+                wildcardPrefixes.add(fullKey);
+                continue;
+            }
+            const initializer = unwrapExpression(prop.value);
+            if (initializer.type === 'ObjectExpression') {
                 flattenObjectLiteral(initializer, fullKey, exactKeys, wildcardPrefixes);
             } else if (looksLikeDynamicObject(initializer)) {
                 wildcardPrefixes.add(fullKey);
@@ -104,36 +103,30 @@ function flattenObjectLiteral(node, prefix, exactKeys, wildcardPrefixes) {
             }
             continue;
         }
-
-        if (ts.isShorthandPropertyAssignment(prop)) {
-            const name = prop.name.text;
-            const fullKey = prefix ? `${prefix}.${name}` : name;
-            wildcardPrefixes.add(fullKey);
-            continue;
-        }
     }
 }
 
 function getExportedObjectLiteral(filePath, exportName) {
     const content = fs.readFileSync(filePath, 'utf8');
-    const sourceFile = ts.createSourceFile(
-        filePath,
-        content,
-        ts.ScriptTarget.Latest,
-        true,
-        ts.ScriptKind.TS
-    );
+    const sourceFile = parseSource(content, filePath);
 
-    for (const stmt of sourceFile.statements) {
-        if (!ts.isVariableStatement(stmt)) continue;
-        const isExported = stmt.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword);
-        if (!isExported) continue;
-
-        for (const decl of stmt.declarationList.declarations) {
-            if (!ts.isIdentifier(decl.name) || decl.name.text !== exportName || !decl.initializer)
+    for (const statement of sourceFile.program.body) {
+        if (
+            statement.type !== 'ExportNamedDeclaration' ||
+            statement.declaration?.type !== 'VariableDeclaration'
+        ) {
+            continue;
+        }
+        for (const declaration of statement.declaration.declarations) {
+            if (
+                declaration.id.type !== 'Identifier' ||
+                declaration.id.name !== exportName ||
+                !declaration.init
+            ) {
                 continue;
-            const initializer = unwrapExpression(decl.initializer);
-            if (ts.isObjectLiteralExpression(initializer)) {
+            }
+            const initializer = unwrapExpression(declaration.init);
+            if (initializer.type === 'ObjectExpression') {
                 return initializer;
             }
         }
@@ -215,29 +208,29 @@ function* walkFiles(dirPath) {
 }
 
 function expressionToTokens(expr) {
-    if (ts.isParenthesizedExpression(expr)) {
+    if (expr.type === 'ParenthesizedExpression') {
         return expressionToTokens(expr.expression);
     }
 
-    if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) {
-        return [{ kind: 'text', value: expr.text }];
+    if (expr.type === 'StringLiteral') {
+        return [{ kind: 'text', value: expr.value }];
     }
 
-    if (ts.isTemplateExpression(expr)) {
+    if (expr.type === 'TemplateLiteral') {
         const tokens = [];
-        if (expr.head.text) {
-            tokens.push({ kind: 'text', value: expr.head.text });
-        }
-        for (const span of expr.templateSpans) {
-            tokens.push({ kind: 'wildcard' });
-            if (span.literal.text) {
-                tokens.push({ kind: 'text', value: span.literal.text });
+        for (let index = 0; index < expr.quasis.length; index += 1) {
+            const text = expr.quasis[index].value.cooked ?? expr.quasis[index].value.raw;
+            if (text) {
+                tokens.push({ kind: 'text', value: text });
+            }
+            if (index < expr.expressions.length) {
+                tokens.push({ kind: 'wildcard' });
             }
         }
         return tokens;
     }
 
-    if (ts.isBinaryExpression(expr) && expr.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+    if (expr.type === 'BinaryExpression' && expr.operator === '+') {
         const left = expressionToTokens(expr.left);
         const right = expressionToTokens(expr.right);
         if (!left || !right) return null;
@@ -290,31 +283,22 @@ function tokensToMatcher(tokens) {
     };
 }
 
-function getLineNumber(sourceFile, node) {
-    return sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
-}
-
 function collectGLangUsagesInFile(filePath) {
     const content = fs.readFileSync(filePath, 'utf8');
-    const sourceFile = ts.createSourceFile(
-        filePath,
-        content,
-        ts.ScriptTarget.Latest,
-        true,
-        ts.ScriptKind.TSX
-    );
+    const sourceFile = parseSource(content, filePath);
 
     const usages = [];
 
-    function visit(node) {
+    walkAst(sourceFile, node => {
         if (
-            ts.isCallExpression(node) &&
-            ts.isIdentifier(node.expression) &&
-            node.expression.text === 'gLang' &&
+            node.type === 'CallExpression' &&
+            node.callee.type === 'Identifier' &&
+            node.callee.name === 'gLang' &&
             node.arguments.length > 0
         ) {
             const arg = node.arguments[0];
-            const line = getLineNumber(sourceFile, arg);
+            if (arg.type === 'SpreadElement' || arg.type === 'JSXNamespacedName') return;
+            const line = arg.loc.start.line;
             const tokens = expressionToTokens(arg);
             const matcher = tokensToMatcher(tokens);
 
@@ -323,7 +307,7 @@ function collectGLangUsagesInFile(filePath) {
                     type: 'dynamic',
                     file: toRelative(filePath),
                     line,
-                    text: arg.getText(sourceFile),
+                    text: getNodeText(content, arg),
                 });
             } else {
                 usages.push({
@@ -333,11 +317,7 @@ function collectGLangUsagesInFile(filePath) {
                 });
             }
         }
-
-        ts.forEachChild(node, visit);
-    }
-
-    visit(sourceFile);
+    });
     return usages;
 }
 

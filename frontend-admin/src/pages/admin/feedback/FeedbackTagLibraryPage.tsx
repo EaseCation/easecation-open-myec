@@ -1,17 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-    Button,
-    Form,
-    Input,
-    message,
-    Modal,
-    Pagination,
-    Select,
-    Space,
-    Table,
-    Tag,
-    Typography,
-} from 'antd';
+import { App, Button, Form, Input, Pagination, Select, Space, Table, Tag, Typography } from 'antd';
 import { EditOutlined, PlusOutlined } from '@ant-design/icons';
 import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
@@ -21,8 +9,10 @@ import {
     FeedbackTagStatus,
     FeedbackTagSummary,
 } from '@ecuc/shared/types/ticket.types';
+import { AdminPage } from '@common/components/PageLayout';
+import { ResponsiveModal } from '@common/components/Overlay';
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 interface FeedbackTagAliasSelectProps {
     scope?: FeedbackTagScope;
@@ -90,7 +80,7 @@ const FeedbackTagAliasSelect: React.FC<FeedbackTagAliasSelectProps> = ({
 };
 
 const FeedbackTagLibraryPage: React.FC = () => {
-    const [messageApi, messageContextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
     const [list, setList] = useState<FeedbackTagDictionaryItem[]>([]);
     const [total, setTotal] = useState(0);
     const [page, setPage] = useState(1);
@@ -205,82 +195,83 @@ const FeedbackTagLibraryPage: React.FC = () => {
     };
 
     return (
-        <Space direction="vertical" style={{ width: '100%' }} size="large">
-            {messageContextHolder}
-            <div>
-                <Title level={4} style={{ marginBottom: 8 }}>
-                    {gLang('feedback.tagLibrary.title')}
-                </Title>
-                <Text type="secondary">{gLang('feedback.tagLibrary.description')}</Text>
-            </div>
+        <AdminPage
+            variant="wide"
+            title={gLang('feedback.tagLibrary.title')}
+            description={gLang('feedback.tagLibrary.description')}
+            actions={
+                <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
+                    {gLang('feedback.tagLibrary.create')}
+                </Button>
+            }
+        >
+            <Space direction="vertical" style={{ width: '100%' }} size="large">
+                <Space direction="vertical" style={{ width: '100%' }} size="middle">
+                    <Space wrap style={{ width: '100%', justifyContent: 'space-between' }}>
+                        <Input.Search
+                            allowClear
+                            placeholder={gLang('feedback.tagLibrary.searchPlaceholder')}
+                            value={keyword}
+                            onChange={event => {
+                                setKeyword(event.target.value);
+                                setPage(1);
+                            }}
+                            style={{ maxWidth: 320 }}
+                        />
+                    </Space>
 
-            <Space direction="vertical" style={{ width: '100%' }} size="middle">
-                <Space wrap style={{ width: '100%', justifyContent: 'space-between' }}>
-                    <Input.Search
-                        allowClear
-                        placeholder={gLang('feedback.tagLibrary.searchPlaceholder')}
-                        value={keyword}
-                        onChange={event => {
-                            setKeyword(event.target.value);
-                            setPage(1);
-                        }}
-                        style={{ maxWidth: 320 }}
-                    />
-                    <Button
-                        type="primary"
-                        icon={<PlusOutlined />}
-                        onClick={() => setCreateOpen(true)}
-                    >
-                        {gLang('feedback.tagLibrary.create')}
-                    </Button>
-                </Space>
+                    <Space wrap>
+                        <Select
+                            allowClear
+                            placeholder={gLang('feedback.tagLibrary.allScopes')}
+                            value={scope}
+                            onChange={value => {
+                                setScope(value);
+                                setPage(1);
+                            }}
+                            style={{ width: 160 }}
+                            options={[
+                                { value: 'PUBLIC', label: gLang('feedback.publicTag') },
+                                { value: 'INTERNAL', label: gLang('feedback.internalTag') },
+                                { value: 'DEVELOPER', label: gLang('feedback.developerTag') },
+                                {
+                                    value: 'PROGRESS',
+                                    label: gLang('feedback.tagLibrary.progressScope'),
+                                },
+                            ]}
+                        />
+                        <Select
+                            allowClear
+                            placeholder={gLang('feedback.tagLibrary.allStatuses')}
+                            value={status}
+                            onChange={value => {
+                                setStatus(value);
+                                setPage(1);
+                            }}
+                            style={{ width: 160 }}
+                            options={[
+                                { value: 'ACTIVE', label: gLang('feedback.tagLibrary.active') },
+                                { value: 'ARCHIVED', label: gLang('feedback.tagLibrary.archived') },
+                            ]}
+                        />
+                    </Space>
 
-                <Space wrap>
-                    <Select
-                        allowClear
-                        placeholder={gLang('feedback.tagLibrary.allScopes')}
-                        value={scope}
-                        onChange={value => {
-                            setScope(value);
-                            setPage(1);
-                        }}
-                        style={{ width: 160 }}
-                        options={[
-                            { value: 'PUBLIC', label: gLang('feedback.publicTag') },
-                            { value: 'INTERNAL', label: gLang('feedback.internalTag') },
-                            { value: 'DEVELOPER', label: gLang('feedback.developerTag') },
-                            { value: 'PROGRESS', label: gLang('feedback.tagLibrary.progressScope') },
-                        ]}
-                    />
-                    <Select
-                        allowClear
-                        placeholder={gLang('feedback.tagLibrary.allStatuses')}
-                        value={status}
-                        onChange={value => {
-                            setStatus(value);
-                            setPage(1);
-                        }}
-                        style={{ width: 160 }}
-                        options={[
-                            { value: 'ACTIVE', label: gLang('feedback.tagLibrary.active') },
-                            { value: 'ARCHIVED', label: gLang('feedback.tagLibrary.archived') },
-                        ]}
-                    />
-                </Space>
-
-                <Table
-                    rowKey="id"
-                    loading={loading}
-                    dataSource={list}
-                    pagination={false}
-                    columns={[
+                    <Table
+                        rowKey="id"
+                        loading={loading}
+                        dataSource={list}
+                        pagination={false}
+                        scroll={{ x: 1100 }}
+                        columns={[
                             {
                                 title: gLang('feedback.tagLibrary.tagName'),
                                 dataIndex: 'name',
+                                width: 180,
                             },
                             {
                                 title: gLang('feedback.tagLibrary.aliasOf'),
                                 key: 'aliasOf',
+                                width: 160,
                                 render: (_, record: FeedbackTagDictionaryItem) =>
                                     record.aliasOfTagName ? (
                                         <Text>{record.aliasOfTagName}</Text>
@@ -293,6 +284,7 @@ const FeedbackTagLibraryPage: React.FC = () => {
                             {
                                 title: gLang('feedback.tagLibrary.aliases'),
                                 key: 'aliases',
+                                width: 220,
                                 render: (_, record: FeedbackTagDictionaryItem) =>
                                     record.aliases && record.aliases.length > 0 ? (
                                         <Space size={[4, 4]} wrap>
@@ -307,6 +299,7 @@ const FeedbackTagLibraryPage: React.FC = () => {
                             {
                                 title: gLang('feedback.tagLibrary.scope'),
                                 dataIndex: 'scope',
+                                width: 120,
                                 render: (value: FeedbackTagScope) => {
                                     const colorMap: Record<string, string> = {
                                         PUBLIC: 'blue',
@@ -330,6 +323,7 @@ const FeedbackTagLibraryPage: React.FC = () => {
                             {
                                 title: gLang('feedback.tagLibrary.status'),
                                 dataIndex: 'status',
+                                width: 100,
                                 render: (value: FeedbackTagStatus) => (
                                     <Tag color={value === 'ACTIVE' ? 'green' : 'default'}>
                                         {value === 'ACTIVE'
@@ -341,7 +335,7 @@ const FeedbackTagLibraryPage: React.FC = () => {
                             {
                                 title: gLang('feedback.tagLibrary.usageCount'),
                                 dataIndex: 'usageCount',
-                                width: 120,
+                                width: 100,
                             },
                             {
                                 title: gLang('feedback.tagLibrary.actions'),
@@ -380,138 +374,154 @@ const FeedbackTagLibraryPage: React.FC = () => {
                                 ),
                             },
                         ]}
-                />
-
-                {total > pageSize && (
-                    <Pagination
-                        current={page}
-                        pageSize={pageSize}
-                        total={total}
-                        onChange={nextPage => setPage(nextPage)}
                     />
-                )}
-            </Space>
 
-            <Modal
-                title={gLang('feedback.tagLibrary.createTitle')}
-                open={createOpen}
-                onCancel={() => {
-                    setCreateOpen(false);
-                    createForm.resetFields();
-                }}
-                footer={null}
-                destroyOnHidden
-            >
-                <Form form={createForm} layout="vertical" onFinish={handleCreate}>
-                    <Form.Item
-                        name="name"
-                        label={gLang('feedback.tagLibrary.tagName')}
-                        rules={[
-                            {
-                                required: true,
-                                message: gLang('feedback.tagLibrary.tagNameRequired'),
-                            },
-                        ]}
-                    >
-                        <Input maxLength={64} />
-                    </Form.Item>
-                    <Form.Item
-                        name="scope"
-                        label={gLang('feedback.tagLibrary.scope')}
-                        initialValue="PUBLIC"
-                        rules={[
-                            { required: true, message: gLang('feedback.tagLibrary.scopeRequired') },
-                        ]}
-                    >
-                        <Select
-                            options={[
-                                { value: 'PUBLIC', label: gLang('feedback.publicTag') },
-                                { value: 'INTERNAL', label: gLang('feedback.internalTag') },
-                                { value: 'DEVELOPER', label: gLang('feedback.developerTag') },
-                                { value: 'PROGRESS', label: gLang('feedback.tagLibrary.progressScope') },
-                            ]}
+                    {total > pageSize && (
+                        <Pagination
+                            current={page}
+                            pageSize={pageSize}
+                            total={total}
+                            onChange={nextPage => setPage(nextPage)}
                         />
-                    </Form.Item>
-                    <Form.Item name="aliasOfTagId" label={gLang('feedback.tagLibrary.aliasOf')}>
-                        <FeedbackTagAliasSelect
-                            scope={createScope}
-                            value={createAliasOfTagId ?? null}
-                            onChange={value => createForm.setFieldValue('aliasOfTagId', value)}
-                        />
-                    </Form.Item>
-                    <Button type="primary" htmlType="submit" loading={submitting}>
-                        {gLang('common.create')}
-                    </Button>
-                </Form>
-            </Modal>
+                    )}
+                </Space>
 
-            <Modal
-                title={gLang('feedback.editTag')}
-                open={Boolean(editingTag)}
-                onCancel={() => {
-                    setEditingTag(null);
-                    editForm.resetFields();
-                }}
-                footer={null}
-                destroyOnHidden
-            >
-                <Form
-                    form={editForm}
-                    layout="vertical"
-                    onFinish={values =>
-                        editingTag
-                            ? patchTag(editingTag.id, {
-                                  name: values.name,
-                                  status: values.status,
-                                  aliasOfTagId: values.aliasOfTagId ?? null,
-                              })
-                            : Promise.resolve()
-                    }
+                <ResponsiveModal
+                    size="standard"
+                    title={gLang('feedback.tagLibrary.createTitle')}
+                    open={createOpen}
+                    onCancel={() => {
+                        setCreateOpen(false);
+                        createForm.resetFields();
+                    }}
+                    onOk={() => createForm.submit()}
+                    okText={gLang('common.create')}
+                    cancelText={gLang('cancel')}
+                    confirmLoading={submitting}
                 >
-                    <Form.Item
-                        name="name"
-                        label={gLang('feedback.tagLibrary.tagName')}
-                        rules={[
-                            {
-                                required: true,
-                                message: gLang('feedback.tagLibrary.tagNameRequired'),
-                            },
-                        ]}
+                    <Form
+                        preserve={false}
+                        form={createForm}
+                        layout="vertical"
+                        onFinish={handleCreate}
                     >
-                        <Input maxLength={64} />
-                    </Form.Item>
-                    <Form.Item
-                        name="status"
-                        label={gLang('feedback.tagLibrary.status')}
-                        rules={[
-                            {
-                                required: true,
-                                message: gLang('feedback.tagLibrary.statusRequired'),
-                            },
-                        ]}
+                        <Form.Item
+                            name="name"
+                            label={gLang('feedback.tagLibrary.tagName')}
+                            rules={[
+                                {
+                                    required: true,
+                                    message: gLang('feedback.tagLibrary.tagNameRequired'),
+                                },
+                            ]}
+                        >
+                            <Input maxLength={64} />
+                        </Form.Item>
+                        <Form.Item
+                            name="scope"
+                            label={gLang('feedback.tagLibrary.scope')}
+                            initialValue="PUBLIC"
+                            rules={[
+                                {
+                                    required: true,
+                                    message: gLang('feedback.tagLibrary.scopeRequired'),
+                                },
+                            ]}
+                        >
+                            <Select
+                                options={[
+                                    { value: 'PUBLIC', label: gLang('feedback.publicTag') },
+                                    { value: 'INTERNAL', label: gLang('feedback.internalTag') },
+                                    { value: 'DEVELOPER', label: gLang('feedback.developerTag') },
+                                    {
+                                        value: 'PROGRESS',
+                                        label: gLang('feedback.tagLibrary.progressScope'),
+                                    },
+                                ]}
+                            />
+                        </Form.Item>
+                        <Form.Item name="aliasOfTagId" label={gLang('feedback.tagLibrary.aliasOf')}>
+                            <FeedbackTagAliasSelect
+                                scope={createScope}
+                                value={createAliasOfTagId ?? null}
+                                onChange={value => createForm.setFieldValue('aliasOfTagId', value)}
+                            />
+                        </Form.Item>
+                    </Form>
+                </ResponsiveModal>
+
+                <ResponsiveModal
+                    size="standard"
+                    title={gLang('feedback.editTag')}
+                    open={Boolean(editingTag)}
+                    onCancel={() => {
+                        setEditingTag(null);
+                        editForm.resetFields();
+                    }}
+                    onOk={() => editForm.submit()}
+                    okText={gLang('common.save')}
+                    cancelText={gLang('cancel')}
+                    confirmLoading={submitting}
+                >
+                    <Form
+                        preserve={false}
+                        form={editForm}
+                        layout="vertical"
+                        onFinish={values =>
+                            editingTag
+                                ? patchTag(editingTag.id, {
+                                      name: values.name,
+                                      status: values.status,
+                                      aliasOfTagId: values.aliasOfTagId ?? null,
+                                  })
+                                : Promise.resolve()
+                        }
+                    >
+                        <Form.Item
+                            name="name"
+                            label={gLang('feedback.tagLibrary.tagName')}
+                            rules={[
+                                {
+                                    required: true,
+                                    message: gLang('feedback.tagLibrary.tagNameRequired'),
+                                },
+                            ]}
+                        >
+                            <Input maxLength={64} />
+                        </Form.Item>
+                        <Form.Item
+                            name="status"
+                            label={gLang('feedback.tagLibrary.status')}
+                            rules={[
+                                {
+                                    required: true,
+                                    message: gLang('feedback.tagLibrary.statusRequired'),
+                                },
+                            ]}
                         >
                             <Select
                                 options={[
                                     { value: 'ACTIVE', label: gLang('feedback.tagLibrary.active') },
-                                    { value: 'ARCHIVED', label: gLang('feedback.tagLibrary.archived') },
+                                    {
+                                        value: 'ARCHIVED',
+                                        label: gLang('feedback.tagLibrary.archived'),
+                                    },
                                 ]}
                             />
                         </Form.Item>
-                    <Form.Item label={gLang('feedback.tagLibrary.aliasOf')} name="aliasOfTagId">
-                        <FeedbackTagAliasSelect
-                            scope={editingTag?.scope}
-                            value={editAliasOfTagId ?? null}
-                            excludeId={editingTag?.id}
-                            onChange={value => editForm.setFieldValue('aliasOfTagId', value)}
-                            disabled={!editingTag}
-                        />
-                    </Form.Item>
-                    <Button type="primary" htmlType="submit" loading={submitting}>
-                        {gLang('common.save')}
-                    </Button>
-                </Form>
-            </Modal>
-        </Space>
+                        <Form.Item label={gLang('feedback.tagLibrary.aliasOf')} name="aliasOfTagId">
+                            <FeedbackTagAliasSelect
+                                scope={editingTag?.scope}
+                                value={editAliasOfTagId ?? null}
+                                excludeId={editingTag?.id}
+                                onChange={value => editForm.setFieldValue('aliasOfTagId', value)}
+                                disabled={!editingTag}
+                            />
+                        </Form.Item>
+                    </Form>
+                </ResponsiveModal>
+            </Space>
+        </AdminPage>
     );
 };
 

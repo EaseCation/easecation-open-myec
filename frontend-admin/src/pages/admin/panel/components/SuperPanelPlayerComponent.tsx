@@ -1,7 +1,7 @@
 // 超级面板组件
-import { Button, Col, ConfigProvider, message, Modal, Row, Statistic, Tabs, TabsProps } from 'antd';
+import { App, Button, Col, ConfigProvider, Row, Statistic, Tabs } from 'antd';
+import type { TabsProps } from 'antd';
 import React, { useEffect, useState } from 'react';
-import axiosInstance from '@common/axiosConfig';
 import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
 import dayjs from 'dayjs';
@@ -29,6 +29,7 @@ import {
 import { usePlayerBasicCache } from '@common/hooks/usePlayerBasicCache';
 import { GiftVipTab } from './SuperPanelPlayer/GiftVipTab';
 import OverwatchModal from '../../../../components/OverwatchModal';
+import { ResponsiveDrawer } from '@common/components/Overlay';
 
 interface Props {
     ecid: string;
@@ -91,7 +92,7 @@ const SuperPanelPlayerComponent = ({
         dayjs(),
     ]);
 
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
     const [previewTid, setPreviewTid] = React.useState<number | null>(null);
     const [overwatchModalVisible, setOverwatchModalVisible] = useState(false);
     const [overwatchRecordId, setOverwatchRecordId] = useState<number | null>(null);
@@ -236,7 +237,13 @@ const SuperPanelPlayerComponent = ({
                         method: 'GET',
                         data: { ecid: ecid },
                         setData: rep => setPlayerChatHistory(rep.data),
-                    }).then(() => setSpinningChat(false));
+                    })
+                        .catch(error => {
+                            if (error?.response?.status === 503) {
+                                messageApi.warning(gLang('superPanel.title.chatUnavailable'));
+                            }
+                        })
+                        .finally(() => setSpinningChat(false));
                 }
                 break;
             case 'mail':
@@ -374,14 +381,16 @@ const SuperPanelPlayerComponent = ({
         {
             key: 'mail',
             label: gLang('superPanel.tab.mail'),
-            children: <MailTab
-                playerMailHistory={playerMailHistory}
-                spinningMail={spinningMail}
-                onDeleteMail={async (idmail) => {
-                    await axiosInstance.delete(`/ec/mail/${idmail}`);
-                    setPlayerMailHistory(prev => prev?.filter(m => m.idmail !== idmail));
-                }}
-            />,
+            children: (
+                <MailTab
+                    playerMailHistory={playerMailHistory}
+                    spinningMail={spinningMail}
+                    onDeleteMail={async idmail => {
+                        await fetchData({ url: `/ec/mail/${idmail}`, method: 'DELETE' });
+                        setPlayerMailHistory(prev => prev?.filter(m => m.idmail !== idmail));
+                    }}
+                />
+            ),
         },
         {
             key: 'giftVip',
@@ -394,7 +403,6 @@ const SuperPanelPlayerComponent = ({
 
     return (
         <div style={{ display: 'flex', height: '100%', flexDirection: 'column' }}>
-            {contextHolder}
             <Row>
                 <Col span={14}>
                     <Statistic
@@ -405,6 +413,7 @@ const SuperPanelPlayerComponent = ({
                                 : gLang('loading')
                         }
                         value={playerBasic?.name}
+                        formatter={value => value}
                         style={{ marginTop: '-5px' }}
                     />
                 </Col>
@@ -416,17 +425,20 @@ const SuperPanelPlayerComponent = ({
                                 const ecidToUse = playerBasic?.ecid ?? ecid;
                                 if (!ecidToUse) return;
                                 try {
-                                    const res = await axiosInstance.get<{
+                                    const res = await fetchData<{
                                         EPF_code?: number;
                                         url?: string;
                                         EPF_description?: string;
-                                    }>('/user/console-player-url', { params: { ecid: ecidToUse } });
-                                    if (res.data?.EPF_code === 200 && res.data?.url) {
-                                        window.open(res.data.url, '_blank');
+                                    }>({
+                                        url: '/user/console-player-url',
+                                        method: 'GET',
+                                        data: { ecid: ecidToUse },
+                                    });
+                                    if (res.EPF_code === 200 && res.url) {
+                                        window.open(res.url, '_blank');
                                     } else {
                                         messageApi.error(
-                                            res.data?.EPF_description ??
-                                                gLang('crossDomain.switchFailed')
+                                            res.EPF_description ?? gLang('crossDomain.switchFailed')
                                         );
                                     }
                                 } catch (err: unknown) {
@@ -456,9 +468,7 @@ const SuperPanelPlayerComponent = ({
                         Alert: {
                             withDescriptionPadding: '10px 10px 3px 15px',
                         },
-                        Card: {
-                            /* 这里是你的组件 token */
-                        },
+                        Card: {/* 这里是你的组件 token */},
                     },
                 }}
             >
@@ -472,14 +482,15 @@ const SuperPanelPlayerComponent = ({
             </ConfigProvider>
 
             {/*查看工单详情*/}
-            <Modal
+            <ResponsiveDrawer
+                size="large"
                 title={gLang('superPanel.currentViewingTid') + previewTid}
                 open={previewTid !== null}
-                onCancel={() => setPreviewTid(null)}
+                onClose={() => setPreviewTid(null)}
                 footer={null}
             >
                 <TicketDetailComponent ticket={ticket} isAdmin={true} />
-            </Modal>
+            </ResponsiveDrawer>
 
             {/*OverwatchModal*/}
             <OverwatchModal

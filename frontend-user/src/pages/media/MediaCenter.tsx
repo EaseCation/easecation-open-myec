@@ -1,12 +1,5 @@
-import { useEffect, useMemo, useState, type ComponentType, type CSSProperties, type FC } from 'react';
-import {
-    Badge,
-    Button,
-    Grid,
-    Modal,
-    Skeleton,
-    Space,
-} from 'antd';
+import { useEffect, useState, type ComponentType, type CSSProperties, type FC } from 'react';
+import { App, Badge, Button, Grid, Modal, Space } from 'antd';
 import {
     ClusterOutlined,
     CalendarOutlined,
@@ -14,7 +7,6 @@ import {
     LinkOutlined,
     NumberOutlined,
     QqOutlined,
-    SafetyCertificateOutlined,
     UserOutlined,
 } from '@ant-design/icons';
 import { fetchData } from '@common/axiosConfig';
@@ -24,36 +16,16 @@ import MediaApplyTicket from './components/media-ticket/MediaApplyTicket';
 import MonthlyReviewTicket from './components/media-ticket/MonthlyReviewTicket';
 import RebindingTicket from './components/media-ticket/RebindingTicket';
 import { gLang } from '@common/language';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router';
 import { IoDocumentText } from 'react-icons/io5';
 import { RiAccountCircleFill, RiShoppingBag3Fill } from 'react-icons/ri';
 import { FaBilibili } from 'react-icons/fa6';
-import Wrapper from '@common/components/Wrapper/Wrapper';
 import ErrorDisplay from '../../components/ErrorDisplay';
 import usePageTitle from '@common/hooks/usePageTitle';
 import { useTheme } from '@common/contexts/ThemeContext';
 import dayjs from 'dayjs';
 import styles from './MediaCenter.module.css';
-
-const fadeInUpAnimation = `
-@keyframes fadeInUp {
-    from {
-        opacity: 0;
-        transform: translateY(12px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-`;
-
-if (typeof document !== 'undefined' && !document.getElementById('fadeInUpAnimation')) {
-    const style = document.createElement('style');
-    style.id = 'fadeInUpAnimation';
-    style.innerHTML = fadeInUpAnimation;
-    document.head.appendChild(style);
-}
+import { buildEnterMotionStyle } from '@common/utils/motion';
 
 const { useBreakpoint } = Grid;
 const CONSOLE_BACKGROUND_POOL = [
@@ -64,29 +36,40 @@ const CONSOLE_BACKGROUND_POOL = [
     '/image/media/backgrounds/mw.png',
     '/image/media/backgrounds/pit.png',
 ];
+type DashboardPhase = 'closed' | 'opening' | 'open' | 'closing';
 
-interface HoloNodeProps {
+interface ActionCardBaseProps {
     title: string;
     icon: ComponentType<{ style?: CSSProperties }>;
-    onClick: () => void;
-    floatDelayMs?: number;
+    order?: number;
 }
 
-const HoloNode: FC<HoloNodeProps> = ({ title, icon, onClick, floatDelayMs = 0 }) => {
+type ActionCardProps = ActionCardBaseProps &
+    ({ to: string; onClick?: never } | { onClick: () => void; to?: never });
+
+const ActionCard: FC<ActionCardProps> = props => {
+    const { title, icon, order = 0 } = props;
     const IconComp = icon;
-    return (
-        <button
-            type="button"
-            className={styles.holoNode}
-            style={{
-                ['--float-delay' as any]: `${floatDelayMs}ms`,
-            }}
-            onClick={onClick}
-        >
-            <span className={styles.holoNodeIcon}>
-                <IconComp style={{ fontSize: 23, color: '#bff5ff' }} />
-            </span>
-            <span className={styles.holoNodeTitle}>{title}</span>
+    const content = (
+        <>
+            <div className={styles.actionIcon}>
+                <IconComp aria-hidden="true" />
+            </div>
+            <div className={styles.actionTitle}>{title}</div>
+        </>
+    );
+    const style = buildEnterMotionStyle(order, {
+        durationVar: 'var(--motion-duration-emphasis)',
+        staggerVar: 'var(--motion-stagger-normal)',
+    });
+
+    return props.to !== undefined ? (
+        <Link className={styles.actionCard} style={style} to={props.to}>
+            {content}
+        </Link>
+    ) : (
+        <button className={styles.actionCard} style={style} type="button" onClick={props.onClick}>
+            {content}
         </button>
     );
 };
@@ -95,41 +78,33 @@ const MediaCenter = () => {
     usePageTitle();
 
     const navigate = useNavigate();
-    const location = useLocation();
+    const { modal } = App.useApp();
     const screens = useBreakpoint();
-    const { isDark } = useTheme();
     const isMobile = !screens.md;
-    const isTablet = !!screens.md && !screens.xl;
+    // 控制台主题跟随全局亮/暗模式（加载、错误与主界面一致）
+    const { isDark } = useTheme();
+    const consoleThemeClass = isDark ? styles.themeDark : styles.themeLight;
     const [selectedBackground, setSelectedBackground] = useState<string>('');
-
-    const isFirstVisitAfterLogin = useMemo(() => {
-        const hasShownAnimation = sessionStorage.getItem('mediaAnimationShown');
-        const isFromLogin =
-            document.referrer.includes('/login') ||
-            document.referrer.includes('/login/callback') ||
-            location.state?.fromLogin === true;
-
-        if (isFromLogin && !hasShownAnimation) {
-            sessionStorage.setItem('mediaAnimationShown', 'true');
-            return true;
-        }
-        return false;
-    }, [location.state]);
-
-    const animationDelay = isFirstVisitAfterLogin ? 0.1 : 0.02;
 
     const [isLoading, setIsLoading] = useState(true);
     const [isApplyModalOpen, setIsApplyModalOpen] = useState(false);
     const [isMonthModalOpen, setIsMonthModalOpen] = useState(false);
     const [updateECID, setUpdateECID] = useState(false);
-    const [isInfoModalOpen, setIsInfoModalOpen] = useState(false);
     const [isGroupModalOpen, setIsGroupModalOpen] = useState(false);
-    const [isConsoleExpanded, setIsConsoleExpanded] = useState(false);
+    const [dashboardPhase, setDashboardPhase] = useState<DashboardPhase>('closed');
     const [chooseGameList, setChooseGameList] = useState<TicketAccount[]>([]);
     const [ECID, setECID] = useState<string>('');
     const [mediaData, setMediaData] = useState<MediaListData>();
     const [groupData, setGroupData] = useState<any>(null);
     const [error, setError] = useState<boolean>(false);
+    const isConsoleExpanded = dashboardPhase === 'opening' || dashboardPhase === 'open';
+    const isDashboardMounted = dashboardPhase !== 'closed';
+
+    const toggleDashboard = () => {
+        setDashboardPhase(current =>
+            current === 'closed' || current === 'closing' ? 'opening' : 'closing'
+        );
+    };
 
     const fetchMediaData = () => {
         setIsLoading(true);
@@ -239,17 +214,28 @@ const MediaCenter = () => {
 
     if (isLoading) {
         return (
-            <Wrapper>
-                <Skeleton active paragraph={{ rows: 3 }} title={false} />
-            </Wrapper>
+            <div
+                className={`${styles.consoleRoot} ${consoleThemeClass}`}
+                style={{ '--media-console-bg': `url('${selectedBackground}')` } as CSSProperties}
+            >
+                <div className={styles.loadingContainer}>
+                    <div className={styles.loadingRing}></div>
+                    <div className={styles.loadingText}>{gLang('mediaCenter.loadingText')}</div>
+                </div>
+            </div>
         );
     }
 
     if (error) {
         return (
-            <Wrapper>
-                <ErrorDisplay onRetry={fetchMediaData} />
-            </Wrapper>
+            <div
+                className={`${styles.consoleRoot} ${consoleThemeClass}`}
+                style={{ '--media-console-bg': `url('${selectedBackground}')` } as CSSProperties}
+            >
+                <div className={styles.errorContainer}>
+                    <ErrorDisplay onRetry={fetchMediaData} />
+                </div>
+            </div>
         );
     }
 
@@ -260,210 +246,241 @@ const MediaCenter = () => {
         ? dayjs(mediaData.media.lastReviewed).format('YYYY-MM-DD')
         : gLang('notReviewed');
 
-    let cardIndex = 0;
-
     const canShowExcellentGroup = mediaData?.media?.status === MediaStatus.ExcellentCreator;
     const isExcellentCreator = mediaData?.media?.status === MediaStatus.ExcellentCreator;
     const permissionLabel = isExcellentCreator
         ? gLang('mediaCenter.excellentMonthPermissionLabel')
         : gLang('mediaCenter.shopMonthPermissionLabel');
-    const isPermissionStatus = [
-        MediaStatus.ActiveCreator,
-        MediaStatus.ExcellentCreator,
-    ].includes((mediaData?.media?.status ?? -1) as MediaStatus);
+    const isPermissionStatus = [MediaStatus.ActiveCreator, MediaStatus.ExcellentCreator].includes(
+        (mediaData?.media?.status ?? -1) as MediaStatus
+    );
     const hasExpireDate = !!mediaData?.media?.expireDate;
     const notExpired = hasExpireDate
         ? dayjs(mediaData?.media?.expireDate).isAfter(dayjs().endOf('day'))
         : true;
     const hasMonthlyPermission = isPermissionStatus && notExpired;
-    const holoLines = isTablet
-        ? [
-              { x1: 225, y1: 318, x2: 500, y2: 332 },
-              { x1: 500, y1: 332, x2: 566, y2: 185 },
-              { x1: 500, y1: 332, x2: 774, y2: 262 },
-              { x1: 500, y1: 332, x2: 772, y2: 418 },
-              { x1: 500, y1: 332, x2: 390, y2: 468 },
-              { x1: 500, y1: 332, x2: 838, y2: 515 },
-          ]
-        : [
-              { x1: 214, y1: 315, x2: 500, y2: 330 },
-              { x1: 500, y1: 330, x2: 560, y2: 172 },
-              { x1: 500, y1: 330, x2: 788, y2: 248 },
-              { x1: 500, y1: 330, x2: 788, y2: 430 },
-              { x1: 500, y1: 330, x2: 388, y2: 468 },
-              { x1: 500, y1: 330, x2: 876, y2: 500 },
-          ];
+
+    const handleApplyEPointsClick = () => {
+        const mediaStatus = mediaData?.media?.status as MediaStatus | undefined;
+        const canShowMonthlyAudit = () => {
+            if (!mediaStatus) return false;
+            return [
+                MediaStatus.ExpiredCreator,
+                MediaStatus.ActiveCreator,
+                MediaStatus.ExcellentCreator,
+            ].includes(mediaStatus);
+        };
+
+        if (mediaData?.is_media_member || canShowMonthlyAudit()) {
+            setIsMonthModalOpen(true);
+            return;
+        }
+
+        if (mediaStatus === MediaStatus.PendingReview || mediaData?.can_submit_ticket === false) {
+            modal.warning({
+                title: gLang('mediaAction.certInProgress'),
+                content: gLang('mediaAction.checkTicketProgress'),
+                okText: gLang('confirm'),
+                cancelText: gLang('cancel'),
+                onOk: () => navigate('/ticket'),
+            });
+            return;
+        }
+
+        setIsApplyModalOpen(true);
+    };
 
     return (
-        <Wrapper
-            maxWidth={9999}
-            style={{ maxWidth: '100%', margin: 0 }}
-        >
+        <>
             <div
-                className={styles.pageFullBackground}
-                style={
-                    {
-                        '--media-console-page-bg': `url('${selectedBackground}')`,
-                    } as CSSProperties
-                }
-            />
-            <div
-                className={`${styles.consoleRoot} ${isDark ? styles.themeDark : styles.themeLight}`}
+                className={`${styles.consoleRoot} ${consoleThemeClass}`}
                 style={
                     {
                         '--media-console-bg': `url('${selectedBackground}')`,
                     } as CSSProperties
                 }
             >
-                <div
-                    className={styles.consoleHeader}
-                    style={{
-                        opacity: 0,
-                        animation: `fadeInUp 0.55s ease ${cardIndex++ * animationDelay}s forwards`,
-                    }}
-                >
-                    <div className={styles.consoleTitleCn}>{gLang('mediaCenter.title')}</div>
-                    <div className={styles.consoleTitleEn}>{gLang('mediaCenter.nextGenConsole')}</div>
+                <div className={styles.consoleHeader}>
+                    <h1 className={styles.consoleTitleCn}>{gLang('mediaCenter.title')}</h1>
+                    <div className={styles.consoleTitleEn}>
+                        {gLang('mediaCenter.nextGenConsole')}
+                    </div>
                 </div>
 
-                <div className={styles.holoStage}>
-                    <svg
-                        className={`${styles.holoLinkLayer} ${isConsoleExpanded ? styles.nodeVisible : styles.nodeHidden}`}
-                        viewBox="0 0 1000 620"
-                        preserveAspectRatio="none"
-                    >
-                        {holoLines.map((line, index) => (
-                            <line
-                                key={index}
-                                x1={line.x1}
-                                y1={line.y1}
-                                x2={line.x2}
-                                y2={line.y2}
-                                style={
-                                    {
-                                        ['--line-delay' as any]: `${index * 70}ms`,
-                                    } as CSSProperties
-                                }
-                            />
-                        ))}
-                    </svg>
+                <div className={styles.ePointCrystal}>
+                    <div className={styles.crystalValue}>{mediaData?.media?.EBalance ?? 0}</div>
+                    <div className={styles.crystalLabel}>{gLang('mediaUser.EBalance')}</div>
+                </div>
 
+                <div className={styles.consoleContent}>
                     <div
-                        className={`${styles.ePointCrystal} ${isConsoleExpanded ? styles.nodeVisible : styles.nodeHidden}`}
-                        style={{
-                            animation: isConsoleExpanded
-                                ? `fadeInUp 0.55s ease ${cardIndex++ * animationDelay}s forwards`
-                                : undefined,
-                        }}
-                    >
-                        <div className={styles.crystalValue}>{mediaData?.media?.EBalance ?? 0}</div>
-                        <div className={styles.crystalLabel}>{gLang('mediaUser.EBalance')}</div>
-                    </div>
-
-                    <div
-                        className={styles.mascotZone}
-                        style={{
-                            opacity: 0,
-                            animation: `fadeInUp 0.55s ease ${cardIndex++ * animationDelay}s forwards`,
-                        }}
+                        className={`${styles.mascotCore} ${isConsoleExpanded ? styles.coreActive : ''}`}
                     >
                         <button
                             type="button"
-                            className={styles.mascotButton}
-                            onClick={() => setIsConsoleExpanded(value => !value)}
+                            className={styles.coreButton}
+                            onClick={toggleDashboard}
                             aria-label="open creator hologram"
+                            aria-expanded={isConsoleExpanded}
+                            aria-controls="media-hologram-dashboard"
                         >
-                            <span className={styles.ringOuter} />
-                            <span className={styles.ringInner} />
-                            <img src="/image/media-center.png" alt="" className={styles.mascotImage} />
+                            <div className={styles.coreRings}>
+                                <div className={styles.ringOuter} />
+                                <div className={styles.ringInner} />
+                            </div>
+                            <img
+                                src="/image/media-center.png"
+                                alt=""
+                                className={styles.mascotImg}
+                            />
                         </button>
-                        <div className={styles.holoHint}>
+                        <div className={styles.coreHint}>
                             {isConsoleExpanded
                                 ? gLang('mediaCenter.holoHintExpanded')
                                 : gLang('mediaCenter.holoHint')}
                         </div>
-                        {isConsoleExpanded && (
-                            <Button
-                                type="primary"
-                                className={styles.infoEntryButton}
-                                onClick={() => setIsInfoModalOpen(true)}
-                            >
-                                {gLang('mediaCenter.openHoloInfo')}
-                            </Button>
-                        )}
                     </div>
 
-                    <div
-                        className={`${styles.nodeSlot} ${styles.nodeTop} ${isConsoleExpanded ? styles.nodeVisible : styles.nodeHidden}`}
-                        style={{ ['--node-delay' as any]: '20ms' } as CSSProperties}
-                    >
-                        <HoloNode
-                            title={gLang('mediaList.lookGuidelines')}
-                            icon={IoDocumentText}
-                            floatDelayMs={0}
-                            onClick={() => navigate('/shop-guidelines')}
-                        />
-                    </div>
-                    <div
-                        className={`${styles.nodeSlot} ${styles.nodeRight} ${isConsoleExpanded ? styles.nodeVisible : styles.nodeHidden}`}
-                        style={{ ['--node-delay' as any]: '80ms' } as CSSProperties}
-                    >
-                        <HoloNode
-                            title={gLang('mediaCenter.shopTitle')}
-                            icon={RiShoppingBag3Fill}
-                            floatDelayMs={700}
-                            onClick={() => navigate('/media/shop')}
-                        />
-                    </div>
-                    <div
-                        className={`${styles.nodeSlot} ${styles.nodeBottomRight} ${isConsoleExpanded ? styles.nodeVisible : styles.nodeHidden}`}
-                        style={{ ['--node-delay' as any]: '130ms' } as CSSProperties}
-                    >
-                        <HoloNode
-                            title={gLang('mediaAction.applyEPoints')}
-                            icon={FaBilibili}
-                            floatDelayMs={1200}
-                            onClick={() => {
-                                const canShowMonthlyAudit = () => {
-                                    if (!mediaData?.media?.status) return false;
-                                    return [
-                                        MediaStatus.ExpiredCreator,
-                                        MediaStatus.ActiveCreator,
-                                        MediaStatus.ExcellentCreator,
-                                    ].includes(mediaData.media.status as MediaStatus);
-                                };
-                                if (mediaData?.is_media_member || canShowMonthlyAudit()) {
-                                    setIsMonthModalOpen(true);
-                                } else {
-                                    setIsApplyModalOpen(true);
-                                }
+                    {isDashboardMounted && (
+                        <div
+                            id="media-hologram-dashboard"
+                            className={`${styles.hologramDashboard} ${
+                                dashboardPhase === 'closing'
+                                    ? styles.dashboardLeaving
+                                    : styles.dashboardEntering
+                            }`}
+                            aria-hidden={dashboardPhase === 'closing'}
+                            onAnimationEnd={event => {
+                                if (event.target !== event.currentTarget) return;
+                                setDashboardPhase(current => {
+                                    if (current === 'opening') return 'open';
+                                    if (current === 'closing') return 'closed';
+                                    return current;
+                                });
                             }}
-                        />
-                    </div>
-                    <div
-                        className={`${styles.nodeSlot} ${styles.nodeBottomLeft} ${isConsoleExpanded ? styles.nodeVisible : styles.nodeHidden}`}
-                        style={{ ['--node-delay' as any]: '180ms' } as CSSProperties}
-                    >
-                        <HoloNode
-                            title={gLang('mediaList.updateECIDTitle')}
-                            icon={RiAccountCircleFill}
-                            floatDelayMs={1600}
-                            onClick={() => setUpdateECID(true)}
-                        />
-                    </div>
+                        >
+                            <div className={styles.dashboardProfile}>
+                                <div className={styles.profileHeader}>
+                                    <div className={styles.profileName}>
+                                        {mediaData?.media?.ECID || gLang('mediaCenter.title')}
+                                    </div>
+                                    <Badge
+                                        status={hasMonthlyPermission ? 'success' : 'default'}
+                                        text={
+                                            <span
+                                                style={{
+                                                    color: hasMonthlyPermission
+                                                        ? '#6ff5a2'
+                                                        : '#a0aabf',
+                                                    fontWeight: 600,
+                                                }}
+                                            >
+                                                {hasMonthlyPermission
+                                                    ? permissionLabel +
+                                                      ' ' +
+                                                      gLang('mediaCenter.permissionYes')
+                                                    : permissionLabel +
+                                                      ' ' +
+                                                      gLang('mediaCenter.permissionNo')}
+                                            </span>
+                                        }
+                                    />
+                                </div>
 
-                    <div
-                        className={`${styles.nodeSlot} ${styles.nodeGroup} ${isConsoleExpanded ? styles.nodeVisible : styles.nodeHidden}`}
-                        style={{ ['--node-delay' as any]: '230ms' } as CSSProperties}
-                    >
-                        <HoloNode
-                            title={gLang('mediaCenter.groupApplyNode')}
-                            icon={ClusterOutlined}
-                            floatDelayMs={2200}
-                            onClick={() => setIsGroupModalOpen(true)}
-                        />
-                    </div>
+                                <div className={styles.infoList}>
+                                    <div className={styles.infoRow}>
+                                        <div className={styles.infoKey}>
+                                            <NumberOutlined /> {gLang('mediaUser.id')}
+                                        </div>
+                                        <div className={styles.infoValue}>
+                                            {mediaData?.media?.id || 'N/A'}
+                                        </div>
+                                    </div>
+                                    <div className={styles.infoRow}>
+                                        <div className={styles.infoKey}>
+                                            <QqOutlined /> {gLang('mediaUser.QQNumber')}
+                                        </div>
+                                        <div className={styles.infoValue}>
+                                            {mediaData?.media?.QQNumber || gLang('unbound')}
+                                        </div>
+                                    </div>
+                                    <div className={styles.infoRow}>
+                                        <div className={styles.infoKey}>
+                                            <CalendarOutlined /> {gLang('mediaUser.expireDate')}
+                                        </div>
+                                        <div className={styles.infoValue}>{expireDateText}</div>
+                                    </div>
+                                    <div className={styles.infoRow}>
+                                        <div className={styles.infoKey}>
+                                            <UserOutlined /> {gLang('mediaUser.ECID')}
+                                        </div>
+                                        <div className={styles.infoValue}>
+                                            {mediaData?.media?.ECID || 'N/A'}
+                                        </div>
+                                    </div>
+                                    <div className={styles.infoRow}>
+                                        <div className={styles.infoKey}>
+                                            <FieldTimeOutlined /> {gLang('mediaUser.lastReviewed')}
+                                        </div>
+                                        <div className={styles.infoValue}>{lastReviewedText}</div>
+                                    </div>
+                                    <div className={styles.infoRow}>
+                                        <div className={styles.infoKey}>
+                                            <LinkOutlined /> {gLang('mediaUser.link')}
+                                        </div>
+                                        <div className={styles.infoValue}>
+                                            {mediaData?.media?.link ? (
+                                                <Button
+                                                    type="link"
+                                                    href={mediaData.media.link}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className={styles.infoLink}
+                                                >
+                                                    {gLang('viewLink')}
+                                                </Button>
+                                            ) : (
+                                                'N/A'
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
 
+                            <div className={styles.dashboardActions}>
+                                <ActionCard
+                                    title={gLang('mediaList.lookGuidelines')}
+                                    icon={IoDocumentText}
+                                    order={0}
+                                    to="/shop-guidelines"
+                                />
+                                <ActionCard
+                                    title={gLang('mediaCenter.shopTitle')}
+                                    icon={RiShoppingBag3Fill}
+                                    order={1}
+                                    to="/media/shop"
+                                />
+                                <ActionCard
+                                    title={gLang('mediaAction.applyEPoints')}
+                                    icon={FaBilibili}
+                                    order={2}
+                                    onClick={handleApplyEPointsClick}
+                                />
+                                <ActionCard
+                                    title={gLang('mediaList.updateECIDTitle')}
+                                    icon={RiAccountCircleFill}
+                                    order={3}
+                                    onClick={() => setUpdateECID(true)}
+                                />
+                                <ActionCard
+                                    title={gLang('mediaCenter.groupApplyNode')}
+                                    icon={ClusterOutlined}
+                                    order={4}
+                                    onClick={() => setIsGroupModalOpen(true)}
+                                />
+                            </div>
+                        </div>
+                    )}
                 </div>
             </div>
 
@@ -473,34 +490,28 @@ const MediaCenter = () => {
                 footer={null}
                 width={isMobile ? '100vw' : 560}
                 centered={!isMobile}
-                className={`${isMobile ? styles.holoModalMobile : styles.holoModalDesktop} ${
-                    isDark ? styles.infoModalDark : styles.infoModalLight
-                }`}
-                style={
-                    isMobile
-                        ? {
-                              top: 0,
-                              maxWidth: '100vw',
-                              paddingBottom: 0,
-                          }
-                        : undefined
-                }
+                className={`${isMobile ? styles.holoModalMobile : styles.holoModalDesktop}`}
+                style={isMobile ? { top: 0, maxWidth: '100vw', paddingBottom: 0 } : undefined}
                 styles={{
                     header: {
-                        background: 'linear-gradient(135deg, #29135f 0%, #4529a4 100%)',
-                        borderBottom: '1px solid rgba(255,255,255,0.08)',
-                        marginBottom: 0,
+                        background: 'transparent',
+                        borderBottom: '1px solid rgba(255,255,255,0.1)',
+                        marginBottom: 16,
                     },
-                    body: {
-                        padding: isMobile ? '16px 14px 24px' : '18px 20px 22px',
-                    },
+                    body: { padding: isMobile ? '16px 14px 24px' : '18px 20px 22px' },
                 }}
-                title={<span className={styles.modalTitle}>{gLang('mediaCenter.groupModalTitle')}</span>}
+                title={
+                    <span className={styles.modalTitle}>
+                        {gLang('mediaCenter.groupModalTitle')}
+                    </span>
+                }
             >
                 <Space direction="vertical" size={12} style={{ width: '100%' }}>
                     {(groupData?.shopgroup1 || groupData?.shopgroup2) && (
-                        <div className={styles.infoRow}>
-                            <div className={styles.infoKey}>{gLang('mediaCenter.joinGroupDesc')}</div>
+                        <div className={styles.infoRowGroup}>
+                            <div className={styles.infoKey}>
+                                {gLang('mediaCenter.joinGroupDesc')}
+                            </div>
                             <div className={styles.infoValue}>
                                 {groupData?.shopgroup1 && (
                                     <a
@@ -528,8 +539,10 @@ const MediaCenter = () => {
                     )}
 
                     {canShowExcellentGroup && groupData?.status3group && (
-                        <div className={styles.infoRow}>
-                            <div className={styles.infoKey}>{gLang('mediaCenter.joinstatus3groupDesc')}</div>
+                        <div className={styles.infoRowGroup}>
+                            <div className={styles.infoKey}>
+                                {gLang('mediaCenter.joinstatus3groupDesc')}
+                            </div>
                             <div className={styles.infoValue}>
                                 <a
                                     href={groupData.status3grouplink}
@@ -546,129 +559,12 @@ const MediaCenter = () => {
                     {!groupData?.shopgroup1 &&
                         !groupData?.shopgroup2 &&
                         !(canShowExcellentGroup && groupData?.status3group) && (
-                            <div className={styles.infoRow}>
-                                <div className={styles.infoKey}>{gLang('mediaCenter.groupNoData')}</div>
+                            <div className={styles.infoRowGroup}>
+                                <div className={styles.infoKey}>
+                                    {gLang('mediaCenter.groupNoData')}
+                                </div>
                             </div>
                         )}
-                </Space>
-            </Modal>
-
-            <Modal
-                open={isInfoModalOpen}
-                onCancel={() => setIsInfoModalOpen(false)}
-                footer={null}
-                width={isMobile ? '100vw' : '50vw'}
-                centered={!isMobile}
-                className={`${isMobile ? styles.holoModalMobile : styles.holoModalDesktop} ${
-                    isDark ? styles.infoModalDark : styles.infoModalLight
-                }`}
-                style={
-                    isMobile
-                        ? {
-                              top: 0,
-                              maxWidth: '100vw',
-                              paddingBottom: 0,
-                          }
-                        : undefined
-                }
-                styles={{
-                    header: {
-                        background: 'linear-gradient(135deg, #29135f 0%, #4529a4 100%)',
-                        borderBottom: '1px solid rgba(255,255,255,0.08)',
-                        marginBottom: 0,
-                    },
-                    body: {
-                        padding: isMobile ? '16px 14px 24px' : '18px 20px 22px',
-                    },
-                }}
-                title={
-                    <div className={styles.modalHeader}>
-                        <img src="/image/media-center.png" alt="" className={styles.modalMascot} />
-                        <span className={styles.modalTitle}>{gLang('mediaCenter.holoInfoTitle')}</span>
-                    </div>
-                }
-            >
-                <Space direction="vertical" size={12} style={{ width: '100%' }}>
-                    <div className={styles.infoRow}>
-                        <div className={styles.infoKey}>
-                            <SafetyCertificateOutlined />
-                            <span>{permissionLabel}</span>
-                        </div>
-                        <div className={styles.infoValue}>
-                            <Badge
-                                status={hasMonthlyPermission ? 'success' : 'default'}
-                                text={
-                                    <span className={styles.statusValue}>
-                                        {hasMonthlyPermission
-                                            ? gLang('mediaCenter.permissionYes')
-                                            : gLang('mediaCenter.permissionNo')}
-                                    </span>
-                                }
-                            />
-                        </div>
-                    </div>
-
-                    <div className={styles.infoRow}>
-                        <div className={styles.infoKey}>
-                            <NumberOutlined />
-                            <span>{gLang('mediaUser.id')}</span>
-                        </div>
-                        <div className={styles.infoValue}>{mediaData?.media?.id || 'N/A'}</div>
-                    </div>
-
-                    <div className={styles.infoRow}>
-                        <div className={styles.infoKey}>
-                            <QqOutlined />
-                            <span>{gLang('mediaUser.QQNumber')}</span>
-                        </div>
-                        <div className={styles.infoValue}>{mediaData?.media?.QQNumber || gLang('unbound')}</div>
-                    </div>
-
-                    <div className={styles.infoRow}>
-                        <div className={styles.infoKey}>
-                            <LinkOutlined />
-                            <span>{gLang('mediaUser.link')}</span>
-                        </div>
-                        <div className={styles.infoValue}>
-                            {mediaData?.media?.link ? (
-                                <Button
-                                    type="link"
-                                    href={mediaData.media.link}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className={styles.infoLink}
-                                >
-                                    {gLang('viewLink')}
-                                </Button>
-                            ) : (
-                                'N/A'
-                            )}
-                        </div>
-                    </div>
-
-                    <div className={styles.infoRow}>
-                        <div className={styles.infoKey}>
-                            <UserOutlined />
-                            <span>{gLang('mediaUser.ECID')}</span>
-                        </div>
-                        <div className={styles.infoValue}>{mediaData?.media?.ECID || 'N/A'}</div>
-                    </div>
-
-                    <div className={styles.infoRow}>
-                        <div className={styles.infoKey}>
-                            <CalendarOutlined />
-                            <span>{gLang('mediaUser.expireDate')}</span>
-                        </div>
-                        <div className={styles.infoValue}>{expireDateText}</div>
-                    </div>
-
-                    <div className={styles.infoRow}>
-                        <div className={styles.infoKey}>
-                            <FieldTimeOutlined />
-                            <span>{gLang('mediaUser.lastReviewed')}</span>
-                        </div>
-                        <div className={styles.infoValue}>{lastReviewedText}</div>
-                    </div>
                 </Space>
             </Modal>
 
@@ -691,7 +587,7 @@ const MediaCenter = () => {
                 ECID={ECID}
                 chooseGameList={chooseGameList}
             />
-        </Wrapper>
+        </>
     );
 };
 

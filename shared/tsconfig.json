@@ -2,7 +2,8 @@
     "extends": "../tsconfig.base.json",
     "compilerOptions": {
         "rootDir": ".",
-        "outDir": "dist"
+        "outDir": "dist",
+        "types": ["node"]
     },
     "include": ["constants", "types", "utils", "index.ts"],
     "references": []

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Button, Card, Checkbox, Modal, Space, Tag, Typography } from 'antd';
+import { App, Button, Card, Checkbox, Space, Tag, Typography } from 'antd';
 import { DeleteOutlined, TagsOutlined } from '@ant-design/icons';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { FeedbackAdminListItemDto } from '@ecuc/shared/types/ticket.types';
 import { ltransFeedbackStatusBarColor } from '@common/languageTrans';
 import { formatSmartTime } from '@common/components/TimeConverter';
@@ -33,7 +33,7 @@ const FeedbackListItem: React.FC<FeedbackListItemProps> = ({
     onRemove,
 }) => {
     const [removing, setRemoving] = useState(false);
-    const [modal, modalContextHolder] = Modal.useModal();
+    const { modal } = App.useApp();
     const isDarkMode = useDarkMode();
     const title = ticket.title.replace(/^反馈:\s*/, '');
     const replyCount = ticket.replyCount ?? 0;
@@ -50,6 +50,7 @@ const FeedbackListItem: React.FC<FeedbackListItemProps> = ({
             content: gLang('feedback.removeFromListConfirm'),
             okText: gLang('confirm'),
             cancelText: gLang('cancel'),
+            okButtonProps: { danger: true },
             onOk: async () => {
                 setRemoving(true);
                 try {
@@ -62,162 +63,165 @@ const FeedbackListItem: React.FC<FeedbackListItemProps> = ({
     };
 
     return (
-        <>
-            {modalContextHolder}
-            <Link to={to} style={{ textDecoration: 'none', display: 'block' }}>
-                <Card
-                    hoverable
-                    style={{
-                        borderRadius: 8,
-                        transition: 'all 0.3s ease',
-                        border: selected
-                            ? `2px solid ${highlightColor || '#1677ff'}`
-                            : `1px solid ${isDarkMode ? '#303030' : '#f0f0f0'}`,
-                        boxShadow: selected
-                            ? `0 0 0 2px ${highlightColor || '#1677ff'}30`
-                            : undefined,
-                        overflow: 'hidden',
-                    }}
-                    bodyStyle={{ padding: '10px 12px' }}
-                    onMouseEnter={event => {
-                        if (!selected) {
-                            event.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.15)';
-                            event.currentTarget.style.transform = 'translateY(-2px)';
-                        }
-                    }}
-                    onMouseLeave={event => {
-                        if (!selected) {
-                            event.currentTarget.style.boxShadow = '';
-                            event.currentTarget.style.transform = '';
-                        }
-                    }}
-                >
-                    <div style={{ display: 'flex', gap: 10, alignItems: 'stretch' }}>
-                        {showBar && (
+        <Link to={to} style={{ textDecoration: 'none', display: 'block' }}>
+            <Card
+                hoverable
+                style={{
+                    borderRadius: 8,
+                    transition:
+                        'border-color var(--motion-duration-fast) var(--motion-ease-standard), box-shadow var(--motion-duration-fast) var(--motion-ease-standard), transform var(--motion-duration-fast) var(--motion-ease-standard)',
+                    border: `1px solid ${
+                        selected ? highlightColor || '#1677ff' : isDarkMode ? '#303030' : '#f0f0f0'
+                    }`,
+                    boxShadow: selected
+                        ? `inset 0 0 0 1px ${highlightColor || '#1677ff'}, 0 0 0 2px ${
+                              highlightColor || '#1677ff'
+                          }30`
+                        : undefined,
+                    overflow: 'hidden',
+                }}
+                bodyStyle={{ padding: '10px 12px' }}
+                onMouseEnter={event => {
+                    if (!selected) {
+                        event.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.15)';
+                        event.currentTarget.style.transform = 'translateY(-2px)';
+                    }
+                }}
+                onMouseLeave={event => {
+                    if (!selected) {
+                        event.currentTarget.style.boxShadow = '';
+                        event.currentTarget.style.transform = '';
+                    }
+                }}
+            >
+                <div style={{ display: 'flex', gap: 10, alignItems: 'stretch' }}>
+                    {showBar && (
+                        <div
+                            style={{
+                                width: 3,
+                                borderRadius: 99,
+                                background: statusColor,
+                                flexShrink: 0,
+                                alignSelf: 'stretch',
+                            }}
+                        />
+                    )}
+
+                    <div style={{ display: 'flex', flex: 1, gap: 10, minWidth: 0 }}>
+                        {onCheckedChange && (
                             <div
-                                style={{
-                                    width: 3,
-                                    borderRadius: 99,
-                                    background: statusColor,
-                                    flexShrink: 0,
-                                    alignSelf: 'stretch',
+                                onClick={event => {
+                                    event.preventDefault();
+                                    event.stopPropagation();
                                 }}
-                            />
+                                style={{ paddingTop: 2 }}
+                            >
+                                <Checkbox
+                                    checked={checked}
+                                    onChange={event =>
+                                        onCheckedChange(ticket.tid, event.target.checked)
+                                    }
+                                />
+                            </div>
                         )}
 
-                        <div style={{ display: 'flex', flex: 1, gap: 10, minWidth: 0 }}>
-                            {onCheckedChange && (
-                                <div
-                                    onClick={event => {
-                                        event.preventDefault();
-                                        event.stopPropagation();
-                                    }}
-                                    style={{ paddingTop: 2 }}
-                                >
-                                    <Checkbox
-                                        checked={checked}
-                                        onChange={event =>
-                                            onCheckedChange(ticket.tid, event.target.checked)
-                                        }
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ marginBottom: 4, lineHeight: 1.5 }}>
+                                <Text strong style={{ fontSize: 'var(--ec-font-sm)' }}>
+                                    {title}
+                                </Text>
+                            </div>
+
+                            <div style={{ marginBottom: 4 }}>
+                                <Space size={[4, 4]} wrap>
+                                    <FeedbackTagGroup
+                                        publicTags={ticket.publicTags}
+                                        internalTags={ticket.internalTags}
+                                        showInternal
+                                    />
+                                    {ticket.feedbackType === 'BUG' ? (
+                                        <Tag color="red">{gLang('feedback.typeBug')}</Tag>
+                                    ) : (
+                                        <Tag color="green">{gLang('feedback.typeSuggestion')}</Tag>
+                                    )}
+                                    {ticket.isPoll && (
+                                        <Tag color="gold">{gLang('poll.feedbackTag')}</Tag>
+                                    )}
+                                </Space>
+                            </div>
+                            {(ticket.developerTags?.length > 0 || ticket.progressTag) && (
+                                <div style={{ marginBottom: 4 }}>
+                                    <FeedbackTagGroup
+                                        developerTags={ticket.developerTags}
+                                        progressTag={ticket.progressTag}
+                                        showDeveloper
+                                        showProgress
                                     />
                                 </div>
                             )}
 
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                                <div style={{ marginBottom: 4, lineHeight: 1.5 }}>
-                                    <Text strong style={{ fontSize: 14 }}>
-                                        {title}
+                            <Space wrap size="small" style={{ fontSize: 'var(--ec-font-xs)' }}>
+                                {ticket.create_time && (
+                                    <Text type="secondary">
+                                        {gLang('feedback.createdAt')}{' '}
+                                        {formatSmartTime(ticket.create_time)}
                                     </Text>
-                                </div>
-
-                                <div style={{ marginBottom: 4 }}>
-                                    <Space size={[4, 4]} wrap>
-                                        <FeedbackTagGroup
-                                            publicTags={ticket.publicTags}
-                                            internalTags={ticket.internalTags}
-                                            showInternal
-                                        />
-                                        {ticket.feedbackType === 'BUG' ? (
-                                            <Tag color="red">{gLang('feedback.typeBug')}</Tag>
-                                        ) : (
-                                            <Tag color="green">{gLang('feedback.typeSuggestion')}</Tag>
-                                        )}
-                                    </Space>
-                                </div>
-                                {(ticket.developerTags?.length > 0 || ticket.progressTag) && (
-                                    <div style={{ marginBottom: 4 }}>
-                                        <FeedbackTagGroup
-                                            developerTags={ticket.developerTags}
-                                            progressTag={ticket.progressTag}
-                                            showDeveloper
-                                            showProgress
-                                        />
-                                    </div>
                                 )}
-
-                                <Space wrap size="small" style={{ fontSize: 12 }}>
-                                    {ticket.create_time && (
+                                {replyCount > 0 && (
+                                    <>
+                                        {ticket.create_time && <Text type="secondary">·</Text>}
                                         <Text type="secondary">
-                                            {gLang('feedback.createdAt')}{' '}
-                                            {formatSmartTime(ticket.create_time)}
+                                            {gLang('feedback.reply').replace(
+                                                '{count}',
+                                                String(replyCount)
+                                            )}
                                         </Text>
-                                    )}
-                                    {replyCount > 0 && (
-                                        <>
-                                            {ticket.create_time && <Text type="secondary">·</Text>}
-                                            <Text type="secondary">
-                                                {gLang('feedback.reply').replace(
-                                                    '{count}',
-                                                    String(replyCount)
-                                                )}
-                                            </Text>
-                                        </>
-                                    )}
-                                    {lastReplyTime && lastReplyTime !== ticket.create_time && (
-                                        <>
-                                            <Text type="secondary">·</Text>
-                                            <Text type="secondary">
-                                                {gLang('feedback.lastReplyAt')}{' '}
-                                                {formatSmartTime(lastReplyTime)}
-                                            </Text>
-                                        </>
-                                    )}
-                                </Space>
-                            </div>
+                                    </>
+                                )}
+                                {lastReplyTime && lastReplyTime !== ticket.create_time && (
+                                    <>
+                                        <Text type="secondary">·</Text>
+                                        <Text type="secondary">
+                                            {gLang('feedback.lastReplyAt')}{' '}
+                                            {formatSmartTime(lastReplyTime)}
+                                        </Text>
+                                    </>
+                                )}
+                            </Space>
                         </div>
-
-                        <Space
-                            size={4}
-                            onClick={event => {
-                                event.preventDefault();
-                                event.stopPropagation();
-                            }}
-                        >
-                            {onEditTags && (
-                                <Button
-                                    type="text"
-                                    size="small"
-                                    icon={<TagsOutlined />}
-                                    onClick={() => onEditTags(ticket)}
-                                    title={gLang('feedback.editTag')}
-                                />
-                            )}
-                            {onRemove && (
-                                <Button
-                                    type="text"
-                                    danger
-                                    size="small"
-                                    icon={<DeleteOutlined />}
-                                    loading={removing}
-                                    onClick={handleRemove}
-                                    title={gLang('feedback.delete')}
-                                />
-                            )}
-                        </Space>
                     </div>
-                </Card>
-            </Link>
-        </>
+
+                    <Space
+                        size={4}
+                        onClick={event => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                        }}
+                    >
+                        {onEditTags && (
+                            <Button
+                                type="text"
+                                size="small"
+                                icon={<TagsOutlined />}
+                                onClick={() => onEditTags(ticket)}
+                                title={gLang('feedback.editTag')}
+                            />
+                        )}
+                        {onRemove && (
+                            <Button
+                                type="text"
+                                danger
+                                size="small"
+                                icon={<DeleteOutlined />}
+                                loading={removing}
+                                onClick={handleRemove}
+                                title={gLang('feedback.delete')}
+                            />
+                        )}
+                    </Space>
+                </div>
+            </Card>
+        </Link>
     );
 };
 

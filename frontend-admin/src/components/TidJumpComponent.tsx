@@ -1,10 +1,11 @@
 import { fetchData } from '@common/axiosConfig';
 import React, { useEffect, useState } from 'react';
 import TicketDetailComponent from './TicketDetailComponent';
-import { Button, Form, InputNumber, Modal, Spin } from 'antd';
+import { Button, Form, InputNumber, Spin } from 'antd';
 import { gLang } from '@common/language';
 import { SizeType } from 'antd/es/config-provider/SizeContext';
 import { Ticket } from '@ecuc/shared/types/ticket.types';
+import { ResponsiveDrawer, ResponsiveModal } from '@common/components/Overlay';
 
 const TidJumpComponent = ({
     type,
@@ -19,8 +20,7 @@ const TidJumpComponent = ({
 }) => {
     const [previewTid, setPreviewTid] = React.useState<number | null>(null);
     const [ticket, setTicket] = useState<Ticket | undefined>();
-    // 表单不禁用，保留简单 boolean 常量以免未使用变量报错
-    const isFormDisabled = false;
+    const [form] = Form.useForm();
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [spinning, setSpinning] = React.useState(false);
 
@@ -38,6 +38,7 @@ const TidJumpComponent = ({
                         data: { tid: previewTid },
                         setData: setTicket,
                         setSpin: setSpinning,
+                        config: { timeout: 20_000 },
                     });
                 } catch {
                     // 如果加载失败，确保清除数据并停止加载状态
@@ -80,24 +81,24 @@ const TidJumpComponent = ({
             >
                 {initialTid ? gLang('previewTid.preview') : gLang('previewTid.title')}
             </Button>
-            <Spin spinning={spinning} fullscreen />
-
-            <Modal
+            <ResponsiveModal
+                size="compact"
                 title={gLang('previewTid.title')}
                 open={isModalOpen}
-                footer={false}
                 onCancel={() => setIsModalOpen(false)}
-                // ensure modal is mounted to body and zIndex is below ticket detail modal
-                getContainer={() => document.body}
-                zIndex={1100}
+                onOk={() => form.submit()}
+                okText={gLang('previewTid.submit')}
+                cancelText={gLang('cancel')}
             >
                 <Form
+                    preserve={false}
+                    form={form}
                     name="basic"
                     onFinish={values => {
                         setPreviewTid(values.tid);
+                        setIsModalOpen(false);
                     }}
                     autoComplete="off"
-                    disabled={isFormDisabled}
                 >
                     <Form.Item
                         label={gLang('previewTid.tid')}
@@ -121,26 +122,19 @@ const TidJumpComponent = ({
                             } // 格式化显示为整数
                         />
                     </Form.Item>
-
-                    <Form.Item>
-                        <Button type="primary" htmlType="submit">
-                            {gLang('previewTid.submit')}
-                        </Button>
-                    </Form.Item>
                 </Form>
-            </Modal>
-            <Modal
+            </ResponsiveModal>
+            <ResponsiveDrawer
+                size="large"
                 title={gLang('superPanel.currentViewingTid') + previewTid}
                 open={previewTid !== null}
-                onCancel={() => setPreviewTid(null)}
-                footer={null}
-                // mount ticket detail modal on body and make sure it appears above other modals
-                getContainer={() => document.body}
-                zIndex={1200}
+                onClose={() => setPreviewTid(null)}
                 maskClosable={true}
             >
-                <TicketDetailComponent ticket={ticket} isAdmin={true} />
-            </Modal>
+                <Spin spinning={spinning}>
+                    <TicketDetailComponent ticket={ticket} isAdmin={true} />
+                </Spin>
+            </ResponsiveDrawer>
         </>
     );
 };

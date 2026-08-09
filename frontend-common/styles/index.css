@@ -1,11 +1,418 @@
 /* 基本样式 */
+:root {
+    --ec-radius-sm: 4px;
+    --ec-radius-md: 8px;
+    --ec-radius-lg: 12px;
+    --ec-radius-pill: 999px;
+    --ec-space-1: 4px;
+    --ec-space-2: 8px;
+    --ec-space-3: 12px;
+    --ec-space-4: 16px;
+    --ec-space-5: 24px;
+    --ec-space-6: 32px;
+    /* 字号档位：与 Ant Design fontSize token 对齐，普通页面只允许这六档 */
+    --ec-font-xs: 12px;
+    --ec-font-sm: 14px;
+    --ec-font-md: 16px;
+    --ec-font-lg: 20px;
+    --ec-font-xl: 24px;
+    --ec-font-2xl: 32px;
+    /*
+     * 全局无衬线字体栈：必须含中文字体，避免 Windows 在纯西文栈 / monospace 下回落到宋体。
+     * 普通页面与共享组件统一使用 var(--ec-font-sans)；已登记自定义体验可例外。
+     */
+    --ec-font-sans:
+        system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+        'Microsoft YaHei', 'Noto Sans SC', 'Source Han Sans SC', 'HarmonyOS Sans SC', 'MiSans',
+        'Helvetica Neue', Arial, sans-serif;
+    /* 层级 token：普通页面与共享组件只允许使用这五档，详见 DESIGN.md「层级（z-index）」 */
+    --ec-z-below: -1;
+    --ec-z-base: 0;
+    --ec-z-raised: 1;
+    --ec-z-front: 2;
+    --ec-z-sticky: 100;
+    /* 业务自定义浮层（无遮罩的跟随浮层，如提及下拉、悬浮预览）；遮罩/模态必须走 Ant Design */
+    --ec-z-popover: 1100;
+    /* 全屏沉浸层（如视频全屏播放），覆盖包括 Ant Design 弹层在内的所有内容 */
+    --ec-z-fullscreen: 2000;
+    /* 应用首屏、路由切换与整页加载共用画布，避免透明层露出浏览器默认底色。 */
+    --ec-app-canvas: #ffffff;
+    --ec-surface: #ffffff;
+    --ec-surface-alt: #fafafa;
+    --ec-surface-muted: #f5f5f5;
+    --ec-border: #e5e7eb;
+    --ec-text-primary: #1f1f1f;
+    --ec-text-secondary: #595959;
+    --ec-text-muted: #8c8c8c;
+    --ec-shadow-card: 0 1px 2px rgb(0 0 0 / 4%);
+    --ec-shadow-card-hover: 0 8px 24px rgb(0 0 0 / 10%);
+    --ec-entry-card-surface: #ffffff;
+    --ec-entry-card-hover: #f5f5f5;
+    --ec-entry-card-border: #e0e0e0;
+    --ec-entry-card-text: #1a1a1a;
+    --ec-entry-card-description: rgb(0 0 0 / 60%);
+    --ec-guide-border: #ffe7ba;
+    --ec-guide-background: linear-gradient(135deg, #fff7e6 0%, #f6ffed 55%, #f0f5ff 100%);
+    --ec-guide-step-border: #f0f0f0;
+    --ec-guide-step-background: rgb(255 255 255 / 80%);
+    --motion-duration-instant: 0ms;
+    --motion-duration-fast: 160ms;
+    --motion-duration-normal: 240ms;
+    --motion-duration-emphasis: 420ms;
+    --motion-duration-slow: 560ms;
+    --motion-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+    --motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+    --motion-ease-gentle: ease-in-out;
+    --motion-distance-xs: 6px;
+    --motion-distance-sm: 10px;
+    --motion-distance-md: 16px;
+    --motion-stagger-tight: 30ms;
+    --motion-stagger-normal: 50ms;
+    --motion-stagger-relaxed: 80ms;
+}
+
+html[data-theme='dark'] {
+    --ec-app-canvas: #141414;
+    --ec-surface: #111418;
+    --ec-surface-alt: #171a1f;
+    --ec-surface-muted: #20242a;
+    --ec-border: rgb(255 255 255 / 9%);
+    --ec-text-primary: #f4f7fb;
+    --ec-text-secondary: #b8c0cc;
+    --ec-text-muted: #8b95a3;
+    --ec-shadow-card: 0 1px 2px rgb(0 0 0 / 20%);
+    --ec-shadow-card-hover: 0 8px 24px rgb(0 0 0 / 28%);
+    --ec-entry-card-surface: #171717;
+    --ec-entry-card-hover: #2a2a2a;
+    --ec-entry-card-border: #303030;
+    --ec-entry-card-text: #eef2f7;
+    --ec-entry-card-description: rgb(255 255 255 / 60%);
+    --ec-guide-border: #5b4630;
+    --ec-guide-background: linear-gradient(135deg, #2b1d0e 0%, #14221a 55%, #111827 100%);
+    --ec-guide-step-border: #303030;
+    --ec-guide-step-background: rgb(17 24 39 / 80%);
+}
+
+html[data-custom-theme='blackOrange'] {
+    --ec-app-canvas: #141414;
+    --ec-surface: #0d0d0d;
+    --ec-surface-alt: #141414;
+    --ec-surface-muted: #050505;
+    --ec-border: #1f1f1f;
+    --ec-text-primary: #ffffff;
+    --ec-text-secondary: rgb(255 255 255 / 85%);
+    --ec-text-muted: rgb(255 255 255 / 65%);
+    --ec-entry-card-surface: #141414;
+    --ec-entry-card-hover: #1a1a1a;
+    --ec-entry-card-border: #1f1f1f;
+    --ec-entry-card-text: #ffffff;
+    --ec-entry-card-description: rgb(255 255 255 / 65%);
+}
+
+html[data-custom-theme='whiteMinimal'] {
+    --ec-app-canvas: #ffffff;
+    --ec-surface: #ffffff;
+    --ec-surface-alt: #f9f9f9;
+    --ec-surface-muted: #f0f0f0;
+    --ec-border: #e5e5e5;
+    --ec-text-primary: #1a1a1a;
+    --ec-text-secondary: #3f3f3f;
+    --ec-text-muted: rgb(17 17 17 / 45%);
+    --ec-entry-card-surface: #f9f9f9;
+    --ec-entry-card-hover: #ededed;
+    --ec-entry-card-border: #e5e5e5;
+    --ec-entry-card-text: #1a1a1a;
+    --ec-entry-card-description: rgb(17 17 17 / 45%);
+}
+
+/* 预留滚动条槽位，避免 Modal 锁滚动时页面右移 */
+html {
+    scrollbar-gutter: stable;
+}
+
+html,
+body,
+#root {
+    min-height: 100%;
+    background-color: var(--ec-app-canvas);
+}
+
 body {
     margin: 0;
-    font-family:
-        -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell',
-        'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+    font-family: var(--ec-font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+}
+
+/* 普通 Modal 共享标题与操作区基线；自定义体验仍可通过更具体的页面 class 覆盖。 */
+.ant-modal-title {
+    min-width: 0;
+    padding-inline-end: var(--ec-space-5);
+    overflow-wrap: anywhere;
+    font-size: var(--ec-font-md);
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.ant-modal-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--ec-space-2);
+}
+
+.ant-modal-footer .ant-btn,
+.ec-responsive-drawer .ant-drawer-footer .ant-btn {
+    min-width: 88px;
+    margin-inline-start: 0;
+}
+
+.ec-responsive-modal .ant-modal-content {
+    padding: var(--ec-space-5);
+}
+
+.ec-responsive-modal .ant-modal-header {
+    margin-bottom: var(--ec-space-4);
+}
+
+.ec-responsive-modal .ant-modal-body,
+.ec-responsive-drawer .ant-drawer-body {
+    min-width: 0;
+    overscroll-behavior: contain;
+}
+
+.ec-responsive-modal .ant-modal-body > :first-child,
+.ec-responsive-drawer .ant-drawer-body > :first-child {
+    margin-block-start: 0;
+}
+
+.ec-responsive-modal .ant-alert,
+.ec-responsive-drawer .ant-alert {
+    padding: var(--ec-space-2) var(--ec-space-3);
+}
+
+.ec-responsive-modal .ant-alert-with-description,
+.ec-responsive-drawer .ant-alert-with-description {
+    align-items: flex-start;
+}
+
+.ec-responsive-modal .ant-alert-icon,
+.ec-responsive-drawer .ant-alert-icon {
+    margin-inline-end: var(--ec-space-2);
+}
+
+.ec-responsive-modal .ant-alert-description p,
+.ec-responsive-drawer .ant-alert-description p {
+    margin-block: 0 var(--ec-space-1);
+}
+
+.ec-responsive-modal .ant-alert-description > :last-child,
+.ec-responsive-drawer .ant-alert-description > :last-child {
+    margin-bottom: 0;
+}
+
+.ec-responsive-modal .ant-modal-footer {
+    margin-top: var(--ec-space-5);
+}
+
+.ec-responsive-modal .ant-form-vertical .ant-form-item {
+    margin-bottom: var(--ec-space-4);
+}
+
+.ec-responsive-modal .ant-form-vertical > .ant-form-item:last-child {
+    margin-bottom: 0;
+}
+
+.ec-responsive-drawer .ant-drawer-header,
+.ec-responsive-drawer .ant-drawer-body,
+.ec-responsive-drawer .ant-drawer-footer {
+    padding-inline: var(--ec-space-5);
+}
+
+.ec-responsive-drawer .ant-drawer-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--ec-space-2);
+}
+
+@media (max-width: 767px) {
+    .ec-responsive-modal {
+        top: max(var(--ec-space-4), env(safe-area-inset-top));
+        padding-bottom: max(var(--ec-space-4), env(safe-area-inset-bottom));
+    }
+
+    .ant-modal-footer .ant-btn,
+    .ec-responsive-drawer .ant-drawer-footer .ant-btn {
+        min-height: 40px;
+    }
+
+    .ec-responsive-modal .ant-modal-content {
+        padding: var(--ec-space-4);
+    }
+
+    .ec-responsive-modal .ant-modal-header {
+        margin-bottom: var(--ec-space-3);
+    }
+
+    .ec-responsive-modal .ant-modal-footer {
+        margin-top: var(--ec-space-4);
+    }
+
+    .ec-responsive-modal .ant-modal-footer > .ant-btn,
+    .ec-responsive-drawer .ant-drawer-footer > .ant-btn {
+        min-width: 0;
+        flex: 1 1 0;
+    }
+
+    .ec-responsive-drawer .ant-drawer-header,
+    .ec-responsive-drawer .ant-drawer-body,
+    .ec-responsive-drawer .ant-drawer-footer {
+        padding-inline: var(--ec-space-4);
+    }
+
+    .ec-responsive-drawer .ant-drawer-footer {
+        padding-bottom: max(var(--ec-space-4), env(safe-area-inset-bottom));
+    }
+}
+
+.ec-app-loading {
+    display: flex;
+    min-height: 100vh;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--ec-space-3);
+    background-color: var(--ec-app-canvas);
+}
+
+.ec-app-loading__indicator {
+    width: var(--ec-space-6);
+    height: var(--ec-space-6);
+    box-sizing: border-box;
+    border: 3px solid var(--ec-border);
+    border-top-color: var(--ant-color-primary, #1677ff);
+    border-radius: 50%;
+    animation: ec-app-loading-spin calc(var(--motion-duration-slow) * 2) linear infinite;
+}
+
+.ec-app-state {
+    display: flex;
+    min-height: 100vh;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: center;
+    padding: var(--ec-space-5);
+    background-color: var(--ec-app-canvas);
+    color: var(--ec-text-primary);
+}
+
+.ec-app-state__panel {
+    width: min(100%, 480px);
+    text-align: center;
+}
+
+.ec-app-state__title {
+    margin: 0 0 var(--ec-space-3);
+    font-size: var(--ec-font-xl);
+    line-height: 1.3;
+}
+
+.ec-app-state__description,
+.ec-app-state__label {
+    color: var(--ec-text-secondary);
+    font-size: var(--ec-font-sm);
+    line-height: 1.6;
+}
+
+.ec-app-state__description {
+    margin: 0 0 var(--ec-space-5);
+}
+
+.ec-app-state__retry {
+    min-width: 96px;
+    min-height: 40px;
+    border: 1px solid var(--ant-color-primary, #1677ff);
+    border-radius: var(--ec-radius-md);
+    background: var(--ant-color-primary, #1677ff);
+    color: #ffffff;
+    cursor: pointer;
+    font: inherit;
+}
+
+.ec-app-state__retry:focus-visible {
+    outline: 2px solid var(--ant-color-primary, #1677ff);
+    outline-offset: 2px;
+}
+
+.ec-app-state__diagnostic {
+    margin-top: var(--ec-space-5);
+    padding-top: var(--ec-space-4);
+    border-top: 1px solid var(--ec-border);
+    color: var(--ec-text-secondary);
+    font-size: var(--ec-font-xs);
+    text-align: left;
+}
+
+.ec-app-state__diagnostic-list {
+    display: grid;
+    gap: var(--ec-space-2);
+    margin: 0;
+}
+
+.ec-app-state__diagnostic-list > div {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: var(--ec-space-2);
+}
+
+.ec-app-state__diagnostic-list dt {
+    color: var(--ec-text-muted);
+}
+
+.ec-app-state__diagnostic-list dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+    color: var(--ec-text-secondary);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.ec-app-state__technical-details {
+    margin-top: var(--ec-space-3);
+}
+
+.ec-app-state__technical-details summary {
+    width: fit-content;
+    color: var(--ant-color-primary, #1677ff);
+    cursor: pointer;
+    font-size: var(--ec-font-sm);
+}
+
+.ec-app-state__technical-details pre {
+    max-height: 240px;
+    margin: var(--ec-space-3) 0 0;
+    padding: var(--ec-space-3);
+    overflow: auto;
+    border-radius: var(--ec-radius-md);
+    background: var(--ec-surface-muted);
+    color: var(--ec-text-secondary);
+    font: inherit;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+@keyframes ec-app-loading-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ec-app-loading__indicator {
+        animation: none;
+    }
 }
 
 /* 全局滚动条样式 */
@@ -75,20 +482,46 @@ body.dark-mode ::-webkit-scrollbar-thumb:hover {
     }
 }
 
-/* Fade-in animation for homepage elements */
-@keyframes fadeInUp {
+@keyframes ec-fade-in-up {
     from {
         opacity: 0;
-        transform: translateY(10px);
+        transform: translateY(var(--motion-enter-distance, var(--motion-distance-sm)));
     }
     to {
         opacity: 1;
-        transform: translateY(0);
+        /* 必须为 none：translateY(0) 仍会创建 containing block，劫持内部 position:fixed */
+        transform: none;
     }
 }
 
-/* EaseCation 品牌 Logo 加载态呼吸缩放 */
-@keyframes easecationLogoBreathe {
+@keyframes ec-fade-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes ec-slide-in-right {
+    from {
+        transform: translateX(100%);
+    }
+    to {
+        transform: translateX(0);
+    }
+}
+
+@keyframes ec-slide-out-right {
+    from {
+        transform: translateX(0);
+    }
+    to {
+        transform: translateX(100%);
+    }
+}
+
+@keyframes ec-pulse-soft {
     0%,
     100% {
         transform: scale(1);
@@ -99,6 +532,72 @@ body.dark-mode ::-webkit-scrollbar-thumb:hover {
 }
 
 .easecation-logo-breathe {
-    animation: easecationLogoBreathe 2.4s ease-in-out infinite;
+    animation: ec-pulse-soft var(--motion-duration-slow) var(--motion-ease-gentle) infinite;
     transform-origin: center center;
+}
+
+/* 交替 animation-name 可在路径变化时重播，无需同步读取布局强制 reflow。 */
+@keyframes ec-route-enter-a {
+    from {
+        opacity: 0;
+        transform: translateY(var(--motion-distance-xs));
+    }
+    to {
+        opacity: 1;
+        /* 必须为 none：fill-mode both 下 translateY(0) 会永久劫持内部 position:fixed */
+        transform: none;
+    }
+}
+
+@keyframes ec-route-enter-b {
+    from {
+        opacity: 0;
+        transform: translateY(var(--motion-distance-xs));
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+[data-route-motion='a'] {
+    animation: ec-route-enter-a var(--motion-duration-normal) var(--motion-ease-standard) both;
+}
+
+[data-route-motion='b'] {
+    animation: ec-route-enter-b var(--motion-duration-normal) var(--motion-ease-standard) both;
+}
+
+.page-transition-enter {
+    animation: ec-fade-in-up var(--motion-duration-normal) var(--motion-ease-standard);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --motion-duration-fast: 1ms;
+        --motion-duration-normal: 1ms;
+        --motion-duration-emphasis: 1ms;
+        --motion-duration-slow: 1ms;
+        --motion-distance-xs: 0px;
+        --motion-distance-sm: 0px;
+        --motion-distance-md: 0px;
+        --motion-stagger-tight: 0ms;
+        --motion-stagger-normal: 0ms;
+        --motion-stagger-relaxed: 0ms;
+    }
+
+    /* 全局降级：所有动画（含各页面自定义的入场/装饰动画）即时完成，
+       无限循环的装饰动画也只播放一次，避免眩晕风险 */
+    *,
+    *::before,
+    *::after {
+        animation-duration: 1ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 1ms !important;
+        scroll-behavior: auto !important;
+    }
+
+    .easecation-logo-breathe {
+        animation: none !important;
+    }
 }

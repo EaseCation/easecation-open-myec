@@ -1,0 +1,131 @@
+.brand {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    font-family: var(--ec-font-sans);
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.lockup {
+    display: inline-flex;
+    align-items: center;
+}
+
+.logoCrop {
+    position: relative;
+    display: block;
+    flex: 0 0 auto;
+    width: 132px;
+    height: 28px;
+    overflow: hidden;
+}
+
+.easecationLogo {
+    position: absolute;
+    top: -10px;
+    left: 0;
+    display: block;
+    width: 132px;
+    height: auto;
+    object-fit: contain;
+    user-select: none;
+}
+
+.myEc {
+    font-weight: 900;
+    color: var(--ec-text-primary);
+}
+
+.brandDivider {
+    align-self: stretch;
+    width: 2px;
+    margin-left: var(--ec-space-3);
+    background: linear-gradient(180deg, #f3b71b 0 48%, #68b92e 52% 100%);
+    border-radius: var(--ec-radius-pill);
+}
+
+.brandCopy {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 2px;
+    justify-content: center;
+    min-width: 0;
+    margin-left: var(--ec-space-3);
+}
+
+.brandCopy:first-child {
+    margin-left: 0;
+}
+
+.slogan {
+    font-size: var(--ec-font-xs);
+    font-weight: 600;
+    line-height: 1.15;
+    color: var(--ec-text-muted);
+}
+
+.header {
+    font-size: var(--ec-font-md);
+}
+
+.header .myEc {
+    line-height: 1;
+}
+
+.hero {
+    font-size: var(--ec-font-xl);
+}
+
+.login {
+    font-size: var(--ec-font-2xl);
+}
+
+.inverse .myEc {
+    color: #ffffff;
+}
+
+.inverse .slogan {
+    color: rgba(255, 255, 255, 0.72);
+}
+
+@media (max-width: 575px) {
+    .header {
+        max-width: 100%;
+        font-size: var(--ec-font-sm);
+    }
+
+    .header .logoCrop {
+        width: 108px;
+        height: 24px;
+    }
+
+    .header .easecationLogo {
+        top: -8px;
+        width: 108px;
+    }
+
+    .header .brandDivider {
+        margin-left: var(--ec-space-2);
+    }
+
+    .header .brandCopy {
+        flex: 1 1 auto;
+        margin-left: var(--ec-space-2);
+    }
+
+    .header .slogan {
+        max-width: 120px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .hero {
+        font-size: var(--ec-font-lg);
+    }
+
+    .login {
+        font-size: var(--ec-font-xl);
+    }
+}

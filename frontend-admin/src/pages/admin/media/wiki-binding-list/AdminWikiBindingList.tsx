@@ -1,19 +1,7 @@
 // 管理员WIKI绑定列表页面 - 适配 EPF 格式及新 API 数据 (user_id, ecid, bind_status, bound_at, unbound_at, user_name)
 
-import {
-    Space,
-    Table,
-    TableProps,
-    Tag,
-    Typography,
-    Button,
-    message,
-    App,
-    Input,
-    Select,
-    Row,
-    Col,
-} from 'antd';
+import { Space, Table, Tag, Button, App, Input, Select, Row, Col } from 'antd';
+import type { TableProps } from 'antd';
 import { useEffect, useState } from 'react';
 import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
@@ -22,6 +10,7 @@ import utc from 'dayjs/plugin/utc';
 import { saveAs } from 'file-saver';
 import { DownloadOutlined } from '@ant-design/icons';
 import { buildCsvContent, ensureCsvExtension } from '@common/utils/csvExport';
+import { AdminPage } from '@common/components/PageLayout';
 
 dayjs.extend(utc);
 
@@ -64,11 +53,10 @@ function getStatusText(status: string): string {
 const AdminWikiBindingList = () => {
     const [bindingList, setBindingList] = useState<WikiBindingListItem[]>([]);
     const [filteredBindingList, setFilteredBindingList] = useState<WikiBindingListItem[]>([]);
-    const { Title, Paragraph } = Typography;
     const [isLoading, setIsLoading] = useState<boolean>(false);
     const [unbindLoading, setUnbindLoading] = useState<boolean>(false);
     const { modal } = App.useApp();
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
 
     const [searchField, setSearchField] = useState<string>('ecid');
     const [searchText, setSearchText] = useState<string>('');
@@ -273,14 +261,12 @@ const AdminWikiBindingList = () => {
     };
 
     return (
-        <>
-            {contextHolder}
+        <AdminPage
+            variant="wide"
+            title={gLang('wiki.bindingList.title')}
+            description={gLang('wiki.bindingList.intro')}
+        >
             <Space direction="vertical" style={{ width: '100%' }}>
-                <Typography>
-                    <Title level={3}>{gLang('wiki.bindingList.title')}</Title>
-                    <Paragraph type="secondary">{gLang('wiki.bindingList.intro')}</Paragraph>
-                </Typography>
-
                 <Row gutter={[16, 16]} align="middle" style={{ marginBottom: 16 }}>
                     <Col xs={24} sm={6}>
                         <Select
@@ -345,7 +331,7 @@ const AdminWikiBindingList = () => {
                     }}
                 />
             </Space>
-        </>
+        </AdminPage>
     );
 };
 

@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import useSystemDarkMode from '../hooks/useSystemDarkMode';
+import { safeStorageGet, safeStorageRemove, safeStorageSet } from '../utils/safeStorage';
 
 export type CustomThemeName = 'blackOrange' | 'whiteMinimal';
 
@@ -28,8 +29,7 @@ const CUSTOM_THEME_MODE: Record<CustomThemeName, 'light' | 'dark'> = {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 const readStoredTheme = (): CustomThemeName | null => {
-    if (typeof window === 'undefined') return null;
-    const stored = window.localStorage.getItem(CUSTOM_THEME_STORAGE_KEY);
+    const stored = safeStorageGet(CUSTOM_THEME_STORAGE_KEY);
     if (stored === 'blackOrange' || stored === 'whiteMinimal') {
         return stored;
     }
@@ -46,9 +46,9 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     useEffect(() => {
         if (typeof window === 'undefined') return;
         if (customTheme) {
-            window.localStorage.setItem(CUSTOM_THEME_STORAGE_KEY, customTheme);
+            safeStorageSet(CUSTOM_THEME_STORAGE_KEY, customTheme);
         } else {
-            window.localStorage.removeItem(CUSTOM_THEME_STORAGE_KEY);
+            safeStorageRemove(CUSTOM_THEME_STORAGE_KEY);
         }
     }, [customTheme]);
 

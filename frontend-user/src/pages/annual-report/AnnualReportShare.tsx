@@ -1,16 +1,33 @@
 // Annual Report Share Page - 2025年度报告分享页
 import React, { useState, useRef, useEffect } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
-import axiosInstance from '@common/axiosConfig';
+import { useSearchParams, useNavigate } from 'react-router';
+import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
 import { Button } from 'antd';
 import { SoundOutlined, SoundFilled, DoubleRightOutlined } from '@ant-design/icons';
 import MinecraftPlayer3D from '../../components/MinecraftPlayer3D/MinecraftPlayer3D';
 import { TICKET_TYPE_NAME_MAP } from '@ecuc/shared/constants/ticket.constants';
+import usePageTitle from '@common/hooks/usePageTitle';
+import {
+    buildAnnualGameStats,
+    getAnnualReportYear,
+    getCurrentUtcPlus8Year,
+    getUtcPlus8DateParts,
+    getAnnualSharePayload,
+    getAnnualYearTitleData,
+    hasPositiveAnnualMetric,
+    hasUnavailableAnnualFact,
+    isKnownZeroAnnualMetric,
+    normalizeAnnualReportFacts,
+    toAnnualTextOrNull,
+    toNonNegativeAnnualMetric,
+    type AnnualReportFacts,
+    type AnnualYearTitle,
+} from './annualReportFacts';
 import './AnnualReport.css';
 
 const ANNUAL_REPORT_BACKGROUND_VIDEO_URL =
-    'https://uc.easecation.net/media/annual-report/background-20260304.mp4';
+    'https://my.easecation.net/media/annual-report/background-20260304.mp4';
 
 // Share type to determine which pages to show
 type ShareType =
@@ -26,25 +43,25 @@ type ShareType =
     | 'all';
 
 // Transformed data structure for display
-interface AnnualReportData {
+interface AnnualReportData extends AnnualReportFacts {
     ecid: string;
     nickname: string;
-    firstLoginDate: string;
-    yearsWithEC: number;
+    firstLoginDate: string | null;
+    yearsWithEC: number | null;
     skinData?: string;
     geometryData?: string;
     // login-stats
-    totalLoginDays: number;
-    earliestLoginTime: string;
-    latestLoginTime: string;
-    totalHours: number;
-    longestOnlineDate: string;
-    longestOnlineHours: number;
+    totalLoginDays: number | null;
+    earliestLoginTime: string | null;
+    latestLoginTime: string | null;
+    totalHours: number | null;
+    longestOnlineDate: string | null;
+    longestOnlineHours: number | null;
     // game-stats
-    totalGames: number;
-    totalKills: number;
-    totalWins: number;
-    winRate: number;
+    totalGames: number | null;
+    totalKills: number | null;
+    totalWins: number | null;
+    winRate: number | null;
     gameModeStats: Array<{
         game: string;
         ENTER?: number;
@@ -55,43 +72,24 @@ interface AnnualReportData {
         CRYSTAL?: number;
         'PC-KILL'?: number;
     }>;
-    replayTotalCount: number;
-    replayMostPlayedMap: string;
-    replayOverwatchCount: number;
-    favoriteMode: string;
-    favoriteModeGames: number;
-    favoriteModeWinRate: number;
-    favoriteModeMaxKills: number;
-    favoriteModeMaxStreak: number;
+    favoriteMode: string | null;
+    favoriteModeGames: number | null;
+    favoriteModeWinRate: number | null;
+    favoriteModeMaxKills: number | null;
+    favoriteModeMaxStreak: number | null;
     // rank-data
-    versusRank: number;
-    versusRankName: string;
-    casualRank: number;
-    casualRankName: string;
-    // currency-data
-    currentEcCoin: number;
-    currentDiamond: number;
-    currentPoint: number;
-    rechargeCount: number;
-    // social-data
-    friendCount: number;
-    teammateGames: number;
-    bestTeammate: string;
     // ticket-stats
-    totalTickets: number;
-    ticketTypeCounts: Record<string, number>;
-    rewardCount: number;
-    unbanCount: number;
+    totalTickets: number | null;
+    ticketTypeCounts: Record<string, number> | null;
+    rewardCount: number | null;
+    unbanCount: number | null;
     // AI
     personaTitle: string;
     aiEvaluation?: string;
     // calculate-title
-    yearTitle?: {
-        key: string;
-        name: string;
-        description: string;
-        prefix: string;
-    };
+    yearTitle?: AnnualYearTitle;
+    yearTitleUnavailableReason?: string | null;
+    yearTitleClaimed?: boolean;
 }
 
 /**
@@ -99,16 +97,25 @@ interface AnnualReportData {
  * @param typeCounts 类型统计对象，键为类型代码（如 "AB", "AG"）
  * @returns 转换后的对象，键为类型名称（如 "权限审核", "处罚申诉与减罚申请"）
  */
-const convertTicketTypeCounts = (typeCounts: Record<string, number>): Record<string, number> => {
+const convertTicketTypeCounts = (typeCounts: unknown): Record<string, number> | null => {
+    if (!typeCounts || typeof typeCounts !== 'object' || Array.isArray(typeCounts)) {
+        return null;
+    }
+
     const converted: Record<string, number> = {};
     Object.entries(typeCounts).forEach(([typeCode, count]) => {
+        const normalizedCount = toNonNegativeAnnualMetric(count);
+        if (normalizedCount === null) return;
         const typeName = TICKET_TYPE_NAME_MAP[typeCode] || typeCode;
-        converted[typeName] = count;
+        converted[typeName] = normalizedCount;
     });
     return converted;
 };
 
 const AnnualReportShare: React.FC = () => {
+    usePageTitle(gLang('pageTitle./account/:ecid/annual-report'));
+    const [searchParams] = useSearchParams();
+    const navigate = useNavigate();
     // State management
     const [pageIndex, setPageIndex] = useState<number>(0);
     const [data, setData] = useState<AnnualReportData | null>(null);
@@ -117,12 +124,11 @@ const AnnualReportShare: React.FC = () => {
     const [isProgressComplete, setIsProgressComplete] = useState<boolean>(false);
     const [error, setError] = useState<string | null>(null);
     const [shareType, setShareType] = useState<ShareType>('all');
+    const [annualReportYear, setAnnualReportYear] = useState<number>(() =>
+        getAnnualReportYear(searchParams.get('year'))
+    );
     const [isMuted, setIsMuted] = useState<boolean>(false);
     const appRef = useRef<HTMLDivElement>(null);
-
-    // Router
-    const [searchParams] = useSearchParams();
-    const navigate = useNavigate();
 
     // Touch swipe logic
     const startY = useRef<number>(0);
@@ -136,8 +142,8 @@ const AnnualReportShare: React.FC = () => {
     const totalPages = data
         ? 14 +
           (data.earliestLoginTime || data.latestLoginTime ? 1 : 0) +
-          (data.longestOnlineHours > 0 ? 1 : 0) +
-          (data.totalTickets > 0 ? 2 : 0) +
+          (hasPositiveAnnualMetric(data.longestOnlineHours) ? 1 : 0) +
+          (hasPositiveAnnualMetric(data.totalTickets) ? 2 : 0) +
           1 // +1 for summary page
         : 1; // Loading page
 
@@ -258,21 +264,39 @@ const AnnualReportShare: React.FC = () => {
                 }
 
                 // Fetch share data
-                const response = await axiosInstance.get('/year-summary/share', {
-                    params: { token },
+                const response = await fetchData<any>({
+                    url: '/year-summary/share',
+                    method: 'GET',
+                    data: { token },
                 });
 
-                if (response.data.EPF_code !== 200) {
-                    setError(
-                        response.data.EPF_description || gLang('annualReport.fetchShareFailed')
-                    );
+                if (response.EPF_code !== 200) {
+                    setError(response.EPF_description || gLang('annualReport.fetchShareFailed'));
                     setLoading(false);
                     return;
                 }
 
-                const responseData = response.data.data || {};
-                const aiEvaluation = response.data.aiEvaluation;
-                const responseType = response.data.type || 'all'; // 从后端响应中获取 type
+                const sharePayload = getAnnualSharePayload(response);
+                if (sharePayload.year !== null) {
+                    setAnnualReportYear(sharePayload.year);
+                }
+                const aiEvaluation = sharePayload.aiEvaluation;
+                const responseType = sharePayload.type || (aiEvaluation ? 'ai-evaluation' : 'all');
+                const sharedTypes = new Set(
+                    String(responseType)
+                        .split(',')
+                        .map(type => type.trim())
+                );
+                const responseSections: any = sharePayload.sections;
+                const nonAiSharedTypes = [...sharedTypes].filter(type => type !== 'ai-evaluation');
+                const singleSharedType =
+                    nonAiSharedTypes.length === 1 ? nonAiSharedTypes[0] : undefined;
+                const responseData: any =
+                    singleSharedType &&
+                    responseSections[singleSharedType] &&
+                    typeof responseSections[singleSharedType] === 'object'
+                        ? responseSections[singleSharedType]
+                        : responseSections;
 
                 // Determine share type from response structure
                 // If response has nested data structure (all type), extract it
@@ -280,10 +304,11 @@ const AnnualReportShare: React.FC = () => {
 
                 // Helper functions
                 const formatDate = (dateStr: string) => {
-                    const date = new Date(dateStr);
+                    const date = getUtcPlus8DateParts(dateStr);
+                    if (!date) return gLang('annualReport.unknown');
                     return gLang('annualReport.dateMonthDay', {
-                        month: date.getMonth() + 1,
-                        day: date.getDate(),
+                        month: date.month,
+                        day: date.day,
                     });
                 };
 
@@ -403,131 +428,135 @@ const AnnualReportShare: React.FC = () => {
                     // This is 'all' type
 
                     const basicInfo = responseData['basic-info'] || {};
-                    const loginStats = responseData['login-stats'] || {};
-                    const gameStats = responseData['game-stats'] || {};
-                    const rankData = responseData['rank-data'] || {};
-                    const currencyData = responseData['currency-data'] || {};
-                    const socialData = responseData['social-data'] || {};
-                    const ticketStats = responseData['ticket-stats'] || {};
-                    const calculateTitleData = responseData['calculate-title'] || {};
+                    const loginStats = responseData['login-stats'];
+                    const gameStats = responseData['game-stats'];
+                    const rankData = responseData['rank-data'];
+                    const currencyData = responseData['currency-data'];
+                    const socialData = responseData['social-data'];
+                    const ticketStats = responseData['ticket-stats'];
+                    const calculateTitleData = responseData['calculate-title'];
 
                     // Calculate yearsWithEC from registerDate
-                    let yearsWithEC = 0;
+                    let yearsWithEC: number | null = null;
                     if (basicInfo.registerDate) {
-                        const registerDate = new Date(basicInfo.registerDate);
-                        const currentYear = new Date().getFullYear();
-                        yearsWithEC = Math.max(0, currentYear - registerDate.getFullYear());
+                        const registeredYear = getUtcPlus8DateParts(basicInfo.registerDate)?.year;
+                        if (registeredYear !== undefined) {
+                            yearsWithEC = Math.max(0, getCurrentUtcPlus8Year() - registeredYear);
+                        }
                     }
 
-                    const totalHours = loginStats.totalOnlineSeconds
-                        ? Math.round(loginStats.totalOnlineSeconds / 3600)
-                        : 0;
-                    const longestOnlineHours = loginStats.longestOnlineSeconds
-                        ? Math.round(loginStats.longestOnlineSeconds / 3600)
-                        : 0;
+                    const totalOnlineSeconds = toNonNegativeAnnualMetric(
+                        loginStats?.totalOnlineSeconds
+                    );
+                    const totalHours =
+                        totalOnlineSeconds === null ? null : Math.round(totalOnlineSeconds / 3600);
+                    const longestOnlineSeconds = toNonNegativeAnnualMetric(
+                        loginStats?.longestOnlineSeconds
+                    );
+                    const longestOnlineHours =
+                        longestOnlineSeconds === null
+                            ? null
+                            : Math.round(longestOnlineSeconds / 3600);
 
-                    // Process game stats
-                    let totalGames = 0;
-                    let totalKills = 0;
-                    let totalWins = 0;
-                    let favoriteMode = gLang('annualReport.unknown');
-                    let favoriteModeGames = 0;
-                    let favoriteModeMaxKills = 0;
+                    const annualGameStats = buildAnnualGameStats(
+                        gameStats,
+                        gLang('annualReport.unknown'),
+                        getGameName
+                    );
 
-                    if (gameStats.gameModeStats && Array.isArray(gameStats.gameModeStats)) {
-                        gameStats.gameModeStats.forEach((mode: any) => {
-                            const win = mode.WIN || 0;
-                            const kill = mode.KILL || 0;
-                            const modeGames = win || (kill > 0 ? 1 : 0);
+                    const replayTotalCount = toNonNegativeAnnualMetric(
+                        gameStats?.replayStats?.replayTotalCount
+                    );
+                    const replayMostPlayedMap = toAnnualTextOrNull(
+                        gameStats?.replayStats?.replayMostPlayedMap?.map ??
+                            gameStats?.replayStats?.replayMostPlayedMap
+                    );
+                    const replayOverwatchCount = toNonNegativeAnnualMetric(
+                        gameStats?.replayStats?.replayOverwatchCount
+                    );
 
-                            totalGames += modeGames;
-                            totalKills += kill;
-                            totalWins += win;
-
-                            if (modeGames > favoriteModeGames) {
-                                favoriteModeGames = modeGames;
-                                favoriteMode = getGameName(mode.game);
-                                favoriteModeMaxKills = kill;
-                            }
-                        });
-                    }
-
-                    const replayTotalCount = gameStats.replayStats?.replayTotalCount || 0;
-                    const replayMostPlayedMap =
-                        gameStats.replayStats?.replayMostPlayedMap?.map ||
-                        gLang('annualReport.unknown');
-                    const replayOverwatchCount = gameStats.replayStats?.replayOverwatchCount || 0;
-
-                    const versusRank = rankData.s8VersusRank?.score || 0;
-                    const versusRankName = versusScoreToRank(versusRank);
-                    const casualRank = rankData.s8CasualRank?.score || 0;
-                    const casualRankName = casualScoreToRank(casualRank);
+                    const versusRank = toNonNegativeAnnualMetric(rankData?.s8VersusRank?.score);
+                    const versusRankName =
+                        versusRank === null ? null : versusScoreToRank(versusRank);
+                    const casualRank = toNonNegativeAnnualMetric(rankData?.s8CasualRank?.score);
+                    const casualRankName =
+                        casualRank === null ? null : casualScoreToRank(casualRank);
+                    const yearTitleData = getAnnualYearTitleData(calculateTitleData);
 
                     actualData = {
                         ecid: basicInfo.ecid || '',
                         nickname: basicInfo.name || '',
-                        firstLoginDate: loginStats.firstLoginDate || basicInfo.registerDate || '',
+                        firstLoginDate: toAnnualTextOrNull(loginStats?.firstLoginDate),
                         yearsWithEC: yearsWithEC,
                         skinData: basicInfo.skinData,
                         geometryData: basicInfo.geometryData,
-                        totalLoginDays: loginStats.loginDays || 0,
-                        earliestLoginTime: loginStats.earliestLoginTime || '',
-                        latestLoginTime: loginStats.latestLoginTime || '',
+                        totalLoginDays: toNonNegativeAnnualMetric(loginStats?.loginDays),
+                        earliestLoginTime: toAnnualTextOrNull(loginStats?.earliestLoginTime),
+                        latestLoginTime: toAnnualTextOrNull(loginStats?.latestLoginTime),
                         totalHours: totalHours,
-                        longestOnlineDate: loginStats.longestOnlineDate
+                        longestOnlineDate: loginStats?.longestOnlineDate
                             ? formatDate(loginStats.longestOnlineDate)
-                            : '',
+                            : null,
                         longestOnlineHours: longestOnlineHours,
-                        totalGames: totalGames,
-                        totalKills: totalKills,
-                        totalWins: totalWins,
-                        winRate: 0,
-                        gameModeStats: gameStats.gameModeStats || [],
+                        totalGames: annualGameStats.totalGames,
+                        totalKills: annualGameStats.totalKills,
+                        totalWins: annualGameStats.totalWins,
+                        winRate: null,
+                        gameModeStats: Array.isArray(gameStats?.gameModeStats)
+                            ? gameStats.gameModeStats
+                            : [],
                         replayTotalCount: replayTotalCount,
                         replayMostPlayedMap: replayMostPlayedMap,
                         replayOverwatchCount: replayOverwatchCount,
-                        favoriteMode: favoriteMode,
-                        favoriteModeGames: favoriteModeGames,
-                        favoriteModeWinRate: 0,
-                        favoriteModeMaxKills: favoriteModeMaxKills,
-                        favoriteModeMaxStreak: 0,
+                        favoriteMode: annualGameStats.favoriteMode,
+                        favoriteModeGames: annualGameStats.favoriteModeGames,
+                        favoriteModeWinRate: annualGameStats.favoriteModeWinRate,
+                        favoriteModeMaxKills: annualGameStats.favoriteModeMaxKills,
+                        favoriteModeMaxStreak: null,
                         versusRank: versusRank,
                         versusRankName: versusRankName,
                         casualRank: casualRank,
                         casualRankName: casualRankName,
-                        currentEcCoin: currencyData.currentEcCoin || 0,
-                        currentDiamond: currencyData.currentDiamond || 0,
-                        currentPoint: currencyData.currentPoint || 0,
-                        rechargeCount: currencyData.rechargeCount || 0,
-                        friendCount: socialData.friendCount || 0,
-                        teammateGames: socialData.teamCount || 0,
+                        currentEcCoin: toNonNegativeAnnualMetric(currencyData?.currentEcCoin),
+                        currentDiamond: toNonNegativeAnnualMetric(currencyData?.currentDiamond),
+                        currentPoint: toNonNegativeAnnualMetric(currencyData?.currentPoint),
+                        rechargeCount: toNonNegativeAnnualMetric(currencyData?.rechargeCount),
+                        friendCount: toNonNegativeAnnualMetric(socialData?.friendCount),
+                        teammateGames: toNonNegativeAnnualMetric(socialData?.teamCount),
                         bestTeammate:
-                            socialData.mostTeammateName ||
-                            socialData.mostTeammateEcid ||
-                            gLang('annualReport.none'),
-                        totalTickets: ticketStats.totalTickets || 0,
-                        ticketTypeCounts: convertTicketTypeCounts(ticketStats.typeCounts || {}),
-                        rewardCount: ticketStats.rewardCount || 0,
-                        unbanCount: ticketStats.unbanCount || 0,
+                            toAnnualTextOrNull(socialData?.mostTeammateName) ??
+                            toAnnualTextOrNull(socialData?.mostTeammateEcid),
+                        totalTickets: toNonNegativeAnnualMetric(ticketStats?.totalTickets),
+                        ticketTypeCounts: ticketStats
+                            ? convertTicketTypeCounts(ticketStats.typeCounts)
+                            : null,
+                        rewardCount: toNonNegativeAnnualMetric(ticketStats?.rewardCount),
+                        unbanCount: toNonNegativeAnnualMetric(ticketStats?.unbanCount),
                         personaTitle: aiEvaluation
                             ? extractKeyword(aiEvaluation)
                             : gLang('annualReport.ecPlayer'),
                         aiEvaluation: aiEvaluation,
-                        yearTitle: calculateTitleData?.title || undefined,
+                        yearTitle: yearTitleData.title ?? undefined,
+                        yearTitleUnavailableReason: yearTitleData.unavailableReason,
+                        yearTitleClaimed: yearTitleData.claimed,
                     };
                 } else {
                     // Single type response - need to detect type and transform accordingly
                     // This is a simplified version - you may need to handle each type separately
                     // For now, assume it's basic-info if it has name/ecid
                     if (responseData.name || responseData.ecid) {
+                        const registeredYear =
+                            typeof responseData.registerDate === 'string'
+                                ? getUtcPlus8DateParts(responseData.registerDate)?.year
+                                : undefined;
                         actualData = {
                             ecid: responseData.ecid || '',
                             nickname: responseData.name || '',
                             firstLoginDate: responseData.registerDate || '',
-                            yearsWithEC: responseData.registerDate
-                                ? new Date().getFullYear() -
-                                  new Date(responseData.registerDate).getFullYear()
-                                : 0,
+                            yearsWithEC:
+                                registeredYear === undefined
+                                    ? null
+                                    : Math.max(0, getCurrentUtcPlus8Year() - registeredYear),
                             skinData: responseData.skinData,
                             geometryData: responseData.geometryData,
                             totalLoginDays: 0,
@@ -572,25 +601,33 @@ const AnnualReportShare: React.FC = () => {
                         responseData.loginDays !== undefined ||
                         responseData.totalOnlineSeconds !== undefined
                     ) {
+                        const totalOnlineSeconds = toNonNegativeAnnualMetric(
+                            responseData.totalOnlineSeconds
+                        );
+                        const longestOnlineSeconds = toNonNegativeAnnualMetric(
+                            responseData.longestOnlineSeconds
+                        );
                         actualData = {
                             ecid: '',
                             nickname: '',
-                            firstLoginDate: responseData.firstLoginDate || '',
-                            yearsWithEC: 0,
+                            firstLoginDate: toAnnualTextOrNull(responseData.firstLoginDate),
+                            yearsWithEC: null,
                             skinData: undefined,
                             geometryData: undefined,
-                            totalLoginDays: responseData.loginDays || 0,
-                            earliestLoginTime: responseData.earliestLoginTime || '',
-                            latestLoginTime: responseData.latestLoginTime || '',
-                            totalHours: responseData.totalOnlineSeconds
-                                ? Math.round(responseData.totalOnlineSeconds / 3600)
-                                : 0,
+                            totalLoginDays: toNonNegativeAnnualMetric(responseData.loginDays),
+                            earliestLoginTime: toAnnualTextOrNull(responseData.earliestLoginTime),
+                            latestLoginTime: toAnnualTextOrNull(responseData.latestLoginTime),
+                            totalHours:
+                                totalOnlineSeconds === null
+                                    ? null
+                                    : Math.round(totalOnlineSeconds / 3600),
                             longestOnlineDate: responseData.longestOnlineDate
                                 ? formatDate(responseData.longestOnlineDate)
-                                : '',
-                            longestOnlineHours: responseData.longestOnlineSeconds
-                                ? Math.round(responseData.longestOnlineSeconds / 3600)
-                                : 0,
+                                : null,
+                            longestOnlineHours:
+                                longestOnlineSeconds === null
+                                    ? null
+                                    : Math.round(longestOnlineSeconds / 3600),
                             totalGames: 0,
                             totalKills: 0,
                             totalWins: 0,
@@ -624,33 +661,11 @@ const AnnualReportShare: React.FC = () => {
                             yearTitle: undefined,
                         };
                     } else if (responseData.gameModeStats !== undefined) {
-                        let totalGames = 0;
-                        let totalKills = 0;
-                        let totalWins = 0;
-                        let favoriteMode = gLang('annualReport.unknown');
-                        let favoriteModeGames = 0;
-                        let favoriteModeMaxKills = 0;
-
-                        if (
-                            responseData.gameModeStats &&
-                            Array.isArray(responseData.gameModeStats)
-                        ) {
-                            responseData.gameModeStats.forEach((mode: any) => {
-                                const win = mode.WIN || 0;
-                                const kill = mode.KILL || 0;
-                                const modeGames = win || (kill > 0 ? 1 : 0);
-
-                                totalGames += modeGames;
-                                totalKills += kill;
-                                totalWins += win;
-
-                                if (modeGames > favoriteModeGames) {
-                                    favoriteModeGames = modeGames;
-                                    favoriteMode = getGameName(mode.game);
-                                    favoriteModeMaxKills = kill;
-                                }
-                            });
-                        }
+                        const annualGameStats = buildAnnualGameStats(
+                            responseData,
+                            gLang('annualReport.unknown'),
+                            getGameName
+                        );
 
                         actualData = {
                             ecid: '',
@@ -665,21 +680,25 @@ const AnnualReportShare: React.FC = () => {
                             totalHours: 0,
                             longestOnlineDate: '',
                             longestOnlineHours: 0,
-                            totalGames: totalGames,
-                            totalKills: totalKills,
-                            totalWins: totalWins,
+                            totalGames: annualGameStats.totalGames,
+                            totalKills: annualGameStats.totalKills,
+                            totalWins: annualGameStats.totalWins,
                             winRate: 0,
                             gameModeStats: responseData.gameModeStats || [],
-                            replayTotalCount: responseData.replayStats?.replayTotalCount || 0,
-                            replayMostPlayedMap:
-                                responseData.replayStats?.replayMostPlayedMap?.map ||
-                                gLang('annualReport.unknown'),
-                            replayOverwatchCount:
-                                responseData.replayStats?.replayOverwatchCount || 0,
-                            favoriteMode: favoriteMode,
-                            favoriteModeGames: favoriteModeGames,
-                            favoriteModeWinRate: 0,
-                            favoriteModeMaxKills: favoriteModeMaxKills,
+                            replayTotalCount: toNonNegativeAnnualMetric(
+                                responseData.replayStats?.replayTotalCount
+                            ),
+                            replayMostPlayedMap: toAnnualTextOrNull(
+                                responseData.replayStats?.replayMostPlayedMap?.map ??
+                                    responseData.replayStats?.replayMostPlayedMap
+                            ),
+                            replayOverwatchCount: toNonNegativeAnnualMetric(
+                                responseData.replayStats?.replayOverwatchCount
+                            ),
+                            favoriteMode: annualGameStats.favoriteMode,
+                            favoriteModeGames: annualGameStats.favoriteModeGames,
+                            favoriteModeWinRate: annualGameStats.favoriteModeWinRate,
+                            favoriteModeMaxKills: annualGameStats.favoriteModeMaxKills,
                             favoriteModeMaxStreak: 0,
                             versusRank: 0,
                             versusRankName: gLang('annualReport.rankUnranked'),
@@ -704,10 +723,16 @@ const AnnualReportShare: React.FC = () => {
                         responseData.s8VersusRank !== undefined ||
                         responseData.s8CasualRank !== undefined
                     ) {
-                        const versusRank = responseData.s8VersusRank?.score || 0;
-                        const versusRankName = versusScoreToRank(versusRank);
-                        const casualRank = responseData.s8CasualRank?.score || 0;
-                        const casualRankName = casualScoreToRank(casualRank);
+                        const versusRank = toNonNegativeAnnualMetric(
+                            responseData.s8VersusRank?.score
+                        );
+                        const versusRankName =
+                            versusRank === null ? null : versusScoreToRank(versusRank);
+                        const casualRank = toNonNegativeAnnualMetric(
+                            responseData.s8CasualRank?.score
+                        );
+                        const casualRankName =
+                            casualRank === null ? null : casualScoreToRank(casualRank);
 
                         actualData = {
                             ecid: '',
@@ -788,10 +813,10 @@ const AnnualReportShare: React.FC = () => {
                             versusRankName: gLang('annualReport.rankUnranked'),
                             casualRank: 0,
                             casualRankName: gLang('annualReport.rankUnranked'),
-                            currentEcCoin: responseData.currentEcCoin || 0,
-                            currentDiamond: responseData.currentDiamond || 0,
-                            currentPoint: responseData.currentPoint || 0,
-                            rechargeCount: responseData.rechargeCount || 0,
+                            currentEcCoin: toNonNegativeAnnualMetric(responseData.currentEcCoin),
+                            currentDiamond: toNonNegativeAnnualMetric(responseData.currentDiamond),
+                            currentPoint: toNonNegativeAnnualMetric(responseData.currentPoint),
+                            rechargeCount: toNonNegativeAnnualMetric(responseData.rechargeCount),
                             friendCount: 0,
                             teammateGames: 0,
                             bestTeammate: gLang('annualReport.none'),
@@ -841,12 +866,11 @@ const AnnualReportShare: React.FC = () => {
                             currentDiamond: 0,
                             currentPoint: 0,
                             rechargeCount: 0,
-                            friendCount: responseData.friendCount || 0,
-                            teammateGames: responseData.teamCount || 0,
+                            friendCount: toNonNegativeAnnualMetric(responseData.friendCount),
+                            teammateGames: toNonNegativeAnnualMetric(responseData.teamCount),
                             bestTeammate:
-                                responseData.mostTeammateName ||
-                                responseData.mostTeammateEcid ||
-                                gLang('annualReport.none'),
+                                toAnnualTextOrNull(responseData.mostTeammateName) ??
+                                toAnnualTextOrNull(responseData.mostTeammateEcid),
                             totalTickets: 0,
                             ticketTypeCounts: {},
                             rewardCount: 0,
@@ -893,17 +917,19 @@ const AnnualReportShare: React.FC = () => {
                             friendCount: 0,
                             teammateGames: 0,
                             bestTeammate: gLang('annualReport.none'),
-                            totalTickets: responseData.totalTickets || 0,
-                            ticketTypeCounts: convertTicketTypeCounts(
-                                responseData.typeCounts || {}
-                            ),
-                            rewardCount: responseData.rewardCount || 0,
-                            unbanCount: responseData.unbanCount || 0,
+                            totalTickets: toNonNegativeAnnualMetric(responseData.totalTickets),
+                            ticketTypeCounts: convertTicketTypeCounts(responseData.typeCounts),
+                            rewardCount: toNonNegativeAnnualMetric(responseData.rewardCount),
+                            unbanCount: toNonNegativeAnnualMetric(responseData.unbanCount),
                             personaTitle: gLang('annualReport.ecPlayer'),
                             aiEvaluation: undefined,
                             yearTitle: undefined,
                         };
-                    } else if (responseData.title) {
+                    } else if (
+                        responseData.title !== undefined ||
+                        responseData.unavailableReason !== undefined
+                    ) {
+                        const yearTitleData = getAnnualYearTitleData(responseData);
                         actualData = {
                             ecid: '',
                             nickname: '',
@@ -947,7 +973,9 @@ const AnnualReportShare: React.FC = () => {
                             unbanCount: 0,
                             personaTitle: gLang('annualReport.ecPlayer'),
                             aiEvaluation: undefined,
-                            yearTitle: responseData.title,
+                            yearTitle: yearTitleData.title ?? undefined,
+                            yearTitleUnavailableReason: yearTitleData.unavailableReason,
+                            yearTitleClaimed: yearTitleData.claimed,
                         };
                     } else if (aiEvaluation) {
                         actualData = {
@@ -1003,7 +1031,69 @@ const AnnualReportShare: React.FC = () => {
                 // Use responseType (which may be comma-separated) instead of detectedType
                 // This preserves the actual share types from the backend
                 setShareType(responseType as ShareType);
-                setData(actualData);
+                const getSharedSection = (type: string): unknown => {
+                    const nestedSection = responseSections?.[type];
+                    if (nestedSection && typeof nestedSection === 'object') {
+                        return nestedSection;
+                    }
+                    return sharedTypes.has(type) ? responseData : undefined;
+                };
+                const isSharedSectionAvailable = (type: string): boolean =>
+                    getSharedSection(type) !== undefined && getSharedSection(type) !== null;
+                const registerDate = (
+                    getSharedSection('basic-info') as { registerDate?: unknown } | undefined
+                )?.registerDate;
+                const hasRegisteredAt =
+                    typeof registerDate === 'string' && getUtcPlus8DateParts(registerDate) !== null;
+                const sharedData = actualData as AnnualReportData;
+                const sectionNormalizedData: AnnualReportData = {
+                    ...sharedData,
+                    ...(hasRegisteredAt ? {} : { yearsWithEC: null }),
+                    // 通用事实未提供这些推导指标，不能将占位零值暴露给分享页。
+                    winRate: null,
+                    favoriteModeWinRate: null,
+                    favoriteModeMaxStreak: null,
+                    ...(!isSharedSectionAvailable('login-stats')
+                        ? {
+                              firstLoginDate: null,
+                              totalLoginDays: null,
+                              earliestLoginTime: null,
+                              latestLoginTime: null,
+                              totalHours: null,
+                              longestOnlineDate: null,
+                              longestOnlineHours: null,
+                          }
+                        : {}),
+                    ...(!isSharedSectionAvailable('game-stats')
+                        ? {
+                              totalGames: null,
+                              totalKills: null,
+                              totalWins: null,
+                              gameModeStats: [],
+                              favoriteMode: null,
+                              favoriteModeGames: null,
+                              favoriteModeWinRate: null,
+                              favoriteModeMaxKills: null,
+                          }
+                        : {}),
+                    ...(!isSharedSectionAvailable('ticket-stats')
+                        ? {
+                              totalTickets: null,
+                              ticketTypeCounts: null,
+                              rewardCount: null,
+                              unbanCount: null,
+                          }
+                        : {}),
+                };
+
+                setData(
+                    normalizeAnnualReportFacts(sectionNormalizedData, {
+                        gameStats: getSharedSection('game-stats'),
+                        rankData: getSharedSection('rank-data'),
+                        currencyData: getSharedSection('currency-data'),
+                        socialData: getSharedSection('social-data'),
+                    })
+                );
                 setProgress(100);
                 setIsProgressComplete(true);
                 setLoading(false);
@@ -1035,11 +1125,10 @@ const AnnualReportShare: React.FC = () => {
     // Helper to mask value if not in shareType
     // Note: basic-info data is always shown (not masked)
     const maskValue = (value: any, dataType: ShareType): any => {
-        // basic-info data is always shown
-        if (dataType === 'basic-info') return value;
-        // Check if the data type is included in shareType
-        if (hasShareType(dataType)) return value;
-        return '***';
+        if (dataType !== 'basic-info' && !hasShareType(dataType)) return '***';
+        return value === null || value === undefined
+            ? gLang('annualReport.dataUnavailable')
+            : value;
     };
 
     // Helper to check if a data type is included in shareType
@@ -1164,7 +1253,7 @@ const AnnualReportShare: React.FC = () => {
         if (index === getPageIndex(4)) {
             return (
                 (hasShareType('login-stats') || hasShareType('basic-info')) &&
-                data.longestOnlineHours > 0
+                hasPositiveAnnualMetric(data.longestOnlineHours)
             );
         }
 
@@ -1192,7 +1281,7 @@ const AnnualReportShare: React.FC = () => {
         if (index >= getPageIndex(11) && index <= getPageIndex(13)) {
             return (
                 (hasShareType('ticket-stats') || hasShareType('basic-info')) &&
-                data.totalTickets > 0
+                hasPositiveAnnualMetric(data.totalTickets)
             );
         }
 
@@ -1202,7 +1291,10 @@ const AnnualReportShare: React.FC = () => {
                 (hasShareType('ai-evaluation') ||
                     hasShareType('calculate-title') ||
                     hasShareType('basic-info')) &&
-                (!!data.aiEvaluation || !!data.yearTitle)
+                (!!data.aiEvaluation ||
+                    !!data.yearTitle ||
+                    (data.yearTitleUnavailableReason !== null &&
+                        data.yearTitleUnavailableReason !== undefined))
             );
         }
 
@@ -1267,7 +1359,7 @@ const AnnualReportShare: React.FC = () => {
 
         // Page 4: Longest Online Record (if exists)
         if (pageNumber === 4) {
-            if (data && data.longestOnlineHours > 0) {
+            if (data && hasPositiveAnnualMetric(data.longestOnlineHours)) {
                 return currentIndex; // Index 3
             } else {
                 // Skip longest online page, this is actually Game Stats page
@@ -1278,7 +1370,7 @@ const AnnualReportShare: React.FC = () => {
         // Page 5-7: Game Stats (3 pages)
         if (pageNumber >= 5 && pageNumber <= 7) {
             let offset = pageNumber - 5; // 0, 1, 2
-            if (data && data.longestOnlineHours > 0) {
+            if (data && hasPositiveAnnualMetric(data.longestOnlineHours)) {
                 return currentIndex + 1 + offset; // Index 4, 5, 6
             } else {
                 return currentIndex + offset; // Index 3, 4, 5
@@ -1288,7 +1380,7 @@ const AnnualReportShare: React.FC = () => {
         // Page 8-10: Rank, Currency, Social (always present)
         if (pageNumber >= 8 && pageNumber <= 10) {
             let offset = pageNumber - 8; // 0, 1, 2
-            if (data && data.longestOnlineHours > 0) {
+            if (data && hasPositiveAnnualMetric(data.longestOnlineHours)) {
                 return currentIndex + 4 + offset; // Index 7, 8, 9
             } else {
                 return currentIndex + 3 + offset; // Index 6, 7, 8
@@ -1297,8 +1389,8 @@ const AnnualReportShare: React.FC = () => {
 
         // Page 11-13: Ticket Stats (3 pages, if exists)
         if (pageNumber >= 11 && pageNumber <= 13) {
-            let baseIndex = data && data.longestOnlineHours > 0 ? 10 : 9;
-            if (data && data.totalTickets > 0) {
+            let baseIndex = data && hasPositiveAnnualMetric(data.longestOnlineHours) ? 10 : 9;
+            if (data && hasPositiveAnnualMetric(data.totalTickets)) {
                 let offset = pageNumber - 11; // 0, 1, 2
                 return baseIndex + offset; // Index 9-11 or 10-12
             } else {
@@ -1313,8 +1405,8 @@ const AnnualReportShare: React.FC = () => {
 
         // Page 14: 年度关键词 (fixed page number)
         if (pageNumber === 14) {
-            let baseIndex = data && data.longestOnlineHours > 0 ? 10 : 9;
-            if (data && data.totalTickets > 0) {
+            let baseIndex = data && hasPositiveAnnualMetric(data.longestOnlineHours) ? 10 : 9;
+            if (data && hasPositiveAnnualMetric(data.totalTickets)) {
                 return baseIndex + 3; // Index 12 or 13
             } else {
                 return baseIndex; // Index 9 or 10
@@ -1323,8 +1415,8 @@ const AnnualReportShare: React.FC = () => {
 
         // Last page: 总结页 (all data summary)
         if (pageNumber === totalPages) {
-            let baseIndex = data && data.longestOnlineHours > 0 ? 10 : 9;
-            if (data && data.totalTickets > 0) {
+            let baseIndex = data && hasPositiveAnnualMetric(data.longestOnlineHours) ? 10 : 9;
+            if (data && hasPositiveAnnualMetric(data.totalTickets)) {
                 return baseIndex + 4; // Index 13 or 14 (after Page 14)
             } else {
                 return baseIndex + 1; // Index 10 or 11 (after Page 14)
@@ -1343,10 +1435,11 @@ const AnnualReportShare: React.FC = () => {
 
     // Helper functions
     const formatDate = (dateStr: string) => {
-        const date = new Date(dateStr);
+        const date = getUtcPlus8DateParts(dateStr);
+        if (!date) return gLang('annualReport.unknown');
         return gLang('annualReport.dateMonthDay', {
-            month: date.getMonth() + 1,
-            day: date.getDate(),
+            month: date.month,
+            day: date.day,
         });
     };
 
@@ -1403,7 +1496,7 @@ const AnnualReportShare: React.FC = () => {
                         width: '100vw',
                         height: '100vh',
                         objectFit: 'cover',
-                        zIndex: 0,
+                        zIndex: 'var(--ec-z-base)',
                         backgroundColor: '#000',
                         pointerEvents: 'none',
                     }}
@@ -1419,7 +1512,7 @@ const AnnualReportShare: React.FC = () => {
                         width: '100vw',
                         height: '100vh',
                         backgroundColor: 'rgba(0, 0, 0, 0.6)',
-                        zIndex: 1,
+                        zIndex: 'var(--ec-z-raised)',
                         pointerEvents: 'none',
                     }}
                 ></div>
@@ -1483,7 +1576,7 @@ const AnnualReportShare: React.FC = () => {
                     width: '100vw',
                     height: '100vh',
                     objectFit: 'cover',
-                    zIndex: 0,
+                    zIndex: 'var(--ec-z-base)',
                     backgroundColor: '#000',
                     pointerEvents: 'none',
                 }}
@@ -1499,7 +1592,7 @@ const AnnualReportShare: React.FC = () => {
                     width: '100vw',
                     height: '100vh',
                     backgroundColor: 'rgba(0, 0, 0, 0.6)',
-                    zIndex: 1,
+                    zIndex: 'var(--ec-z-raised)',
                     pointerEvents: 'none',
                 }}
             ></div>
@@ -1513,7 +1606,7 @@ const AnnualReportShare: React.FC = () => {
                     position: 'fixed',
                     top: '20px',
                     left: '20px',
-                    zIndex: 1000,
+                    zIndex: 'var(--ec-z-sticky)',
                     color: '#fff',
                     fontSize: '20px',
                     width: '40px',
@@ -1551,7 +1644,7 @@ const AnnualReportShare: React.FC = () => {
                                 position: 'fixed',
                                 top: '20px',
                                 right: '20px',
-                                zIndex: 1000,
+                                zIndex: 'var(--ec-z-sticky)',
                                 color: '#fff',
                                 fontSize: '14px',
                                 height: '32px',
@@ -1610,19 +1703,21 @@ const AnnualReportShare: React.FC = () => {
                 )}
 
             {/* Page 4: Longest Online Record */}
-            {data.skinData && pageIndex === getPageIndex(4) && data.longestOnlineHours > 0 && (
-                <MinecraftPlayer3D
-                    skinData={data.skinData}
-                    width={200}
-                    height={280}
-                    animation="sit-idle"
-                    position="bottom-left"
-                    rotate={false}
-                    rotateSpeed={0.5}
-                    background="transparent"
-                    interactive={true}
-                />
-            )}
+            {data.skinData &&
+                pageIndex === getPageIndex(4) &&
+                hasPositiveAnnualMetric(data.longestOnlineHours) && (
+                    <MinecraftPlayer3D
+                        skinData={data.skinData}
+                        width={200}
+                        height={280}
+                        animation="sit-idle"
+                        position="bottom-left"
+                        rotate={false}
+                        rotateSpeed={0.5}
+                        background="transparent"
+                        interactive={true}
+                    />
+                )}
 
             {/* Page 5: Game Stats - Overview */}
             {data.skinData && pageIndex === getPageIndex(5) && (
@@ -1658,19 +1753,21 @@ const AnnualReportShare: React.FC = () => {
                 )}
 
             {/* Page 7: Game Stats - Replays */}
-            {data.skinData && pageIndex === getPageIndex(7) && data.replayTotalCount > 0 && (
-                <MinecraftPlayer3D
-                    skinData={data.skinData}
-                    width={200}
-                    height={280}
-                    animation="wave"
-                    position="bottom-right"
-                    rotate={false}
-                    rotateSpeed={0.5}
-                    background="transparent"
-                    interactive={true}
-                />
-            )}
+            {data.skinData &&
+                pageIndex === getPageIndex(7) &&
+                hasPositiveAnnualMetric(data.replayTotalCount) && (
+                    <MinecraftPlayer3D
+                        skinData={data.skinData}
+                        width={200}
+                        height={280}
+                        animation="wave"
+                        position="bottom-right"
+                        rotate={false}
+                        rotateSpeed={0.5}
+                        background="transparent"
+                        interactive={true}
+                    />
+                )}
 
             {/* Page 8: Rank Data */}
             {data.skinData && pageIndex === getPageIndex(8) && (
@@ -1722,8 +1819,9 @@ const AnnualReportShare: React.FC = () => {
             {/* Page 13: Ticket Stats - Special */}
             {data.skinData &&
                 pageIndex === getPageIndex(13) &&
-                data.totalTickets > 0 &&
-                (data.rewardCount > 0 || data.unbanCount > 0) && (
+                hasPositiveAnnualMetric(data.totalTickets) &&
+                (hasPositiveAnnualMetric(data.rewardCount) ||
+                    hasPositiveAnnualMetric(data.unbanCount)) && (
                     <MinecraftPlayer3D
                         skinData={data.skinData}
                         width={200}
@@ -1798,7 +1896,8 @@ const AnnualReportShare: React.FC = () => {
                             margin: '30px auto',
                             padding: '0 20px',
                             opacity: isProgressComplete ? 0 : 1,
-                            transition: 'opacity 0.8s ease-out',
+                            transition:
+                                'opacity var(--motion-duration-normal) var(--motion-ease-exit)',
                             pointerEvents: isProgressComplete ? 'none' : 'auto',
                         }}
                     >
@@ -1817,12 +1916,14 @@ const AnnualReportShare: React.FC = () => {
                             <div
                                 className="progress-bar-fill"
                                 style={{
-                                    width: `${progress}%`,
+                                    width: '100%',
                                     height: '100%',
                                     background:
                                         'linear-gradient(90deg, #ff0080 0%, #ff8c00 16.66%, #ffd700 33.33%, #32cd32 50%, #00bfff 66.66%, #8a2be2 83.33%, #ff0080 100%)',
                                     backgroundSize: '200% 100%',
-                                    transition: 'width 0.05s ease',
+                                    transform: `scaleX(${progress / 100})`,
+                                    transformOrigin: 'left center',
+                                    transition: 'transform var(--motion-duration-fast) linear',
                                     boxShadow:
                                         '0 0 20px rgba(255, 0, 128, 0.6), 0 0 40px rgba(255, 140, 0, 0.4)',
                                     animation: 'rainbowFlow 2s linear infinite',
@@ -1896,13 +1997,13 @@ const AnnualReportShare: React.FC = () => {
                                 marginBottom: '6px',
                             }}
                         >
-                            {data.totalLoginDays}
+                            {maskValue(data.totalLoginDays, 'login-stats')}
                         </div>
                         <div style={{ fontSize: '0.9rem', color: 'rgba(255,255,255,0.9)' }}>天</div>
                     </div>
 
                     {/* 累计在线时长 - 大号卡片样式 */}
-                    {data.totalHours > 0 && (
+                    {hasPositiveAnnualMetric(data.totalHours) && (
                         <div
                             style={{
                                 width: '100%',
@@ -1943,8 +2044,14 @@ const AnnualReportShare: React.FC = () => {
                         </div>
                     )}
 
+                    {hasUnavailableAnnualFact(data.totalLoginDays, data.totalHours) && (
+                        <p className="sub-text" style={{ textAlign: 'center', marginTop: '20px' }}>
+                            {maskValue(null, 'login-stats')}
+                        </p>
+                    )}
+
                     {/* 陪伴 EC - 大号卡片样式 */}
-                    {data.yearsWithEC > 0 && (
+                    {hasPositiveAnnualMetric(data.yearsWithEC) && (
                         <div
                             style={{
                                 width: '100%',
@@ -2013,14 +2120,14 @@ const AnnualReportShare: React.FC = () => {
                         {/* 最早登录 - 大号显示 */}
                         {data.earliestLoginTime &&
                             (() => {
-                                const date = new Date(data.earliestLoginTime);
-                                // 转换为本地时间（北京时间，UTC+8）
-                                const hours = String(date.getHours()).padStart(2, '0');
-                                const minutes = String(date.getMinutes()).padStart(2, '0');
+                                const date = getUtcPlus8DateParts(data.earliestLoginTime);
+                                if (!date) return null;
+                                const hours = String(date.hour).padStart(2, '0');
+                                const minutes = String(date.minute).padStart(2, '0');
                                 const timeStr = `${hours}:${minutes}`;
-                                const year = date.getFullYear();
-                                const month = String(date.getMonth() + 1).padStart(2, '0');
-                                const day = String(date.getDate()).padStart(2, '0');
+                                const year = date.year;
+                                const month = String(date.month).padStart(2, '0');
+                                const day = String(date.day).padStart(2, '0');
                                 const dateStr = `${year}-${month}-${day}`;
                                 return (
                                     <div
@@ -2080,14 +2187,14 @@ const AnnualReportShare: React.FC = () => {
                         {/* 最晚登录 - 大号显示 */}
                         {data.latestLoginTime &&
                             (() => {
-                                const date = new Date(data.latestLoginTime);
-                                // 转换为本地时间（北京时间，UTC+8）
-                                const hours = String(date.getHours()).padStart(2, '0');
-                                const minutes = String(date.getMinutes()).padStart(2, '0');
+                                const date = getUtcPlus8DateParts(data.latestLoginTime);
+                                if (!date) return null;
+                                const hours = String(date.hour).padStart(2, '0');
+                                const minutes = String(date.minute).padStart(2, '0');
                                 const timeStr = `${hours}:${minutes}`;
-                                const year = date.getFullYear();
-                                const month = String(date.getMonth() + 1).padStart(2, '0');
-                                const day = String(date.getDate()).padStart(2, '0');
+                                const year = date.year;
+                                const month = String(date.month).padStart(2, '0');
+                                const day = String(date.day).padStart(2, '0');
                                 const dateStr = `${year}-${month}-${day}`;
                                 return (
                                     <div
@@ -2148,10 +2255,12 @@ const AnnualReportShare: React.FC = () => {
                         {(() => {
                             let evaluation = '';
                             if (data.earliestLoginTime && data.latestLoginTime) {
-                                const earliestDate = new Date(data.earliestLoginTime);
-                                const latestDate = new Date(data.latestLoginTime);
-                                const earliestHour = earliestDate.getHours();
-                                const latestHour = latestDate.getHours();
+                                const earliestHour = getUtcPlus8DateParts(
+                                    data.earliestLoginTime
+                                )?.hour;
+                                const latestHour = getUtcPlus8DateParts(data.latestLoginTime)?.hour;
+                                if (earliestHour === undefined || latestHour === undefined)
+                                    return null;
 
                                 // Night owl (23:00 - 05:00, considering 5 AM as start of new day)
                                 if (latestHour >= 23 || latestHour < 5) {
@@ -2171,16 +2280,18 @@ const AnnualReportShare: React.FC = () => {
                                     evaluation = gLang('annualReport.playerTimeThirdLoyal2');
                                 }
                             } else if (data.earliestLoginTime) {
-                                const earliestDate = new Date(data.earliestLoginTime);
-                                const earliestHour = earliestDate.getHours();
+                                const earliestHour = getUtcPlus8DateParts(
+                                    data.earliestLoginTime
+                                )?.hour;
+                                if (earliestHour === undefined) return null;
                                 if (earliestHour >= 5 && earliestHour < 8) {
                                     evaluation = gLang('annualReport.playerTimeThirdMorning');
                                 } else {
                                     evaluation = gLang('annualReport.playerTimeThirdLoyal2');
                                 }
                             } else if (data.latestLoginTime) {
-                                const latestDate = new Date(data.latestLoginTime);
-                                const latestHour = latestDate.getHours();
+                                const latestHour = getUtcPlus8DateParts(data.latestLoginTime)?.hour;
+                                if (latestHour === undefined) return null;
                                 if (latestHour >= 23 || latestHour < 5) {
                                     evaluation = gLang('annualReport.playerTimeThirdNight');
                                 } else {
@@ -2198,7 +2309,7 @@ const AnnualReportShare: React.FC = () => {
                                         padding: '0 20px',
                                     }}
                                 >
-                                    "{evaluation}"
+                                    &quot;{evaluation}&quot;
                                 </p>
                             ) : null;
                         })()}
@@ -2213,7 +2324,7 @@ const AnnualReportShare: React.FC = () => {
                 )}
 
                 {/* Page 4: Longest Online Record - 最长在线记录 */}
-                {data.longestOnlineHours > 0 && (
+                {hasPositiveAnnualMetric(data.longestOnlineHours) && (
                     <div className={getPageClass(getPageIndex(4))}>
                         <h2># {gLang('annualReport.longestOnlineTitle')}</h2>
                         <p className="sub-text" style={{ marginBottom: '30px' }}>
@@ -2258,7 +2369,7 @@ const AnnualReportShare: React.FC = () => {
                     </p>
 
                     {/* 年度总胜利 - 大号卡片样式 */}
-                    {data.totalWins > 0 && (
+                    {hasPositiveAnnualMetric(data.totalWins) && (
                         <div
                             style={{
                                 width: '100%',
@@ -2300,7 +2411,7 @@ const AnnualReportShare: React.FC = () => {
                     )}
 
                     {/* 累计击败 - 单独显示 */}
-                    {data.totalKills > 0 && (
+                    {hasPositiveAnnualMetric(data.totalKills) && (
                         <div
                             style={{
                                 width: '100%',
@@ -2341,11 +2452,15 @@ const AnnualReportShare: React.FC = () => {
                         </div>
                     )}
 
-                    {data.totalGames === 0 && (
+                    {data.totalGames === null ? (
+                        <p className="sub-text" style={{ textAlign: 'center', marginTop: '20px' }}>
+                            {maskValue(null, 'game-stats')}
+                        </p>
+                    ) : isKnownZeroAnnualMetric(data.totalGames) ? (
                         <p className="sub-text" style={{ textAlign: 'center', marginTop: '20px' }}>
                             还没有战斗记录，快去游戏里大展身手吧！
                         </p>
-                    )}
+                    ) : null}
 
                     {pageIndex < getLastPageIndex() && (
                         <div className="swipe-hint show" onClick={nextPage}>
@@ -2450,12 +2565,22 @@ const AnnualReportShare: React.FC = () => {
                     })()}
 
                 {/* Page 7: Game Stats - Replays - 回放记录 */}
-                {data.replayTotalCount > 0 && (
+                {(hasPositiveAnnualMetric(data.replayTotalCount) ||
+                    hasUnavailableAnnualFact(
+                        data.replayTotalCount,
+                        data.replayMostPlayedMap,
+                        data.replayOverwatchCount
+                    )) && (
                     <div className={getPageClass(getPageIndex(7))}>
                         <h2># 回放记录</h2>
                         <p className="sub-text" style={{ marginBottom: '30px' }}>
                             记录他/她的精彩瞬间。
                         </p>
+                        {hasUnavailableAnnualFact(
+                            data.replayTotalCount,
+                            data.replayMostPlayedMap,
+                            data.replayOverwatchCount
+                        ) && <p className="sub-text">{gLang('annualReport.dataUnavailable')}</p>}
 
                         {/* 总回放数 - 大号卡片样式 */}
                         <div
@@ -2508,41 +2633,42 @@ const AnnualReportShare: React.FC = () => {
                                 marginBottom: '15px',
                             }}
                         >
-                            {data.replayMostPlayedMap !== gLang('annualReport.unknown') && (
-                                <div
-                                    style={{
-                                        padding: '12px',
-                                        background: 'rgba(155, 89, 182, 0.2)',
-                                        borderRadius: '10px',
-                                        border: '2px solid rgba(155, 89, 182, 0.5)',
-                                        textAlign: 'center',
-                                    }}
-                                >
-                                    <div style={{ fontSize: '1.2rem', marginBottom: '5px' }}>
-                                        🗺️
-                                    </div>
+                            {data.replayMostPlayedMap !== null &&
+                                data.replayMostPlayedMap !== gLang('annualReport.unknown') && (
                                     <div
                                         style={{
-                                            fontSize: '0.7rem',
-                                            color: 'rgba(255,255,255,0.8)',
-                                            marginBottom: '5px',
+                                            padding: '12px',
+                                            background: 'rgba(155, 89, 182, 0.2)',
+                                            borderRadius: '10px',
+                                            border: '2px solid rgba(155, 89, 182, 0.5)',
+                                            textAlign: 'center',
                                         }}
                                     >
-                                        {gLang('annualReport.mostUsedMap')}
+                                        <div style={{ fontSize: '1.2rem', marginBottom: '5px' }}>
+                                            🗺️
+                                        </div>
+                                        <div
+                                            style={{
+                                                fontSize: '0.7rem',
+                                                color: 'rgba(255,255,255,0.8)',
+                                                marginBottom: '5px',
+                                            }}
+                                        >
+                                            {gLang('annualReport.mostUsedMap')}
+                                        </div>
+                                        <div
+                                            style={{
+                                                fontSize: '0.75rem',
+                                                color: '#9B59B6',
+                                                fontWeight: 'bold',
+                                                wordBreak: 'break-word',
+                                            }}
+                                        >
+                                            {data.replayMostPlayedMap}
+                                        </div>
                                     </div>
-                                    <div
-                                        style={{
-                                            fontSize: '0.75rem',
-                                            color: '#9B59B6',
-                                            fontWeight: 'bold',
-                                            wordBreak: 'break-word',
-                                        }}
-                                    >
-                                        {data.replayMostPlayedMap}
-                                    </div>
-                                </div>
-                            )}
-                            {data.replayOverwatchCount > 0 && (
+                                )}
+                            {hasPositiveAnnualMetric(data.replayOverwatchCount) && (
                                 <div
                                     style={{
                                         padding: '12px',
@@ -2601,7 +2727,14 @@ const AnnualReportShare: React.FC = () => {
                         {gLang('annualReport.rankRoadDesc')}
                     </p>
 
-                    {(data.versusRank > 0 || data.casualRank > 0) && (
+                    {hasUnavailableAnnualFact(data.versusRank, data.casualRank) && (
+                        <p className="sub-text" style={{ textAlign: 'center', marginTop: '20px' }}>
+                            {gLang('annualReport.dataUnavailable')}
+                        </p>
+                    )}
+
+                    {(hasPositiveAnnualMetric(data.versusRank) ||
+                        hasPositiveAnnualMetric(data.casualRank)) && (
                         <div
                             style={{
                                 display: 'grid',
@@ -2612,7 +2745,7 @@ const AnnualReportShare: React.FC = () => {
                                 marginBottom: '20px',
                             }}
                         >
-                            {data.versusRank > 0 && (
+                            {hasPositiveAnnualMetric(data.versusRank) && (
                                 <div
                                     style={{
                                         background: 'rgba(231, 76, 60, 0.2)',
@@ -2639,7 +2772,8 @@ const AnnualReportShare: React.FC = () => {
                                             fontWeight: 'bold',
                                         }}
                                     >
-                                        {data.versusRankName}
+                                        {data.versusRankName ??
+                                            gLang('annualReport.dataUnavailable')}
                                     </div>
                                     <div
                                         style={{
@@ -2653,7 +2787,7 @@ const AnnualReportShare: React.FC = () => {
                                     </div>
                                 </div>
                             )}
-                            {data.casualRank > 0 && (
+                            {hasPositiveAnnualMetric(data.casualRank) && (
                                 <div
                                     style={{
                                         background: 'rgba(52, 152, 219, 0.2)',
@@ -2680,7 +2814,8 @@ const AnnualReportShare: React.FC = () => {
                                             fontWeight: 'bold',
                                         }}
                                     >
-                                        {data.casualRankName}
+                                        {data.casualRankName ??
+                                            gLang('annualReport.dataUnavailable')}
                                     </div>
                                     <div
                                         style={{
@@ -2730,7 +2865,7 @@ const AnnualReportShare: React.FC = () => {
                                     {getModeEmoji(data.favoriteMode)} {data.favoriteMode}
                                 </span>
                             </p>
-                            {data.favoriteModeGames > 0 && (
+                            {hasPositiveAnnualMetric(data.favoriteModeGames) && (
                                 <p
                                     className="sub-text"
                                     style={{
@@ -2745,7 +2880,7 @@ const AnnualReportShare: React.FC = () => {
                                     })}
                                 </p>
                             )}
-                            {data.favoriteModeMaxKills > 0 && (
+                            {hasPositiveAnnualMetric(data.favoriteModeMaxKills) && (
                                 <p
                                     className="sub-text"
                                     style={{
@@ -2762,11 +2897,15 @@ const AnnualReportShare: React.FC = () => {
                         </div>
                     )}
 
-                    {data.versusRank === 0 && data.casualRank === 0 && (
-                        <p className="sub-text" style={{ textAlign: 'center', marginTop: '20px' }}>
-                            {gLang('annualReport.noRankYet')}
-                        </p>
-                    )}
+                    {isKnownZeroAnnualMetric(data.versusRank) &&
+                        isKnownZeroAnnualMetric(data.casualRank) && (
+                            <p
+                                className="sub-text"
+                                style={{ textAlign: 'center', marginTop: '20px' }}
+                            >
+                                {gLang('annualReport.noRankYet')}
+                            </p>
+                        )}
 
                     {pageIndex < getLastPageIndex() &&
                         (() => {
@@ -2803,7 +2942,7 @@ const AnnualReportShare: React.FC = () => {
                             textAlign: 'left',
                         }}
                     >
-                        {data.currentEcCoin > 0 && (
+                        {hasPositiveAnnualMetric(data.currentEcCoin) && (
                             <p
                                 className="sub-text"
                                 style={{
@@ -2826,7 +2965,7 @@ const AnnualReportShare: React.FC = () => {
                                 EC币
                             </p>
                         )}
-                        {data.currentDiamond > 0 && (
+                        {hasPositiveAnnualMetric(data.currentDiamond) && (
                             <p
                                 className="sub-text"
                                 style={{
@@ -2849,7 +2988,7 @@ const AnnualReportShare: React.FC = () => {
                                 颗
                             </p>
                         )}
-                        {data.currentPoint > 0 && (
+                        {hasPositiveAnnualMetric(data.currentPoint) && (
                             <p
                                 className="sub-text"
                                 style={{
@@ -2872,7 +3011,7 @@ const AnnualReportShare: React.FC = () => {
                                 点卷
                             </p>
                         )}
-                        {data.rechargeCount > 0 && (
+                        {hasPositiveAnnualMetric(data.rechargeCount) && (
                             <p
                                 className="sub-text"
                                 style={{
@@ -2895,16 +3034,30 @@ const AnnualReportShare: React.FC = () => {
                                 次
                             </p>
                         )}
-                        {data.currentEcCoin === 0 &&
-                            data.currentDiamond === 0 &&
-                            data.currentPoint === 0 && (
+                        {hasUnavailableAnnualFact(
+                            data.currentEcCoin,
+                            data.currentDiamond,
+                            data.currentPoint,
+                            data.rechargeCount
+                        ) ? (
+                            <p
+                                className="sub-text"
+                                style={{ textAlign: 'center', marginTop: '10px' }}
+                            >
+                                {gLang('annualReport.dataUnavailable')}
+                            </p>
+                        ) : (
+                            isKnownZeroAnnualMetric(data.currentEcCoin) &&
+                            isKnownZeroAnnualMetric(data.currentDiamond) &&
+                            isKnownZeroAnnualMetric(data.currentPoint) && (
                                 <p
                                     className="sub-text"
                                     style={{ textAlign: 'center', marginTop: '10px' }}
                                 >
                                     还没有资产记录
                                 </p>
-                            )}
+                            )
+                        )}
                     </div>
 
                     {pageIndex < getLastPageIndex() && (
@@ -2933,7 +3086,7 @@ const AnnualReportShare: React.FC = () => {
                             textAlign: 'left',
                         }}
                     >
-                        {data.friendCount > 0 && (
+                        {hasPositiveAnnualMetric(data.friendCount) && (
                             <p
                                 className="sub-text"
                                 style={{
@@ -2956,7 +3109,7 @@ const AnnualReportShare: React.FC = () => {
                                 位伙伴
                             </p>
                         )}
-                        {data.teammateGames > 0 && (
+                        {hasPositiveAnnualMetric(data.teammateGames) && (
                             <p
                                 className="sub-text"
                                 style={{
@@ -3003,10 +3156,24 @@ const AnnualReportShare: React.FC = () => {
                         )}
                     </div>
 
-                    {data.friendCount === 0 && data.teammateGames === 0 && (
+                    {hasUnavailableAnnualFact(
+                        data.friendCount,
+                        data.teammateGames,
+                        data.bestTeammate
+                    ) ? (
                         <p className="sub-text" style={{ textAlign: 'center', marginTop: '20px' }}>
-                            还没有社交记录，快去结交新朋友吧！
+                            {gLang('annualReport.dataUnavailable')}
                         </p>
+                    ) : (
+                        isKnownZeroAnnualMetric(data.friendCount) &&
+                        isKnownZeroAnnualMetric(data.teammateGames) && (
+                            <p
+                                className="sub-text"
+                                style={{ textAlign: 'center', marginTop: '20px' }}
+                            >
+                                还没有社交记录，快去结交新朋友吧！
+                            </p>
+                        )
                     )}
 
                     {pageIndex < getLastPageIndex() && (
@@ -3018,7 +3185,7 @@ const AnnualReportShare: React.FC = () => {
                 </div>
 
                 {/* Page 11: Ticket Stats - Overview - 工单概览 */}
-                {data.totalTickets > 0 && (
+                {hasPositiveAnnualMetric(data.totalTickets) && (
                     <div className={getPageClass(getPageIndex(11))}>
                         <p
                             className="sub-text"
@@ -3071,237 +3238,248 @@ const AnnualReportShare: React.FC = () => {
                 )}
 
                 {/* Page 12: Ticket Stats - Types - 工单类型分布 */}
-                {data.totalTickets > 0 && Object.keys(data.ticketTypeCounts).length > 0 && (
-                    <div className={getPageClass(getPageIndex(12))}>
-                        <p
-                            className="sub-text"
-                            style={{ marginBottom: '30px', fontSize: '1.1rem' }}
-                        >
-                            看看他/她都提交了哪些类型的工单。
-                        </p>
+                {hasPositiveAnnualMetric(data.totalTickets) &&
+                    Object.keys(data.ticketTypeCounts || {}).length > 0 && (
+                        <div className={getPageClass(getPageIndex(12))}>
+                            <p
+                                className="sub-text"
+                                style={{ marginBottom: '30px', fontSize: '1.1rem' }}
+                            >
+                                看看他/她都提交了哪些类型的工单。
+                            </p>
 
-                        {/* Pie Chart */}
-                        {(() => {
-                            const entries = Object.entries(data.ticketTypeCounts);
-                            const total = entries.reduce((sum, [, count]) => sum + count, 0);
-                            const colors = [
-                                '#F44336',
-                                '#E91E63',
-                                '#9C27B0',
-                                '#673AB7',
-                                '#3F51B5',
-                                '#2196F3',
-                                '#03A9F4',
-                                '#00BCD4',
-                                '#009688',
-                                '#4CAF50',
-                            ];
-                            const radius = 80;
-                            const centerX = 100;
-                            const centerY = 100;
-                            let currentAngle = -90; // Start from top
+                            {/* Pie Chart */}
+                            {(() => {
+                                const entries = Object.entries(data.ticketTypeCounts || {});
+                                const total = entries.reduce((sum, [, count]) => sum + count, 0);
+                                const colors = [
+                                    '#F44336',
+                                    '#E91E63',
+                                    '#9C27B0',
+                                    '#673AB7',
+                                    '#3F51B5',
+                                    '#2196F3',
+                                    '#03A9F4',
+                                    '#00BCD4',
+                                    '#009688',
+                                    '#4CAF50',
+                                ];
+                                const radius = 80;
+                                const centerX = 100;
+                                const centerY = 100;
+                                let currentAngle = -90; // Start from top
 
-                            return (
-                                <div
-                                    style={{
-                                        width: '100%',
-                                        maxWidth: '400px',
-                                        padding: '20px',
-                                        background: 'rgba(231, 76, 60, 0.1)',
-                                        borderRadius: '15px',
-                                        border: '2px dashed #e74c3c',
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        alignItems: 'center',
-                                        gap: '20px',
-                                    }}
-                                >
-                                    <svg
-                                        width="200"
-                                        height="200"
-                                        viewBox="0 0 200 200"
-                                        style={{ flexShrink: 0 }}
-                                    >
-                                        {entries.map(([type, count], index) => {
-                                            const percentage = (count / total) * 100;
-                                            const angle = (percentage / 100) * 360;
-                                            const startAngle = currentAngle;
-                                            const endAngle = currentAngle + angle;
-                                            const path = createPieSlice(
-                                                startAngle,
-                                                endAngle,
-                                                radius,
-                                                centerX,
-                                                centerY
-                                            );
-                                            const color = colors[index % colors.length];
-                                            currentAngle = endAngle;
-
-                                            return (
-                                                <path
-                                                    key={type}
-                                                    d={path}
-                                                    fill={color}
-                                                    stroke="#fff"
-                                                    strokeWidth="2"
-                                                    opacity="0.8"
-                                                />
-                                            );
-                                        })}
-                                    </svg>
-
-                                    {/* Legend */}
+                                return (
                                     <div
                                         style={{
                                             width: '100%',
+                                            maxWidth: '400px',
+                                            padding: '20px',
+                                            background: 'rgba(231, 76, 60, 0.1)',
+                                            borderRadius: '15px',
+                                            border: '2px dashed #e74c3c',
                                             display: 'flex',
                                             flexDirection: 'column',
-                                            gap: '10px',
+                                            alignItems: 'center',
+                                            gap: '20px',
                                         }}
                                     >
-                                        {entries.map(([type, count], index) => {
-                                            const percentage = ((count / total) * 100).toFixed(1);
-                                            const color = colors[index % colors.length];
-                                            return (
-                                                <div
-                                                    key={type}
-                                                    style={{
-                                                        color: '#f5f5f5',
-                                                        fontWeight: 'bold',
-                                                        display: 'flex',
-                                                        alignItems: 'center',
-                                                        justifyContent: 'space-between',
-                                                        gap: '10px',
-                                                        fontSize: '0.9rem',
-                                                    }}
-                                                >
+                                        <svg
+                                            width="200"
+                                            height="200"
+                                            viewBox="0 0 200 200"
+                                            style={{ flexShrink: 0 }}
+                                        >
+                                            {entries.map(([type, count], index) => {
+                                                const percentage = (count / total) * 100;
+                                                const angle = (percentage / 100) * 360;
+                                                const startAngle = currentAngle;
+                                                const endAngle = currentAngle + angle;
+                                                const path = createPieSlice(
+                                                    startAngle,
+                                                    endAngle,
+                                                    radius,
+                                                    centerX,
+                                                    centerY
+                                                );
+                                                const color = colors[index % colors.length];
+                                                currentAngle = endAngle;
+
+                                                return (
+                                                    <path
+                                                        key={type}
+                                                        d={path}
+                                                        fill={color}
+                                                        stroke="#fff"
+                                                        strokeWidth="2"
+                                                        opacity="0.8"
+                                                    />
+                                                );
+                                            })}
+                                        </svg>
+
+                                        {/* Legend */}
+                                        <div
+                                            style={{
+                                                width: '100%',
+                                                display: 'flex',
+                                                flexDirection: 'column',
+                                                gap: '10px',
+                                            }}
+                                        >
+                                            {entries.map(([type, count], index) => {
+                                                const percentage = ((count / total) * 100).toFixed(
+                                                    1
+                                                );
+                                                const color = colors[index % colors.length];
+                                                return (
                                                     <div
+                                                        key={type}
                                                         style={{
+                                                            color: '#f5f5f5',
+                                                            fontWeight: 'bold',
                                                             display: 'flex',
                                                             alignItems: 'center',
+                                                            justifyContent: 'space-between',
                                                             gap: '10px',
-                                                            flex: 1,
+                                                            fontSize: '0.9rem',
                                                         }}
                                                     >
                                                         <div
                                                             style={{
-                                                                width: '16px',
-                                                                height: '16px',
-                                                                backgroundColor: color,
-                                                                borderRadius: '4px',
-                                                                flexShrink: 0,
+                                                                display: 'flex',
+                                                                alignItems: 'center',
+                                                                gap: '10px',
+                                                                flex: 1,
                                                             }}
-                                                        ></div>
-                                                        <span>{type}</span>
+                                                        >
+                                                            <div
+                                                                style={{
+                                                                    width: '16px',
+                                                                    height: '16px',
+                                                                    backgroundColor: color,
+                                                                    borderRadius: '4px',
+                                                                    flexShrink: 0,
+                                                                }}
+                                                            ></div>
+                                                            <span>{type}</span>
+                                                        </div>
+                                                        <span
+                                                            style={{
+                                                                color: '#f5f5f5',
+                                                                fontWeight: 'bold',
+                                                                whiteSpace: 'nowrap',
+                                                            }}
+                                                        >
+                                                            {count} 次 ({percentage}%)
+                                                        </span>
                                                     </div>
-                                                    <span
-                                                        style={{
-                                                            color: '#f5f5f5',
-                                                            fontWeight: 'bold',
-                                                            whiteSpace: 'nowrap',
-                                                        }}
-                                                    >
-                                                        {count} 次 ({percentage}%)
-                                                    </span>
-                                                </div>
-                                            );
-                                        })}
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                );
+                            })()}
+
+                            {pageIndex < getLastPageIndex() && (
+                                <div className="swipe-hint" onClick={nextPage}>
+                                    <div className="swipe-icon">👆</div>
+                                    <div className="swipe-text">
+                                        {gLang('annualReport.swipeUp')}
                                     </div>
                                 </div>
-                            );
-                        })()}
-
-                        {pageIndex < getLastPageIndex() && (
-                            <div className="swipe-hint" onClick={nextPage}>
-                                <div className="swipe-icon">👆</div>
-                                <div className="swipe-text">{gLang('annualReport.swipeUp')}</div>
-                            </div>
-                        )}
-                    </div>
-                )}
-
-                {/* Page 13: Ticket Stats - Special - 特殊记录 */}
-                {data.totalTickets > 0 && (data.rewardCount > 0 || data.unbanCount > 0) && (
-                    <div className={getPageClass(getPageIndex(13))}>
-                        <p
-                            className="sub-text"
-                            style={{ marginBottom: '30px', fontSize: '1.1rem' }}
-                        >
-                            这些时刻值得被记住。
-                        </p>
-
-                        <div
-                            style={{
-                                width: '100%',
-                                maxWidth: '400px',
-                                padding: '20px',
-                                background: 'rgba(46, 204, 113, 0.1)',
-                                borderRadius: '15px',
-                                border: '2px dashed #2ecc71',
-                                textAlign: 'left',
-                            }}
-                        >
-                            {data.rewardCount > 0 && (
-                                <p
-                                    className="sub-text"
-                                    style={{
-                                        fontSize: '1rem',
-                                        marginBottom: '15px',
-                                        lineHeight: '1.8',
-                                    }}
-                                >
-                                    这一年，他/她收到了{' '}
-                                    <span
-                                        style={{
-                                            color: '#4CAF50',
-                                            fontWeight: 'bold',
-                                            fontSize: '1.2rem',
-                                            fontFamily: "'Minecraft', monospace",
-                                        }}
-                                    >
-                                        {data.rewardCount}
-                                    </span>{' '}
-                                    次礼包奖励
-                                </p>
-                            )}
-                            {data.unbanCount > 0 && (
-                                <p
-                                    className="sub-text"
-                                    style={{
-                                        fontSize: '1rem',
-                                        marginBottom: '15px',
-                                        lineHeight: '1.8',
-                                    }}
-                                >
-                                    他/她的账号被解封了{' '}
-                                    <span
-                                        style={{
-                                            color: '#4CAF50',
-                                            fontWeight: 'bold',
-                                            fontSize: '1.2rem',
-                                            fontFamily: "'Minecraft', monospace",
-                                        }}
-                                    >
-                                        {data.unbanCount}
-                                    </span>{' '}
-                                    次
-                                </p>
                             )}
                         </div>
+                    )}
 
-                        {pageIndex < getLastPageIndex() && (
-                            <div className="swipe-hint" onClick={nextPage}>
-                                <div className="swipe-icon">👆</div>
-                                <div className="swipe-text">{gLang('annualReport.swipeUp')}</div>
+                {/* Page 13: Ticket Stats - Special - 特殊记录 */}
+                {hasPositiveAnnualMetric(data.totalTickets) &&
+                    (hasPositiveAnnualMetric(data.rewardCount) ||
+                        hasPositiveAnnualMetric(data.unbanCount)) && (
+                        <div className={getPageClass(getPageIndex(13))}>
+                            <p
+                                className="sub-text"
+                                style={{ marginBottom: '30px', fontSize: '1.1rem' }}
+                            >
+                                这些时刻值得被记住。
+                            </p>
+
+                            <div
+                                style={{
+                                    width: '100%',
+                                    maxWidth: '400px',
+                                    padding: '20px',
+                                    background: 'rgba(46, 204, 113, 0.1)',
+                                    borderRadius: '15px',
+                                    border: '2px dashed #2ecc71',
+                                    textAlign: 'left',
+                                }}
+                            >
+                                {hasPositiveAnnualMetric(data.rewardCount) && (
+                                    <p
+                                        className="sub-text"
+                                        style={{
+                                            fontSize: '1rem',
+                                            marginBottom: '15px',
+                                            lineHeight: '1.8',
+                                        }}
+                                    >
+                                        这一年，他/她收到了{' '}
+                                        <span
+                                            style={{
+                                                color: '#4CAF50',
+                                                fontWeight: 'bold',
+                                                fontSize: '1.2rem',
+                                                fontFamily: "'Minecraft', monospace",
+                                            }}
+                                        >
+                                            {data.rewardCount}
+                                        </span>{' '}
+                                        次礼包奖励
+                                    </p>
+                                )}
+                                {hasPositiveAnnualMetric(data.unbanCount) && (
+                                    <p
+                                        className="sub-text"
+                                        style={{
+                                            fontSize: '1rem',
+                                            marginBottom: '15px',
+                                            lineHeight: '1.8',
+                                        }}
+                                    >
+                                        他/她的账号被解封了{' '}
+                                        <span
+                                            style={{
+                                                color: '#4CAF50',
+                                                fontWeight: 'bold',
+                                                fontSize: '1.2rem',
+                                                fontFamily: "'Minecraft', monospace",
+                                            }}
+                                        >
+                                            {data.unbanCount}
+                                        </span>{' '}
+                                        次
+                                    </p>
+                                )}
                             </div>
-                        )}
-                    </div>
-                )}
+
+                            {pageIndex < getLastPageIndex() && (
+                                <div className="swipe-hint" onClick={nextPage}>
+                                    <div className="swipe-icon">👆</div>
+                                    <div className="swipe-text">
+                                        {gLang('annualReport.swipeUp')}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
 
                 {/* Page 14: 年度称号 */}
                 {hasPageData(getPageIndex(14)) && (
                     <div className={getPageClass(getPageIndex(14))}>
-                        <h2>我的 2025 年度称号</h2>
+                        <h2>
+                            {gLang('annualReport.yearTitleHeading', { year: annualReportYear })}
+                        </h2>
 
                         <div
                             style={{
@@ -3316,7 +3494,7 @@ const AnnualReportShare: React.FC = () => {
                                 marginBottom: '30px',
                             }}
                         >
-                            {data.yearTitle && (
+                            {data.yearTitle ? (
                                 <>
                                     <h1
                                         style={{
@@ -3339,6 +3517,13 @@ const AnnualReportShare: React.FC = () => {
                                         }}
                                     />
                                 </>
+                            ) : (
+                                <p style={{ fontFamily: 'sans-serif', fontWeight: 'bold' }}>
+                                    {isDataTypeIncluded('calculate-title')
+                                        ? (data.yearTitleUnavailableReason ??
+                                          gLang('annualReport.titleUnavailable'))
+                                        : '***'}
+                                </p>
                             )}
                             <div
                                 style={{
@@ -3349,17 +3534,20 @@ const AnnualReportShare: React.FC = () => {
                                 }}
                             >
                                 <div>
-                                    <b>{data.totalGames}</b>
+                                    <b>{maskValue(data.totalGames, 'game-stats')}</b>
                                     <br />
                                     总场次
                                 </div>
                                 <div>
-                                    <b>{data.favoriteMode}</b>
+                                    <b>{maskValue(data.favoriteMode, 'game-stats')}</b>
                                     <br />
                                     本命模式
                                 </div>
                                 <div>
-                                    <b>{data.yearsWithEC}年</b>
+                                    <b>
+                                        {maskValue(data.yearsWithEC, 'basic-info')}
+                                        {data.yearsWithEC === null ? '' : '年'}
+                                    </b>
                                     <br />
                                     EC老兵
                                 </div>
@@ -3401,7 +3589,7 @@ const AnnualReportShare: React.FC = () => {
                                     fontFamily: 'sans-serif',
                                 }}
                             >
-                                EaseCation 2025 年度报告
+                                {gLang('annualReport.reportTitle', { year: annualReportYear })}
                             </div>
                         </div>
 
@@ -3440,7 +3628,7 @@ const AnnualReportShare: React.FC = () => {
                             color: '#d3d3d3',
                         }}
                     >
-                        2025 年度总结
+                        {gLang('annualReport.summaryHeading', { year: annualReportYear })}
                     </h2>
 
                     <div
@@ -3547,7 +3735,9 @@ const AnnualReportShare: React.FC = () => {
                         </div>
 
                         {/* 在线时长 */}
-                        {(data.totalHours > 0 || !isDataTypeIncluded('login-stats')) && (
+                        {(data.totalHours === null ||
+                            hasPositiveAnnualMetric(data.totalHours) ||
+                            !isDataTypeIncluded('login-stats')) && (
                             <div
                                 style={{
                                     background: 'rgba(255, 255, 255, 0.1)',
@@ -3566,10 +3756,16 @@ const AnnualReportShare: React.FC = () => {
                                     }}
                                 >
                                     {maskValue(
-                                        data.totalHours > 0 ? Math.floor(data.totalHours) : 0,
+                                        data.totalHours === null
+                                            ? null
+                                            : hasPositiveAnnualMetric(data.totalHours)
+                                              ? Math.floor(data.totalHours)
+                                              : 0,
                                         'login-stats'
                                     )}
-                                    {isDataTypeIncluded('login-stats') ? 'h' : ''}
+                                    {isDataTypeIncluded('login-stats') && data.totalHours !== null
+                                        ? 'h'
+                                        : ''}
                                 </div>
                                 <div style={{ fontSize: '0.6rem', color: '#b0b0b0' }}>在线时长</div>
                             </div>
@@ -3673,7 +3869,7 @@ const AnnualReportShare: React.FC = () => {
                         </div>
 
                         {/* 队友场次 */}
-                        {data.teammateGames > 0 && (
+                        {hasPositiveAnnualMetric(data.teammateGames) && (
                             <div
                                 style={{
                                     background: 'rgba(255, 255, 255, 0.1)',
@@ -3744,7 +3940,7 @@ const AnnualReportShare: React.FC = () => {
                         </div>
 
                         {/* 积分 */}
-                        {data.currentPoint > 0 && (
+                        {hasPositiveAnnualMetric(data.currentPoint) && (
                             <div
                                 style={{
                                     background: 'rgba(255, 255, 255, 0.1)',
@@ -3769,7 +3965,7 @@ const AnnualReportShare: React.FC = () => {
                         )}
 
                         {/* 充值次数 */}
-                        {data.rechargeCount > 0 && (
+                        {hasPositiveAnnualMetric(data.rechargeCount) && (
                             <div
                                 style={{
                                     background: 'rgba(255, 255, 255, 0.1)',
@@ -3794,7 +3990,7 @@ const AnnualReportShare: React.FC = () => {
                         )}
 
                         {/* 最长在线 */}
-                        {data.longestOnlineHours > 0 && (
+                        {hasPositiveAnnualMetric(data.longestOnlineHours) && (
                             <div
                                 style={{
                                     background: 'rgba(255, 255, 255, 0.1)',
@@ -3820,7 +4016,7 @@ const AnnualReportShare: React.FC = () => {
                         )}
 
                         {/* 回放数 */}
-                        {data.replayTotalCount > 0 && (
+                        {hasPositiveAnnualMetric(data.replayTotalCount) && (
                             <div
                                 style={{
                                     background: 'rgba(255, 255, 255, 0.1)',
@@ -3845,7 +4041,7 @@ const AnnualReportShare: React.FC = () => {
                         )}
 
                         {/* 工单数 */}
-                        {data.totalTickets > 0 && (
+                        {hasPositiveAnnualMetric(data.totalTickets) && (
                             <div
                                 style={{
                                     background: 'rgba(255, 255, 255, 0.1)',
@@ -3869,8 +4065,32 @@ const AnnualReportShare: React.FC = () => {
                             </div>
                         )}
 
+                        {data.totalTickets === null && (
+                            <div
+                                style={{
+                                    background: 'rgba(255, 255, 255, 0.1)',
+                                    padding: '6px 4px',
+                                    borderRadius: '4px',
+                                    backdropFilter: 'blur(10px)',
+                                }}
+                            >
+                                <div
+                                    style={{
+                                        fontSize: '0.65rem',
+                                        fontWeight: 'bold',
+                                        marginBottom: '1px',
+                                        lineHeight: '1',
+                                        color: '#d3d3d3',
+                                    }}
+                                >
+                                    {maskValue(data.totalTickets, 'ticket-stats')}
+                                </div>
+                                <div style={{ fontSize: '0.6rem', color: '#b0b0b0' }}>工单数</div>
+                            </div>
+                        )}
+
                         {/* {gLang('annualReport.withEC')}年数 */}
-                        {data.yearsWithEC > 0 && (
+                        {hasPositiveAnnualMetric(data.yearsWithEC) && (
                             <div
                                 style={{
                                     background: 'rgba(255, 255, 255, 0.1)',
@@ -3928,9 +4148,10 @@ const AnnualReportShare: React.FC = () => {
                         {/* 最早登录时间 */}
                         {data.earliestLoginTime &&
                             (() => {
-                                const date = new Date(data.earliestLoginTime);
-                                const hours = String(date.getHours()).padStart(2, '0');
-                                const minutes = String(date.getMinutes()).padStart(2, '0');
+                                const date = getUtcPlus8DateParts(data.earliestLoginTime);
+                                if (!date) return null;
+                                const hours = String(date.hour).padStart(2, '0');
+                                const minutes = String(date.minute).padStart(2, '0');
                                 return (
                                     <div
                                         style={{
@@ -3961,9 +4182,10 @@ const AnnualReportShare: React.FC = () => {
                         {/* 最晚登录时间 */}
                         {data.latestLoginTime &&
                             (() => {
-                                const date = new Date(data.latestLoginTime);
-                                const hours = String(date.getHours()).padStart(2, '0');
-                                const minutes = String(date.getMinutes()).padStart(2, '0');
+                                const date = getUtcPlus8DateParts(data.latestLoginTime);
+                                if (!date) return null;
+                                const hours = String(date.hour).padStart(2, '0');
+                                const minutes = String(date.minute).padStart(2, '0');
                                 return (
                                     <div
                                         style={{
@@ -4020,7 +4242,7 @@ const AnnualReportShare: React.FC = () => {
                         )}
 
                         {/* 竞技段位分数 */}
-                        {data.versusRank > 0 && (
+                        {hasPositiveAnnualMetric(data.versusRank) && (
                             <div
                                 style={{
                                     background: 'rgba(255, 255, 255, 0.1)',
@@ -4045,7 +4267,7 @@ const AnnualReportShare: React.FC = () => {
                         )}
 
                         {/* 休闲段位分数 */}
-                        {data.casualRank > 0 && (
+                        {hasPositiveAnnualMetric(data.casualRank) && (
                             <div
                                 style={{
                                     background: 'rgba(255, 255, 255, 0.1)',
@@ -4070,7 +4292,7 @@ const AnnualReportShare: React.FC = () => {
                         )}
 
                         {/* 本命模式游戏数 */}
-                        {data.favoriteModeGames > 0 && (
+                        {hasPositiveAnnualMetric(data.favoriteModeGames) && (
                             <div
                                 style={{
                                     background: 'rgba(255, 255, 255, 0.1)',
@@ -4095,7 +4317,7 @@ const AnnualReportShare: React.FC = () => {
                         )}
 
                         {/* 本命模式最高击杀 */}
-                        {data.favoriteModeMaxKills > 0 && (
+                        {hasPositiveAnnualMetric(data.favoriteModeMaxKills) && (
                             <div
                                 style={{
                                     background: 'rgba(255, 255, 255, 0.1)',
@@ -4151,7 +4373,7 @@ const AnnualReportShare: React.FC = () => {
                             )}
 
                         {/* {gLang('annualReport.overwatchCount')}数 */}
-                        {data.replayOverwatchCount > 0 && (
+                        {hasPositiveAnnualMetric(data.replayOverwatchCount) && (
                             <div
                                 style={{
                                     background: 'rgba(255, 255, 255, 0.1)',
@@ -4204,7 +4426,7 @@ const AnnualReportShare: React.FC = () => {
                         )}
 
                         {/* 奖励数 */}
-                        {data.rewardCount > 0 && (
+                        {hasPositiveAnnualMetric(data.rewardCount) && (
                             <div
                                 style={{
                                     background: 'rgba(255, 255, 255, 0.1)',
@@ -4229,7 +4451,7 @@ const AnnualReportShare: React.FC = () => {
                         )}
 
                         {/* 解封数 */}
-                        {data.unbanCount > 0 && (
+                        {hasPositiveAnnualMetric(data.unbanCount) && (
                             <div
                                 style={{
                                     background: 'rgba(255, 255, 255, 0.1)',

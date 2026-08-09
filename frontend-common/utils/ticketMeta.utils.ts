@@ -4,6 +4,7 @@ import {
     TICKET_TYPE_NAME_MAP,
     TICKET_STATUS_NAME_MAP,
 } from '@ecuc/shared/constants/ticket.constants';
+import { getSpecialTicketChannel } from '@ecuc/shared/constants/special-ticket-channel.constants';
 import { gLang } from '../language';
 
 // 工单状态名称映射
@@ -15,7 +16,10 @@ interface TicketMetaInfo {
 
 // 检查工单类型并生成描述
 export const checkTicketType = (ticket: Ticket): string => {
-    const typeName = TICKET_TYPE_NAME_MAP[ticket.type] || gLang('ticketMeta.unknownType');
+    const typeName =
+        getSpecialTicketChannel(ticket.type)?.name ??
+        TICKET_TYPE_NAME_MAP[ticket.type] ??
+        gLang('ticketMeta.unknownType');
     let description: string;
     if (ticket.type === TicketType.Suggestion || ticket.type === TicketType.Consultation) {
         // 建议与反馈、游戏玩法咨询：TID、类型和标题
@@ -34,7 +38,10 @@ export const checkTicketType = (ticket: Ticket): string => {
  * 为管理员工单操作页面生成Meta信息
  */
 export const generateAdminTicketMeta = (ticket: Ticket): TicketMetaInfo => {
-    const typeName = TICKET_TYPE_NAME_MAP[ticket.type] || gLang('ticketMeta.unknownType');
+    const typeName =
+        getSpecialTicketChannel(ticket.type)?.name ??
+        TICKET_TYPE_NAME_MAP[ticket.type] ??
+        gLang('ticketMeta.unknownType');
     const description = checkTicketType(ticket);
     // 标签页标题：TID、类型和工单标题
     let title = `TID#${ticket.tid} - ${typeName}`;
@@ -53,7 +60,10 @@ export const generateAdminTicketMeta = (ticket: Ticket): TicketMetaInfo => {
  * 为用户工单详情页面生成Meta信息
  */
 export const generateUserTicketMeta = (ticket: Ticket): TicketMetaInfo => {
-    const typeName = TICKET_TYPE_NAME_MAP[ticket.type] || gLang('ticketMeta.unknownType');
+    const typeName =
+        getSpecialTicketChannel(ticket.type)?.name ??
+        TICKET_TYPE_NAME_MAP[ticket.type] ??
+        gLang('ticketMeta.unknownType');
     const statusName = TICKET_STATUS_NAME_MAP[ticket.status] || gLang('ticketMeta.unknownStatus');
     var description = checkTicketType(ticket);
 
@@ -77,7 +87,10 @@ export const generateUserTicketMeta = (ticket: Ticket): TicketMetaInfo => {
  * 为工单快照页面生成Meta信息
  */
 export const generateSnapshotTicketMeta = (ticket: Ticket): TicketMetaInfo => {
-    const typeName = TICKET_TYPE_NAME_MAP[ticket.type] || gLang('ticketMeta.unknownType');
+    const typeName =
+        getSpecialTicketChannel(ticket.type)?.name ??
+        TICKET_TYPE_NAME_MAP[ticket.type] ??
+        gLang('ticketMeta.unknownType');
     var description = checkTicketType(ticket);
 
     // 标签页标题：TID、类型和工单标题

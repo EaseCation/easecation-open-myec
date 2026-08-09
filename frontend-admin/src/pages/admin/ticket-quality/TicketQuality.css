@@ -1,0 +1,117 @@
+.ticket-quality-draw {
+    width: min(1180px, 100%);
+    margin: 0 auto;
+}
+
+.ticket-quality-draw__controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    padding: 0 0 16px;
+    border-bottom: 1px solid var(--ant-color-border-secondary);
+}
+
+.ticket-quality-draw__controls > div:first-child {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-right: auto;
+}
+
+.ticket-quality-draw__controls .ant-typography {
+    margin: 0;
+}
+
+.ticket-quality-draw__sample {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    color: var(--ant-color-text-secondary);
+}
+
+.ticket-quality-draw__sample .ant-typography {
+    max-width: 220px;
+}
+
+.ticket-quality-draw__ticket {
+    min-width: 0;
+    padding: 24px 0;
+}
+
+.ticket-quality-draw__ticket-card {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.ticket-quality-draw__ticket-card .ant-card-body {
+    padding: 0;
+}
+
+.ticket-quality-draw__decision {
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    padding: 20px 0 0;
+    border-top: 1px solid var(--ant-color-border-secondary);
+}
+
+.ticket-quality-draw__decision > .ant-typography {
+    margin: 0;
+}
+
+.ticket-quality-draw__decision > .ant-typography.ant-typography-paragraph {
+    flex: 1 1 360px;
+    padding-top: 3px;
+}
+
+.ticket-quality-draw__decision-actions {
+    display: flex;
+    flex: 0 0 300px;
+    gap: 10px;
+}
+
+.ticket-quality-draw__decision-actions .ant-btn {
+    flex: 1;
+}
+
+.ticket-quality-draw__decision .ant-form {
+    flex: 1 0 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 16px;
+    margin-top: 4px;
+    padding: 20px;
+    border: 1px solid var(--ant-color-border-secondary);
+    border-radius: 8px;
+    background: var(--ant-color-bg-layout);
+}
+
+.ticket-quality-draw__decision .ant-form > :nth-child(3),
+.ticket-quality-draw__decision .ant-form > :nth-child(4),
+.ticket-quality-draw__decision .ant-form > :nth-child(5) {
+    grid-column: 1 / -1;
+}
+
+@media (max-width: 767px) {
+    .ticket-quality-draw__controls > div:first-child {
+        flex-basis: 100%;
+    }
+
+    .ticket-quality-draw__sample {
+        flex-basis: 100%;
+        order: 2;
+    }
+
+    .ticket-quality-draw__decision-actions {
+        flex-basis: 100%;
+    }
+
+    .ticket-quality-draw__decision .ant-form {
+        grid-template-columns: 1fr;
+        padding: 16px;
+    }
+}

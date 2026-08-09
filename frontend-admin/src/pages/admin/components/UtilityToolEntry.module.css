@@ -1,0 +1,111 @@
+.entry {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--ec-space-3);
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    padding: var(--ec-space-3);
+    border: 0;
+    border-radius: var(--ec-radius-md);
+    background: transparent;
+    color: var(--ec-text-primary);
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+        background-color var(--motion-duration-fast) var(--motion-ease-standard),
+        color var(--motion-duration-fast) var(--motion-ease-standard),
+        transform var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.entry:not(:disabled):hover {
+    background: var(--ec-surface-muted);
+    color: var(--ec-text-primary);
+}
+
+.entry:not(:disabled):active {
+    background: var(--ec-surface-alt);
+    transform: translateY(2px);
+}
+
+.entry:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.entry:visited {
+    color: var(--ec-text-primary);
+}
+
+.entry:focus-visible {
+    outline: 2px solid var(--ant-color-primary);
+    outline-offset: 2px;
+}
+
+.icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--ec-radius-md);
+    background: var(--ec-surface-muted);
+    color: var(--ec-text-muted);
+    font-size: var(--ec-font-md);
+    transition:
+        background-color var(--motion-duration-fast) var(--motion-ease-standard),
+        color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.entry:not(:disabled):hover .icon {
+    background: var(--ec-surface-alt);
+    color: var(--ec-text-primary);
+}
+
+.copy {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.title {
+    color: var(--ec-text-primary);
+    font-size: var(--ec-font-sm);
+    font-weight: 600;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.description {
+    color: var(--ec-text-muted);
+    font-size: var(--ec-font-xs);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.arrow {
+    color: var(--ec-text-muted);
+    font-size: var(--ec-font-xs);
+    opacity: 0.6;
+    transition:
+        color var(--motion-duration-fast) var(--motion-ease-standard),
+        transform var(--motion-duration-fast) var(--motion-ease-standard),
+        opacity var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.entry:not(:disabled):hover .arrow {
+    color: var(--ec-text-primary);
+    opacity: 1;
+    transform: translateX(2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .entry,
+    .icon,
+    .arrow {
+        transition: none;
+    }
+}

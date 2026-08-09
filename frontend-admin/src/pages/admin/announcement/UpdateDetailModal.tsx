@@ -1,4 +1,4 @@
-import { Button, Form, Input, message, Modal, Switch, DatePicker } from 'antd';
+import { App, Form, Input, Switch, DatePicker } from 'antd';
 import { useEffect } from 'react';
 import { fetchData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
@@ -6,6 +6,7 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 
 import { Announcement } from '@ecuc/shared/types/media.types';
+import { ResponsiveModal } from '@common/components/Overlay';
 
 // 注册UTC插件
 dayjs.extend(utc);
@@ -20,7 +21,7 @@ export const AnnouncementDetailModal = ({
     onSuccess: () => void;
 }) => {
     const [form] = Form.useForm();
-    const [messageApi, messageContextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
 
     useEffect(() => {
         if (announcement) {
@@ -67,21 +68,16 @@ export const AnnouncementDetailModal = ({
     if (!announcement) return null;
 
     return (
-        <Modal
+        <ResponsiveModal
+            size="standard"
             title={gLang('announcement.modal.edit_title')}
             open={!!announcement}
             onCancel={onClose}
-            footer={[
-                <Button key="back" onClick={onClose}>
-                    {gLang('common.cancel')}
-                </Button>,
-                <Button key="submit" type="primary" onClick={() => form.submit()}>
-                    {gLang('common.save')}
-                </Button>,
-            ]}
+            onOk={() => form.submit()}
+            okText={gLang('common.save')}
+            cancelText={gLang('common.cancel')}
         >
-            {messageContextHolder}
-            <Form form={form} layout="vertical" onFinish={handleSubmitUpdate}>
+            <Form form={form} layout="vertical" onFinish={handleSubmitUpdate} preserve={false}>
                 <Form.Item label={gLang('announcement.panel.id')} name="id">
                     <Input disabled />
                 </Form.Item>
@@ -177,6 +173,6 @@ export const AnnouncementDetailModal = ({
                     <Input placeholder={gLang('announcement.panel.carddesc')} />
                 </Form.Item>
             </Form>
-        </Modal>
+        </ResponsiveModal>
     );
 };

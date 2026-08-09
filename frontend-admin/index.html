@@ -3,18 +3,47 @@
     <head>
         <meta charset="UTF-8" />
         <link rel="icon" type="image/svg+xml" href="/logo/favicon.ico" />
+        <link rel="stylesheet" href="/shell.css" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-        <title>管理后台 - 用户中心</title>
+        <title>MyEC 管理后台</title>
         <script>
             (function () {
                 try {
-                    var dark =
-                        window.matchMedia &&
-                        window.matchMedia('(prefers-color-scheme: dark)').matches;
-                    document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+                    var storedTheme = null;
+                    try {
+                        storedTheme = window.localStorage.getItem('ec-custom-theme');
+                    } catch (e) {}
+                    var customTheme =
+                        storedTheme === 'blackOrange' || storedTheme === 'whiteMinimal'
+                            ? storedTheme
+                            : null;
+                    var dark = customTheme
+                        ? customTheme === 'blackOrange'
+                        : window.matchMedia &&
+                          window.matchMedia('(prefers-color-scheme: dark)').matches;
+                    var root = document.documentElement;
+                    root.setAttribute('data-theme', dark ? 'dark' : 'light');
+                    if (customTheme) {
+                        root.setAttribute('data-custom-theme', customTheme);
+                    }
+                    root.style.colorScheme = dark ? 'dark' : 'light';
                 } catch (e) {}
             })();
         </script>
+        <style>
+            html,
+            body,
+            #root {
+                min-height: 100%;
+                margin: 0;
+                background: #ffffff;
+            }
+            html[data-theme='dark'],
+            html[data-theme='dark'] body,
+            html[data-theme='dark'] #root {
+                background: #141414;
+            }
+        </style>
     </head>
     <body>
         <div id="root"></div>

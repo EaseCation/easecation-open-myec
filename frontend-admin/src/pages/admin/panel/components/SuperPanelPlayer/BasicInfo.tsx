@@ -1,5 +1,5 @@
 import React from 'react';
-import { Space, Skeleton, Descriptions, Divider, Typography, Alert } from 'antd';
+import { Space, Skeleton, Descriptions, Divider, Typography, Alert, Tag } from 'antd';
 import { ltransAdmin, ltransMedia, ltransVip } from '@common/languageTrans';
 import { gLang } from '@common/language';
 import { DescriptionsProps } from 'antd/es/descriptions';
@@ -117,6 +117,34 @@ const BasicInfo: React.FC<BasicInfoProps> = ({ playerBasic, spinningDetail, setP
                     key={note.note_id}
                     message={
                         <>
+                            <Tag
+                                color={
+                                    note.note_scope === 'openid' || note.openid_binding_status
+                                        ? 'blue'
+                                        : 'purple'
+                                }
+                            >
+                                {gLang(
+                                    note.note_scope === 'openid' || note.openid_binding_status
+                                        ? 'openidPanel.openidNoteLabel'
+                                        : 'openidPanel.ecidNoteLabel'
+                                )}
+                            </Tag>
+                            {note.openid_binding_status && (
+                                <Tag
+                                    color={
+                                        note.openid_binding_status === 'current'
+                                            ? 'green'
+                                            : 'default'
+                                    }
+                                >
+                                    {gLang(
+                                        note.openid_binding_status === 'current'
+                                            ? 'openidPanel.currentBinding'
+                                            : 'openidPanel.unboundBinding'
+                                    )}
+                                </Tag>
+                            )}
                             <Text>{note.note}</Text>
                             <Text disabled>
                                 {' '}

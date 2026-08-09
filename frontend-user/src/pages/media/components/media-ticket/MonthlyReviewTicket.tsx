@@ -1,12 +1,13 @@
 // E点申请工单组件
 
 import React, { useState } from 'react';
-import { Button, Form, Input, Modal, Typography, Upload } from 'antd';
+import { Button, Form, Input, Typography, Upload } from 'antd';
 import { UploadOutlined } from '@ant-design/icons';
 import { gLang } from '@common/language';
 import { submitData } from '../../../../axiosConfig';
 import { useUploadProps } from '@common/utils/uploadUtils';
 import MonthlyLinkFormItem from './MonthlyLinkFormItem';
+import { ResponsiveModal } from '@common/components/Overlay';
 
 const { Paragraph } = Typography;
 
@@ -26,29 +27,31 @@ const MonthlyReviewTicket: React.FC<MonthlyReviewModalProps> = ({
     const [isFormDisabled, setIsFormDisabled] = useState(false);
     const [uploadedFiles, setUploadedFiles] = useState<string[]>([]);
     const [isUploading, setIsUploading] = useState(false);
+    const [form] = Form.useForm();
 
-    const { uploadProps, contextHolder } = useUploadProps(
-        10,
-        uploadedFiles,
-        setUploadedFiles,
-        setIsUploading
-    );
+    const { uploadProps } = useUploadProps(10, uploadedFiles, setUploadedFiles, setIsUploading);
 
     return (
         <>
-            {contextHolder}
-            <Modal
+            <ResponsiveModal
+                size="standard"
                 title={gLang('mediaList.monthlyTitle')}
                 open={isOpen}
-                footer={false}
                 onCancel={onClose}
+                onOk={() => form.submit()}
+                okText={gLang('mediaList.applySubmit')}
+                cancelText={gLang('cancel')}
+                confirmLoading={isFormDisabled}
+                okButtonProps={{ disabled: isUploading }}
             >
                 <Typography>
                     <Paragraph>{gLang('mediaList.monthlyIntro')}</Paragraph>
                 </Typography>
                 <Form
+                    form={form}
                     name="monthly"
                     initialValues={{ remember: true, ecid: ECID }}
+                    preserve={false}
                     onFinish={values =>
                         submitData({
                             data: {
@@ -105,17 +108,8 @@ const MonthlyReviewTicket: React.FC<MonthlyReviewModalProps> = ({
                         </Upload>
                     </Form.Item>
                     <MonthlyLinkFormItem name="link" platform={platform} />
-                    <Form.Item>
-                        <Button
-                            type="primary"
-                            htmlType="submit"
-                            disabled={isUploading || isFormDisabled}
-                        >
-                            {gLang('mediaList.applySubmit')}
-                        </Button>
-                    </Form.Item>
                 </Form>
-            </Modal>
+            </ResponsiveModal>
         </>
     );
 };

@@ -1,7 +1,7 @@
 // 玩家绑定信息组件
 
 import React, { useEffect, useState } from 'react';
-import { Table, message, Spin, Empty, Tag, Button, Modal } from 'antd';
+import { App, Table, Spin, Empty, Tag, Button } from 'antd';
 import { ExclamationCircleOutlined } from '@ant-design/icons';
 import { fetchData, submitData } from '../../../../axiosConfig';
 import { gLang } from '@common/language';
@@ -14,28 +14,35 @@ interface PlayerBindingInfoProps {
 
 interface BindingInfo {
     totalResults: number;
-    inputType: 'international' | 'netease' | 'unknown';
-    ecidToNetease: {
+    inputKind: 'ecid' | 'sourceAccount';
+    sourceType: 'netease' | 'java' | null;
+    ecidToSourceAccounts: {
         results: Array<{
-            name: string;
-            neteaseId: string;
+            displayName: string;
+            accountEcid: string;
             originalEcid: string;
             xuid: string;
+            sourceType: 'netease' | 'java';
         }>;
     };
-    neteaseToEcid: {
+    sourceAccountToEcid: {
         results: Array<{
-            internationalEcid: string;
-            neteaseId: string;
+            boundEcid: string;
+            accountEcid: string;
+            displayName: string;
             xuid: string;
             originalInput: string;
+            sourceType: 'netease' | 'java';
         }>;
     };
 }
 
+const getSourceTypeLabel = (sourceType: 'netease' | 'java') =>
+    sourceType === 'java' ? gLang('ecDetail.sourceTypeJava') : gLang('ecDetail.sourceTypeNetease');
+
 const PlayerBindingInfo: React.FC<PlayerBindingInfoProps> = ({ ecid }) => {
-    const [messageApi, contextHolder] = message.useMessage();
-    const [modal, modalContextHolder] = Modal.useModal();
+    const { message: messageApi } = App.useApp();
+    const { modal } = App.useApp();
     const [loading, setLoading] = useState(false);
     const [bindingInfo, setBindingInfo] = useState<BindingInfo | null>(null);
     const { customTheme, isCustomThemeActive } = useTheme();
@@ -141,75 +148,69 @@ const PlayerBindingInfo: React.FC<PlayerBindingInfoProps> = ({ ecid }) => {
     }
 
     // 网易账号绑定数据
-    const neteaseData = bindingInfo.ecidToNetease.results.map((item, index) => ({
-        key: `netease-${index}`,
-        type: 'netease',
-        name: item.name,
-        neteaseId: item.neteaseId,
+    const sourceAccountData = bindingInfo.ecidToSourceAccounts.results.map((item, index) => ({
+        key: `source-${index}`,
+        type: 'sourceAccount',
+        displayName: item.displayName,
+        accountId: item.accountEcid,
         originalEcid: item.originalEcid,
         xuid: item.xuid,
+        sourceType: item.sourceType,
     }));
 
-    // 国际版ECID绑定数据
-    const ecidData = bindingInfo.neteaseToEcid.results.map((item, index) => ({
+    // 来源账号反查玩家数据
+    const ecidData = bindingInfo.sourceAccountToEcid.results.map((item, index) => ({
         key: `ecid-${index}`,
         type: 'ecid',
-        internationalEcid: item.internationalEcid,
-        neteaseId: item.neteaseId,
+        displayName: item.displayName,
+        accountId: item.boundEcid,
+        sourceAccountEcid: item.accountEcid,
         xuid: item.xuid,
         originalInput: item.originalInput,
+        sourceType: item.sourceType,
     }));
 
     // 合并数据
-    const allData = [...neteaseData, ...ecidData];
+    const allData = [...sourceAccountData, ...ecidData];
 
     const columns: any[] = [
         {
             title: gLang('ecDetail.nickname'),
-            dataIndex: 'name',
-            key: 'name',
+            dataIndex: 'displayName',
+            key: 'displayName',
             width: 120,
             ellipsis: true,
-            render: (name: string, record: any) => {
-                if (record.type === 'netease' && name) {
-                    return <span style={{ fontWeight: 600 }}>{name}</span>;
-                }
-                return '-';
+            render: (displayName: string) => {
+                return displayName ? <span style={{ fontWeight: 600 }}>{displayName}</span> : '-';
             },
         },
         {
             title:
-                bindingInfo.inputType === 'netease'
+                bindingInfo.inputKind === 'sourceAccount'
                     ? gLang('ecDetail.boundIndependentAccount')
                     : gLang('ecDetail.boundNeteaseAccount'),
             key: 'accountId',
             ellipsis: true,
             render: (_: any, record: any) => {
-                if (record.type === 'netease') {
-                    return (
-                        <span
-                            style={{
-                                fontFamily: 'monospace',
-                                fontSize: 12,
-                                wordBreak: 'break-all',
-                            }}
-                        >
-                            {record.neteaseId}
-                        </span>
-                    );
-                } else {
-                    return (
-                        <span
-                            style={{
-                                fontFamily: 'monospace',
-                                fontSize: 12,
-                                wordBreak: 'break-all',
-                            }}
-                        >
-                            {record.internationalEcid}
-                        </span>
-                    );
-                }
+                return (
+                    <span
+                        style={{
+                            fontFamily: 'monospace',
+                            fontSize: 'var(--ec-font-xs)',
+                            wordBreak: 'break-all',
+                        }}
+                    >
+                        {record.accountId}
+                    </span>
+                );
+            },
+        },
+        {
+            title: gLang('ecDetail.sourceType'),
+            key: 'sourceType',
+            width: 80,
+            render: (_: any, record: any) => {
+                return <Tag>{getSourceTypeLabel(record.sourceType)}</Tag>;
             },
         },
         {
@@ -241,8 +242,6 @@ const PlayerBindingInfo: React.FC<PlayerBindingInfoProps> = ({ ecid }) => {
 
     return (
         <>
-            {contextHolder}
-            {modalContextHolder}
             <div>
                 <div
                     style={{
@@ -273,12 +272,12 @@ const PlayerBindingInfo: React.FC<PlayerBindingInfoProps> = ({ ecid }) => {
                             flexShrink: 0,
                         }}
                     >
-                        <Tag color={bindingInfo.inputType === 'netease' ? 'purple' : 'blue'}>
-                            {bindingInfo.inputType === 'netease'
+                        <Tag color={bindingInfo.inputKind === 'sourceAccount' ? 'purple' : 'blue'}>
+                            {bindingInfo.inputKind === 'sourceAccount'
                                 ? gLang('ecDetail.neteaseIdSearch')
                                 : gLang('ecDetail.ecidSearch')}
                         </Tag>
-                        {bindingInfo.inputType !== 'netease' && (
+                        {bindingInfo.inputKind !== 'sourceAccount' && (
                             <Button
                                 type="primary"
                                 danger

@@ -1,0 +1,3994 @@
+﻿.pageShell {
+    position: relative;
+    min-height: 100%;
+    padding: 4px 0 36px;
+}
+
+.pageShell,
+.pageShell * {
+    box-sizing: border-box;
+}
+
+.pageShell::before {
+    position: fixed;
+    z-index: var(--ec-z-below);
+    top: 58px;
+    right: 0;
+    left: 0;
+    height: 360px;
+    background:
+        radial-gradient(circle at 18% 18%, rgba(205, 139, 39, 0.13), transparent 30%),
+        radial-gradient(circle at 80% 8%, rgba(65, 159, 150, 0.14), transparent 34%);
+    content: '';
+    pointer-events: none;
+}
+
+.statusAlert,
+.emptyCard,
+.viewerCard,
+.sideCard {
+    border-radius: 24px;
+    box-shadow: 0 16px 40px rgba(31, 41, 55, 0.08);
+}
+
+.statusAlert {
+    margin-bottom: 16px;
+}
+
+.emptyCard {
+    display: grid;
+    min-height: 360px;
+    place-items: center;
+}
+
+.viewerCard {
+    overflow: hidden;
+    border: 1px solid rgba(26, 40, 33, 0.12);
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.82)),
+        rgba(255, 255, 255, 0.76);
+    backdrop-filter: blur(10px);
+}
+
+.parsingCard {
+    min-height: 620px;
+}
+
+.accessGateCard {
+    min-height: 540px;
+}
+
+.canvasHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 18px;
+    background:
+        radial-gradient(circle at 12% 0%, rgba(205, 139, 39, 0.12), transparent 34%),
+        radial-gradient(circle at 88% 18%, rgba(65, 159, 150, 0.12), transparent 30%),
+        linear-gradient(135deg, rgba(255, 255, 255, 0.92), rgba(246, 249, 241, 0.84));
+}
+
+.replayMeta {
+    display: grid;
+    min-width: 0;
+    gap: 2px;
+}
+
+.replayMeta strong {
+    overflow: hidden;
+    color: #1f2a24;
+    font-size: 18px;
+    letter-spacing: 0.01em;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.replayMeta span {
+    overflow: hidden;
+    color: rgba(31, 42, 36, 0.62);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.replayKicker {
+    color: #9d6f31 !important;
+    font-weight: 800;
+}
+
+.replayStats {
+    flex: 0 0 auto;
+}
+
+.canvasStage {
+    position: relative;
+    overflow: hidden;
+    background:
+        linear-gradient(120deg, rgba(246, 239, 216, 0.62), rgba(200, 224, 223, 0.5)), #e7ecdf;
+}
+
+.canvasStage::after {
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(circle at 50% 42%, transparent 0 46%, rgba(31, 42, 36, 0.08) 100%),
+        linear-gradient(
+            90deg,
+            rgba(255, 255, 255, 0.12),
+            transparent 18% 82%,
+            rgba(255, 255, 255, 0.1)
+        );
+    content: '';
+    pointer-events: none;
+}
+
+.canvas {
+    display: block;
+    width: 100%;
+    height: min(68vh, 680px);
+    min-height: 430px;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.playerInspectPopup {
+    position: absolute;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    max-width: 260px;
+    gap: 9px;
+    padding: 9px 10px;
+    border: 1px solid color-mix(in srgb, var(--player-color) 42%, rgba(255, 255, 255, 0.58));
+    border-radius: 16px;
+    background:
+        radial-gradient(
+            circle at 12% 45%,
+            color-mix(in srgb, var(--player-color) 24%, transparent),
+            transparent 44%
+        ),
+        rgba(255, 255, 255, 0.88);
+    box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.64) inset,
+        0 16px 34px rgba(24, 38, 30, 0.18),
+        0 0 24px color-mix(in srgb, var(--player-color) 20%, transparent);
+    color: #1f2a24;
+    pointer-events: auto;
+    transform: translate(-50%, calc(-100% - 18px));
+    backdrop-filter: blur(14px) saturate(1.08);
+}
+
+.playerInspectPopup::after {
+    position: absolute;
+    bottom: -8px;
+    left: 50%;
+    width: 14px;
+    height: 14px;
+    border-right: 1px solid color-mix(in srgb, var(--player-color) 36%, rgba(255, 255, 255, 0.58));
+    border-bottom: 1px solid color-mix(in srgb, var(--player-color) 36%, rgba(255, 255, 255, 0.58));
+    background: rgba(255, 255, 255, 0.88);
+    content: '';
+    transform: translateX(-50%) rotate(45deg);
+}
+
+.playerInspectAvatar {
+    display: grid;
+    flex: 0 0 auto;
+    width: 34px;
+    height: 34px;
+    overflow: hidden;
+    place-items: center;
+    border: 3px solid var(--player-color);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--player-color) 12%, #f7fbf4);
+    box-shadow:
+        0 0 0 2px rgba(255, 255, 255, 0.92),
+        0 0 16px color-mix(in srgb, var(--player-color) 28%, transparent);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 900;
+}
+
+.playerInspectAvatar img {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    image-rendering: pixelated;
+    object-fit: cover;
+}
+
+.playerInspectText {
+    display: grid;
+    min-width: 0;
+    gap: 1px;
+}
+
+.playerInspectText strong,
+.playerInspectText small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.playerInspectText strong {
+    color: #1f2a24;
+    font-size: 13px;
+    font-weight: 900;
+}
+
+.playerInspectText small {
+    color: rgba(31, 42, 36, 0.6);
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.playerInspectPopup button {
+    display: grid;
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    place-items: center;
+    border: 1px solid rgba(31, 42, 36, 0.08);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.72);
+    color: rgba(31, 42, 36, 0.58);
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 900;
+    line-height: 1;
+}
+
+.playerInspectPopup button:hover {
+    border-color: color-mix(in srgb, var(--player-color) 36%, rgba(31, 42, 36, 0.12));
+    color: #1f2a24;
+}
+
+.mapLegendOverlay {
+    position: absolute;
+    z-index: 3;
+    border: 1px solid rgba(255, 255, 255, 0.46);
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.68);
+    box-shadow: 0 16px 34px rgba(29, 44, 35, 0.14);
+    backdrop-filter: blur(14px) saturate(1.08);
+}
+
+.mapLegendOverlay {
+    bottom: 16px;
+    left: 16px;
+    max-width: min(560px, calc(100% - 32px));
+    padding: 10px;
+}
+
+.mapLegendToggle {
+    display: none;
+}
+
+.controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px 18px;
+    border-top: 1px solid rgba(31, 42, 36, 0.07);
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.96)),
+        rgba(255, 255, 255, 0.86);
+    backdrop-filter: blur(10px);
+}
+
+.timeline {
+    flex: 1;
+    min-width: 120px;
+}
+
+.speedSelect {
+    width: 98px;
+}
+
+.zoomControls {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid rgba(41, 58, 48, 0.12);
+    border-radius: 14px;
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(237, 244, 235, 0.88)),
+        rgba(246, 248, 243, 0.94);
+    box-shadow:
+        0 8px 18px rgba(36, 54, 45, 0.1),
+        0 1px 0 rgba(255, 255, 255, 0.94) inset;
+}
+
+.zoomValue {
+    min-width: 48px;
+    padding: 0 6px;
+    color: #22362b;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    text-align: center;
+}
+
+.zoomControls :global(.ant-btn) {
+    display: inline-grid;
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: 11px;
+    color: #244534;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(234, 242, 231, 0.92));
+    box-shadow:
+        0 4px 10px rgba(36, 54, 45, 0.08),
+        0 0 0 1px rgba(41, 58, 48, 0.08) inset;
+    transition:
+        transform var(--motion-duration-fast) var(--motion-ease-standard),
+        color var(--motion-duration-fast) var(--motion-ease-standard),
+        box-shadow var(--motion-duration-fast) var(--motion-ease-standard),
+        background-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.zoomControls :global(.ant-btn .anticon) {
+    display: inline-flex;
+    font-size: 14px;
+    stroke-width: 18px;
+}
+
+.zoomStepButton {
+    color: #244534 !important;
+}
+
+.zoomControls :global(.ant-btn:hover) {
+    color: #0f6b3c !important;
+    background: #ffffff !important;
+    box-shadow:
+        0 8px 16px rgba(31, 112, 67, 0.16),
+        0 0 0 1px rgba(31, 112, 67, 0.3) inset;
+    transform: translateY(-1px);
+}
+
+.zoomControls :global(.ant-btn:focus),
+.zoomControls :global(.ant-btn:focus-visible) {
+    outline: none !important;
+    color: #0f6b3c !important;
+    box-shadow:
+        0 0 0 2px rgba(31, 112, 67, 0.16),
+        0 0 0 1px rgba(31, 112, 67, 0.3) inset !important;
+}
+
+.zoomControls :global(.ant-btn:active) {
+    transform: translateY(0);
+}
+
+.zoomControls :global(.ant-btn[disabled]) {
+    color: rgba(41, 58, 48, 0.28) !important;
+    background: rgba(255, 255, 255, 0.42) !important;
+    box-shadow: 0 0 0 1px rgba(41, 58, 48, 0.06) inset;
+}
+
+.resetZoomButton {
+    margin-left: 3px;
+    width: 30px !important;
+    min-width: 30px !important;
+    padding: 0 !important;
+}
+
+.parsingStage {
+    position: relative;
+    display: grid;
+    min-height: 520px;
+    overflow: hidden;
+    place-items: center;
+    padding: 42px 18px;
+    background:
+        linear-gradient(rgba(45, 68, 52, 0.075) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(45, 68, 52, 0.075) 1px, transparent 1px),
+        radial-gradient(
+            circle at 26% 24%,
+            rgba(205, 139, 39, 0.18),
+            transparent 0 18%,
+            transparent 34%
+        ),
+        radial-gradient(
+            circle at 78% 38%,
+            rgba(65, 159, 150, 0.18),
+            transparent 0 20%,
+            transparent 38%
+        ),
+        linear-gradient(135deg, #f6efd8, #c8e0df);
+    background-size:
+        56px 56px,
+        56px 56px,
+        auto,
+        auto,
+        auto;
+}
+
+.parsingBoardGrid {
+    position: absolute;
+    inset: 44px;
+    opacity: 0.72;
+    pointer-events: none;
+}
+
+.parsingBoardGrid span {
+    position: absolute;
+    border: 2px solid rgba(65, 159, 150, 0.38);
+    border-radius: 24px;
+    background: linear-gradient(135deg, rgba(65, 159, 150, 0.1), rgba(205, 139, 39, 0.08));
+    box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.42) inset,
+        0 20px 42px rgba(31, 42, 36, 0.08);
+}
+
+.parsingBoardGrid span:nth-child(1) {
+    top: 8%;
+    left: 12%;
+    width: 28%;
+    height: 18%;
+}
+
+.parsingBoardGrid span:nth-child(2) {
+    top: 14%;
+    right: 10%;
+    width: 22%;
+    height: 22%;
+}
+
+.parsingBoardGrid span:nth-child(3) {
+    bottom: 13%;
+    left: 18%;
+    width: 20%;
+    height: 22%;
+}
+
+.parsingBoardGrid span:nth-child(4) {
+    right: 16%;
+    bottom: 12%;
+    width: 30%;
+    height: 18%;
+}
+
+.parsingPanel {
+    position: relative;
+    z-index: var(--ec-z-raised);
+    display: grid;
+    justify-items: center;
+    width: min(500px, 100%);
+    gap: 16px;
+    padding: 30px 32px;
+    border: 1px solid rgba(255, 255, 255, 0.58);
+    border-radius: 28px;
+    background:
+        radial-gradient(circle at 18% 0%, rgba(205, 139, 39, 0.12), transparent 38%),
+        rgba(255, 255, 255, 0.76);
+    box-shadow: 0 24px 54px rgba(31, 45, 37, 0.14);
+    text-align: center;
+    backdrop-filter: blur(16px);
+}
+
+.parsingIcon {
+    display: grid;
+    width: 58px;
+    height: 58px;
+    place-items: center;
+    border: 1px solid rgba(31, 112, 67, 0.14);
+    border-radius: 20px;
+    background:
+        linear-gradient(135deg, rgba(31, 112, 67, 0.12), rgba(65, 159, 150, 0.16)),
+        rgba(255, 255, 255, 0.74);
+    color: #1f7043;
+    font-size: 26px;
+    box-shadow:
+        0 16px 28px rgba(31, 112, 67, 0.12),
+        0 0 0 1px rgba(255, 255, 255, 0.84) inset;
+}
+
+.parsingIconFailed {
+    border-color: rgba(211, 62, 45, 0.18);
+    background:
+        linear-gradient(135deg, rgba(211, 62, 45, 0.11), rgba(205, 139, 39, 0.1)),
+        rgba(255, 255, 255, 0.74);
+    color: #d33e2d;
+}
+
+.parsingCopy {
+    display: grid;
+    gap: 8px;
+    width: 100%;
+}
+
+.parsingCopy strong {
+    color: #1f2a24;
+    font-size: 20px;
+    font-weight: 950;
+}
+
+.parsingCopy span {
+    color: rgba(31, 42, 36, 0.66);
+    line-height: 1.7;
+}
+
+.parseSideCard :global(.ant-card-body) {
+    display: grid;
+    gap: 14px;
+    padding: 14px 16px 16px;
+}
+
+.parseStepList {
+    display: grid;
+    gap: 9px;
+}
+
+.parseStepItem {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    border: 1px solid rgba(31, 42, 36, 0.075);
+    border-radius: 16px;
+    background:
+        linear-gradient(135deg, rgba(255, 255, 255, 0.58), rgba(237, 244, 235, 0.58)),
+        rgba(255, 255, 255, 0.5);
+    color: rgba(31, 42, 36, 0.62);
+}
+
+.parseStepItem i {
+    display: grid;
+    width: 32px;
+    height: 32px;
+    place-items: center;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.7);
+    color: rgba(31, 42, 36, 0.46);
+    font-size: 16px;
+    font-style: normal;
+}
+
+.parseStepItem span {
+    display: grid;
+    min-width: 0;
+    gap: 2px;
+}
+
+.parseStepItem strong,
+.parseStepItem small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.parseStepItem strong {
+    color: #1f2a24;
+    font-size: 13px;
+    font-weight: 950;
+}
+
+.parseStepItem small {
+    color: rgba(31, 42, 36, 0.56);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.parseStepItemActive {
+    border-color: rgba(31, 112, 67, 0.22);
+    background:
+        linear-gradient(135deg, rgba(31, 112, 67, 0.11), rgba(65, 159, 150, 0.12)),
+        rgba(255, 255, 255, 0.68);
+    box-shadow: 0 12px 24px rgba(31, 112, 67, 0.08);
+}
+
+.parseStepItemActive i {
+    background: rgba(31, 112, 67, 0.12);
+    color: #1f7043;
+}
+
+.parseStepItemDone i {
+    background: rgba(31, 112, 67, 0.14);
+    color: #1f7043;
+}
+
+.parseStepItemFailed {
+    border-color: rgba(211, 62, 45, 0.22);
+    background:
+        linear-gradient(135deg, rgba(211, 62, 45, 0.1), rgba(205, 139, 39, 0.08)),
+        rgba(255, 255, 255, 0.7);
+}
+
+.parseStepItemFailed i {
+    background: rgba(211, 62, 45, 0.12);
+    color: #d33e2d;
+}
+
+.parseHintCard {
+    display: grid;
+    gap: 6px;
+    padding: 12px 13px;
+    border: 1px solid rgba(205, 139, 39, 0.14);
+    border-radius: 18px;
+    background:
+        radial-gradient(circle at 0% 0%, rgba(205, 139, 39, 0.13), transparent 44%),
+        rgba(255, 251, 240, 0.64);
+}
+
+.parseHintCard strong {
+    color: #5d411e;
+    font-size: 13px;
+    font-weight: 950;
+}
+
+.parseHintCard span {
+    color: rgba(31, 42, 36, 0.66);
+    font-size: 12px;
+    line-height: 1.65;
+}
+
+.accessGateStage {
+    display: grid;
+    min-height: 430px;
+    place-items: center;
+    padding: 42px 18px;
+    background:
+        radial-gradient(circle at 24% 20%, rgba(205, 139, 39, 0.18), transparent 32%),
+        radial-gradient(circle at 78% 52%, rgba(65, 159, 150, 0.14), transparent 36%),
+        linear-gradient(135deg, #fbf3de, #dfe8d5 48%, #c8e0df);
+}
+
+.accessGatePanel {
+    display: grid;
+    justify-items: center;
+    width: min(520px, 100%);
+    gap: 14px;
+    padding: 34px 36px;
+    border: 1px solid rgba(255, 255, 255, 0.62);
+    border-radius: 30px;
+    background:
+        radial-gradient(circle at 18% 0%, rgba(205, 139, 39, 0.14), transparent 38%),
+        rgba(255, 255, 255, 0.78);
+    box-shadow: 0 24px 54px rgba(31, 45, 37, 0.14);
+    text-align: center;
+    backdrop-filter: blur(16px);
+}
+
+.accessGateIcon {
+    display: grid;
+    width: 64px;
+    height: 64px;
+    place-items: center;
+    border: 1px solid rgba(205, 139, 39, 0.2);
+    border-radius: 22px;
+    background:
+        linear-gradient(135deg, rgba(205, 139, 39, 0.14), rgba(65, 159, 150, 0.1)),
+        rgba(255, 255, 255, 0.74);
+    color: #9a641b;
+    font-size: 28px;
+    box-shadow:
+        0 16px 28px rgba(205, 139, 39, 0.14),
+        0 0 0 1px rgba(255, 255, 255, 0.84) inset;
+}
+
+.accessGatePanel strong {
+    color: #1f2a24;
+    font-size: 22px;
+    font-weight: 950;
+}
+
+.accessGatePanel span {
+    max-width: 430px;
+    color: rgba(31, 42, 36, 0.66);
+    font-size: 14px;
+    line-height: 1.75;
+}
+
+.sideStack {
+    display: flex;
+    height: 100%;
+    overflow: hidden;
+    width: 100%;
+}
+
+.sideCard {
+    overflow: hidden;
+    border: 1px solid rgba(42, 65, 54, 0.1);
+    background:
+        radial-gradient(circle at 16% 0%, rgba(205, 139, 39, 0.09), transparent 34%),
+        linear-gradient(180deg, rgba(250, 249, 241, 0.96), rgba(238, 244, 236, 0.9)),
+        rgba(246, 248, 243, 0.92);
+    box-shadow: 0 18px 42px rgba(35, 50, 41, 0.085);
+    backdrop-filter: blur(14px) saturate(1.02);
+}
+
+.sideCard :global(.ant-card-head) {
+    min-height: 50px;
+    border-bottom-color: rgba(42, 65, 54, 0.07);
+    background:
+        linear-gradient(90deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.1)),
+        rgba(246, 248, 243, 0.36);
+}
+
+.sideStack :global(.ant-space-item) {
+    min-width: 0;
+}
+
+.sideStack :global(.ant-space-item):last-child {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.playerLegendCard {
+    flex: 0 0 auto;
+}
+
+.playerLegendCard :global(.ant-card-head) {
+    min-height: 48px;
+}
+
+.playerLegendCard :global(.ant-card-body) {
+    padding: 10px 12px 12px;
+}
+
+.settingsCard {
+    flex: 0 0 auto;
+}
+
+.settingsCard :global(.ant-card-head) {
+    min-height: 44px;
+}
+
+.settingsCard :global(.ant-card-body) {
+    padding: 9px 10px 11px;
+}
+
+.settingsGrid {
+    display: grid;
+    grid-template-columns: minmax(128px, 1.05fr) minmax(104px, 0.86fr) minmax(96px, 0.8fr);
+    gap: 6px;
+}
+
+.settingRow,
+.settingSwitchRow {
+    display: grid;
+    align-items: center;
+    min-height: 30px;
+    gap: 4px;
+    padding: 4px 6px;
+    border: 1px solid rgba(31, 42, 36, 0.08);
+    border-radius: 12px;
+    background:
+        linear-gradient(135deg, rgba(255, 255, 255, 0.58), rgba(237, 244, 235, 0.62)),
+        rgba(255, 255, 255, 0.48);
+}
+
+.settingRow {
+    grid-template-columns: auto 70px;
+}
+
+.settingSwitchRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.settingRow > span,
+.settingSwitchRow > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    color: rgba(31, 42, 36, 0.74);
+    font-size: 10.5px;
+    font-weight: 900;
+    white-space: nowrap;
+}
+
+.settingRow :global(.ant-select) {
+    width: 100%;
+}
+
+.settingRow :global(.ant-select-selector) {
+    padding: 0 7px !important;
+}
+
+.exportButton {
+    height: 32px;
+    align-self: stretch;
+    border: 0;
+    background: linear-gradient(135deg, #1f7043, #419f96 54%, #cd8b27) !important;
+    box-shadow: 0 10px 20px rgba(31, 112, 67, 0.18);
+    font-weight: 900;
+}
+
+.settingsGrid :global(.ant-progress) {
+    grid-column: 1 / -1;
+    line-height: 1;
+}
+
+.eventSideCard {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: 100%;
+    flex-direction: column;
+}
+
+.eventSideCard :global(.ant-card-body) {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    flex-direction: column;
+}
+
+.sideCardTitle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 900;
+}
+
+.playerLegendWrap {
+    display: grid;
+    min-height: 0;
+    gap: 7px;
+}
+
+.playerLegendToolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 2px;
+}
+
+.playerLegendToolbar > span {
+    overflow: hidden;
+    color: rgba(31, 42, 36, 0.58);
+    font-size: 11px;
+    font-weight: 800;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.playerLegendActions {
+    display: inline-flex;
+    flex: 0 0 auto;
+    gap: 5px;
+}
+
+.playerLegendActions button {
+    height: 24px;
+    padding: 0 8px;
+    border: 1px solid rgba(31, 42, 36, 0.08);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.56);
+    color: rgba(31, 42, 36, 0.76);
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 900;
+    transition:
+        border-color var(--motion-duration-fast) var(--motion-ease-standard),
+        background-color var(--motion-duration-fast) var(--motion-ease-standard),
+        color var(--motion-duration-fast) var(--motion-ease-standard),
+        transform var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.playerLegendActions button:hover:not(:disabled) {
+    border-color: rgba(31, 112, 67, 0.28);
+    background: rgba(246, 248, 243, 0.98);
+    color: #1f7043;
+    transform: translateY(-1px);
+}
+
+.playerLegendActions button:disabled {
+    cursor: not-allowed;
+    opacity: 0.42;
+}
+
+.legendGrid {
+    display: grid;
+    gap: 6px;
+    max-height: min(280px, 30vh);
+    overflow: auto;
+    padding: 3px 2px 4px;
+}
+
+.legendGridCompact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    max-height: min(190px, 21vh);
+}
+
+.playerLegendItem {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    gap: 6px;
+    min-height: 44px;
+    padding: 6px 7px;
+    border: 1px solid color-mix(in srgb, var(--team-color) 34%, rgba(31, 41, 55, 0.1));
+    border-radius: 16px;
+    background:
+        radial-gradient(circle at 14% 50%, var(--team-bg-strong), transparent 34%),
+        linear-gradient(90deg, var(--team-bg), rgba(255, 255, 255, 0.74) 54%),
+        rgba(255, 255, 255, 0.72);
+    box-shadow: 0 10px 22px rgba(31, 42, 36, 0.055);
+    cursor: pointer;
+    text-align: left;
+    transition:
+        transform var(--motion-duration-fast) var(--motion-ease-standard),
+        border-color var(--motion-duration-fast) var(--motion-ease-standard),
+        background-color var(--motion-duration-fast) var(--motion-ease-standard),
+        box-shadow var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.playerLegendItemCompact {
+    gap: 5px;
+    min-height: 36px;
+    padding: 4px 5px;
+    border-radius: 12px;
+}
+
+.playerLegendItem:hover,
+.playerLegendItemActive {
+    border-color: var(--team-color);
+    background:
+        linear-gradient(90deg, var(--team-bg-strong), rgba(255, 255, 255, 0.8) 52%), #f4f8ef;
+    transform: translateY(-1px);
+}
+
+.playerLegendItemHidden {
+    border-style: dashed;
+    background:
+        linear-gradient(90deg, rgba(238, 242, 236, 0.62), rgba(255, 255, 255, 0.58)),
+        rgba(255, 255, 255, 0.56);
+    filter: saturate(0.55);
+    opacity: 0.52;
+}
+
+.playerLegendItemHidden .headIcon {
+    filter: grayscale(0.78);
+}
+
+.playerLegendItemFocused {
+    border-color: var(--team-color);
+    background:
+        radial-gradient(circle at 16% 50%, var(--team-bg-strong), transparent 44%),
+        linear-gradient(90deg, var(--team-bg-strong), rgba(255, 255, 255, 0.88) 62%), #ffffff;
+    box-shadow:
+        0 0 0 2px rgba(255, 255, 255, 0.9) inset,
+        0 0 0 1px color-mix(in srgb, var(--team-color) 48%, transparent),
+        0 0 16px var(--team-bg-strong),
+        0 10px 20px var(--team-bg);
+    transform: translateY(-1px);
+}
+
+.playerLegendItemFocused .headIcon {
+    border-width: 2px;
+    box-shadow:
+        0 0 0 2px rgba(255, 255, 255, 0.9),
+        0 0 0 3px color-mix(in srgb, var(--team-color) 30%, transparent),
+        0 0 10px var(--team-bg-strong);
+}
+
+.playerLegendItemEliminated {
+    border-style: dashed;
+    filter: saturate(0.72);
+    opacity: 0.62;
+}
+
+.playerLegendItemEliminated .headIcon {
+    filter: grayscale(0.88);
+}
+
+.headIcon {
+    display: grid;
+    width: 30px;
+    height: 30px;
+    overflow: hidden;
+    place-items: center;
+    border: 2px solid;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--team-color) 12%, #f7fbf4);
+    color: #fff;
+    font-weight: 800;
+}
+
+.playerLegendItemCompact .headIcon {
+    width: 24px;
+    height: 24px;
+    border-width: 2px;
+    border-radius: 6px;
+    font-size: 11px;
+}
+
+.headIcon img {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    image-rendering: pixelated;
+    object-fit: cover;
+}
+
+.playerLegendText {
+    display: grid;
+    min-width: 0;
+    flex: 1;
+    gap: 1px;
+}
+
+.playerLegendText strong {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    overflow: hidden;
+    color: #1f2a24;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.playerLegendText strong em {
+    flex: 0 0 auto;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: var(--team-color);
+    color: #fff;
+    font-size: 10px;
+    font-style: normal;
+    font-weight: 900;
+}
+
+.playerLegendItemCompact .playerLegendText strong {
+    font-size: 11px;
+}
+
+.playerLegendText small {
+    color: rgba(31, 42, 36, 0.58);
+}
+
+.playerLegendItemCompact .playerLegendText small {
+    font-size: 10px;
+}
+
+.mapLegendGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(76px, auto));
+    gap: 7px;
+}
+
+.mapLegendItem {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    padding: 5px 8px;
+    border: 1px solid rgba(31, 41, 55, 0.08);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.66);
+    color: #26352d;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.mapLegendItem img {
+    width: 20px;
+    height: 20px;
+    image-rendering: pixelated;
+    object-fit: contain;
+}
+
+.spawnLegendDot,
+.outlineLegendDot,
+.blockLegendDot {
+    display: inline-block;
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+}
+
+.outlineLegendDot {
+    border: 2px solid #419f96;
+    border-radius: 5px;
+    background: linear-gradient(135deg, rgba(65, 159, 150, 0.15), rgba(205, 139, 39, 0.18));
+    box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.9) inset,
+        0 0 10px rgba(65, 159, 150, 0.18);
+}
+
+.spawnLegendDot {
+    border: 2px solid #36423f;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.75);
+}
+
+.blockLegendDot {
+    border-radius: 4px;
+    background: #d84d4d;
+    box-shadow:
+        8px 0 0 #b98245,
+        0 8px 0 #8fd8ef,
+        8px 8px 0 #241b31;
+    transform: scale(0.72);
+    transform-origin: left top;
+}
+
+.eventList {
+    display: grid;
+    align-content: start;
+    grid-auto-rows: minmax(56px, auto);
+    flex: 1 1 auto;
+    gap: 9px;
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+    overflow: auto;
+}
+
+.eventItem {
+    display: grid;
+    min-height: 56px;
+    grid-template-columns: 40px 30px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    padding: 9px 11px;
+    border: 0;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 190, 92, 0.1);
+    background:
+        linear-gradient(135deg, rgba(37, 31, 20, 0.92), rgba(19, 21, 18, 0.88)),
+        rgba(18, 18, 16, 0.86);
+    color: rgba(255, 211, 116, 0.94);
+    cursor: pointer;
+    text-align: left;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+    transition:
+        border-color var(--motion-duration-fast) var(--motion-ease-standard),
+        background-color var(--motion-duration-fast) var(--motion-ease-standard),
+        transform var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.eventItem:hover {
+    border-color: color-mix(in srgb, var(--event-color) 58%, rgba(255, 190, 92, 0.18));
+    background:
+        linear-gradient(135deg, rgba(48, 39, 24, 0.96), rgba(24, 26, 22, 0.92)),
+        rgba(25, 23, 18, 0.92);
+    transform: translateY(-1px);
+}
+
+.eventItem > span {
+    color: inherit;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+}
+
+.eventItem strong {
+    overflow-wrap: anywhere;
+}
+
+.eventInlineName {
+    color: #1f2a24;
+    font-weight: 900;
+    text-decoration-line: underline;
+    text-decoration-color: var(--event-color);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+}
+
+.eventWeapon {
+    font-size: 0.78em;
+    font-weight: 500;
+    opacity: 0.7;
+    margin-left: 2px;
+}
+
+:global(html[data-theme='dark']) .statusAlert,
+:global(html[data-theme='dark']) .emptyCard,
+:global(html[data-theme='dark']) .viewerCard,
+:global(html[data-theme='dark']) .sideCard {
+    border-color: rgba(255, 255, 255, 0.08);
+    background: rgba(23, 25, 24, 0.96);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.36);
+}
+
+:global(html[data-theme='dark']) .viewerCard {
+    border-color: rgba(177, 201, 173, 0.14);
+    background:
+        linear-gradient(180deg, rgba(23, 25, 24, 0.96), rgba(22, 25, 23, 0.88)),
+        rgba(23, 25, 24, 0.96);
+}
+
+:global(html[data-theme='dark']) .canvasHeader {
+    background:
+        radial-gradient(circle at 14% 0%, rgba(232, 166, 66, 0.13), transparent 34%),
+        linear-gradient(135deg, rgba(26, 31, 27, 0.96), rgba(22, 35, 34, 0.88));
+}
+
+:global(html[data-theme='dark']) .replayMeta strong {
+    color: rgba(245, 248, 239, 0.94);
+}
+
+:global(html[data-theme='dark']) .replayMeta span {
+    color: rgba(229, 235, 221, 0.62);
+}
+
+:global(html[data-theme='dark']) .replayKicker {
+    color: #e8a642 !important;
+}
+
+:global(html[data-theme='dark']) .controls {
+    border-top-color: rgba(255, 255, 255, 0.07);
+    background: linear-gradient(180deg, rgba(24, 27, 25, 0.78), #171918);
+}
+
+:global(html[data-theme='dark']) .canvasStage {
+    background: linear-gradient(120deg, rgba(24, 27, 24, 0.7), rgba(25, 50, 58, 0.42)), #151917;
+}
+
+:global(html[data-theme='dark']) .canvasStage::after {
+    background:
+        radial-gradient(circle at 50% 42%, transparent 0 42%, rgba(0, 0, 0, 0.2) 100%),
+        linear-gradient(
+            90deg,
+            rgba(255, 255, 255, 0.04),
+            transparent 18% 82%,
+            rgba(255, 255, 255, 0.035)
+        );
+}
+
+:global(html[data-theme='dark']) .playerInspectPopup {
+    border-color: color-mix(in srgb, var(--player-color) 42%, rgba(245, 248, 239, 0.12));
+    background:
+        radial-gradient(
+            circle at 12% 45%,
+            color-mix(in srgb, var(--player-color) 26%, transparent),
+            transparent 44%
+        ),
+        rgba(20, 24, 22, 0.9);
+    box-shadow:
+        0 0 0 1px rgba(245, 248, 239, 0.08) inset,
+        0 18px 36px rgba(0, 0, 0, 0.42),
+        0 0 26px color-mix(in srgb, var(--player-color) 24%, transparent);
+}
+
+:global(html[data-theme='dark']) .playerInspectPopup::after {
+    border-color: color-mix(in srgb, var(--player-color) 38%, rgba(245, 248, 239, 0.12));
+    background: rgba(20, 24, 22, 0.9);
+}
+
+:global(html[data-theme='dark']) .playerInspectText strong {
+    color: rgba(245, 248, 239, 0.94);
+}
+
+:global(html[data-theme='dark']) .playerInspectText small {
+    color: rgba(229, 235, 221, 0.62);
+}
+
+:global(html[data-theme='dark']) .playerInspectPopup button {
+    border-color: rgba(245, 248, 239, 0.1);
+    background: rgba(245, 248, 239, 0.07);
+    color: rgba(245, 248, 239, 0.62);
+}
+
+:global(html[data-theme='dark']) .playerInspectPopup button:hover {
+    border-color: color-mix(in srgb, var(--player-color) 42%, rgba(245, 248, 239, 0.14));
+    color: rgba(245, 248, 239, 0.94);
+}
+
+:global(html[data-theme='dark']) .mapLegendOverlay,
+:global(html[data-theme='dark']) .parsingPanel {
+    border-color: rgba(255, 255, 255, 0.1);
+    background:
+        radial-gradient(circle at 18% 0%, rgba(232, 166, 66, 0.08), transparent 38%),
+        rgba(18, 22, 20, 0.78);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.38);
+}
+
+:global(html[data-theme='dark']) .zoomValue,
+:global(html[data-theme='dark']) .parsingCopy strong,
+:global(html[data-theme='dark']) .parseStepItem strong {
+    color: rgba(245, 248, 239, 0.92);
+}
+
+:global(html[data-theme='dark']) .parsingStage {
+    background:
+        linear-gradient(rgba(229, 235, 221, 0.055) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(229, 235, 221, 0.055) 1px, transparent 1px),
+        radial-gradient(
+            circle at 26% 24%,
+            rgba(232, 166, 66, 0.14),
+            transparent 0 18%,
+            transparent 34%
+        ),
+        radial-gradient(
+            circle at 78% 38%,
+            rgba(91, 194, 179, 0.12),
+            transparent 0 20%,
+            transparent 38%
+        ),
+        linear-gradient(135deg, #181b18, #19323a);
+    background-size:
+        56px 56px,
+        56px 56px,
+        auto,
+        auto,
+        auto;
+}
+
+:global(html[data-theme='dark']) .parsingBoardGrid span {
+    border-color: rgba(91, 194, 179, 0.24);
+    background: linear-gradient(135deg, rgba(91, 194, 179, 0.08), rgba(232, 166, 66, 0.055));
+    box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.06) inset,
+        0 20px 42px rgba(0, 0, 0, 0.2);
+}
+
+:global(html[data-theme='dark']) .parsingIcon {
+    border-color: rgba(91, 194, 179, 0.18);
+    background:
+        linear-gradient(135deg, rgba(91, 194, 179, 0.1), rgba(232, 166, 66, 0.08)),
+        rgba(245, 248, 239, 0.055);
+    color: #5bc2b3;
+    box-shadow:
+        0 16px 28px rgba(0, 0, 0, 0.22),
+        0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+}
+
+:global(html[data-theme='dark']) .parsingIconFailed {
+    border-color: rgba(255, 111, 91, 0.2);
+    color: #ff8b77;
+}
+
+:global(html[data-theme='dark']) .parsingCopy span,
+:global(html[data-theme='dark']) .parseStepItem small,
+:global(html[data-theme='dark']) .parseHintCard span {
+    color: rgba(229, 235, 221, 0.64);
+}
+
+:global(html[data-theme='dark']) .parseStepItem {
+    border-color: rgba(222, 234, 215, 0.1);
+    background:
+        linear-gradient(135deg, rgba(245, 248, 239, 0.045), rgba(245, 248, 239, 0.025)),
+        rgba(245, 248, 239, 0.035);
+    color: rgba(229, 235, 221, 0.6);
+}
+
+:global(html[data-theme='dark']) .parseStepItem i {
+    background: rgba(245, 248, 239, 0.055);
+    color: rgba(229, 235, 221, 0.48);
+}
+
+:global(html[data-theme='dark']) .parseStepItemActive {
+    border-color: rgba(91, 194, 179, 0.2);
+    background:
+        linear-gradient(135deg, rgba(91, 194, 179, 0.09), rgba(232, 166, 66, 0.055)),
+        rgba(245, 248, 239, 0.045);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.18);
+}
+
+:global(html[data-theme='dark']) .parseStepItemActive i,
+:global(html[data-theme='dark']) .parseStepItemDone i {
+    background: rgba(91, 194, 179, 0.12);
+    color: #5bc2b3;
+}
+
+:global(html[data-theme='dark']) .parseStepItemFailed {
+    border-color: rgba(255, 111, 91, 0.22);
+    background:
+        linear-gradient(135deg, rgba(255, 111, 91, 0.08), rgba(232, 166, 66, 0.045)),
+        rgba(245, 248, 239, 0.045);
+}
+
+:global(html[data-theme='dark']) .parseStepItemFailed i {
+    background: rgba(255, 111, 91, 0.11);
+    color: #ff8b77;
+}
+
+:global(html[data-theme='dark']) .parseHintCard {
+    border-color: rgba(232, 166, 66, 0.14);
+    background:
+        radial-gradient(circle at 0% 0%, rgba(232, 166, 66, 0.09), transparent 44%),
+        rgba(245, 248, 239, 0.04);
+}
+
+:global(html[data-theme='dark']) .parseHintCard strong {
+    color: #e8a642;
+}
+
+:global(html[data-theme='dark']) .accessGateStage {
+    background:
+        radial-gradient(circle at 24% 20%, rgba(232, 166, 66, 0.14), transparent 32%),
+        radial-gradient(circle at 78% 52%, rgba(91, 194, 179, 0.1), transparent 36%),
+        linear-gradient(135deg, #181b18, #1e2a22 48%, #19323a);
+}
+
+:global(html[data-theme='dark']) .accessGatePanel {
+    border-color: rgba(255, 255, 255, 0.1);
+    background:
+        radial-gradient(circle at 18% 0%, rgba(232, 166, 66, 0.08), transparent 38%),
+        rgba(18, 22, 20, 0.78);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.38);
+}
+
+:global(html[data-theme='dark']) .accessGateIcon {
+    border-color: rgba(232, 166, 66, 0.18);
+    background:
+        linear-gradient(135deg, rgba(232, 166, 66, 0.1), rgba(91, 194, 179, 0.07)),
+        rgba(245, 248, 239, 0.055);
+    color: #e8a642;
+    box-shadow:
+        0 16px 28px rgba(0, 0, 0, 0.22),
+        0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+}
+
+:global(html[data-theme='dark']) .accessGatePanel strong {
+    color: rgba(245, 248, 239, 0.92);
+}
+
+:global(html[data-theme='dark']) .accessGatePanel span {
+    color: rgba(229, 235, 221, 0.64);
+}
+
+:global(html[data-theme='dark']) .zoomControls {
+    border-color: rgba(222, 234, 215, 0.12);
+    background:
+        linear-gradient(180deg, rgba(245, 248, 239, 0.09), rgba(245, 248, 239, 0.045)),
+        rgba(12, 18, 15, 0.66);
+    box-shadow:
+        0 12px 24px rgba(0, 0, 0, 0.24),
+        0 1px 0 rgba(255, 255, 255, 0.08) inset;
+}
+
+:global(html[data-theme='dark']) .sideCard {
+    border-color: rgba(255, 255, 255, 0.08);
+    background:
+        radial-gradient(circle at 16% 0%, rgba(232, 166, 66, 0.08), transparent 34%),
+        linear-gradient(180deg, rgba(27, 30, 27, 0.96), rgba(22, 27, 24, 0.9)),
+        rgba(23, 25, 24, 0.96);
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.34);
+}
+
+:global(html[data-theme='dark']) .sideCard :global(.ant-card-head) {
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+    background:
+        linear-gradient(90deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.015)),
+        rgba(255, 255, 255, 0.018);
+}
+
+:global(html[data-theme='dark']) .settingRow,
+:global(html[data-theme='dark']) .settingSwitchRow {
+    border-color: rgba(222, 234, 215, 0.1);
+    background:
+        linear-gradient(135deg, rgba(232, 166, 66, 0.07), rgba(91, 194, 179, 0.045)),
+        rgba(245, 248, 239, 0.04);
+}
+
+:global(html[data-theme='dark']) .settingRow > span,
+:global(html[data-theme='dark']) .settingSwitchRow > span {
+    color: rgba(229, 235, 221, 0.74);
+}
+
+:global(html[data-theme='dark']) .exportButton {
+    background: linear-gradient(135deg, #e8a642, #419f96 54%, #1f7043) !important;
+    box-shadow: 0 12px 24px rgba(232, 166, 66, 0.16);
+    color: #11160f;
+}
+
+:global(html[data-theme='dark']) .zoomControls :global(.ant-btn) {
+    border-color: rgba(222, 234, 215, 0.16);
+    color: rgba(245, 248, 239, 0.88);
+    background: linear-gradient(180deg, rgba(245, 248, 239, 0.12), rgba(245, 248, 239, 0.055));
+    box-shadow:
+        0 6px 14px rgba(0, 0, 0, 0.16),
+        0 0 0 1px rgba(222, 234, 215, 0.1) inset;
+}
+
+:global(html[data-theme='dark']) .zoomControls :global(.ant-btn:hover) {
+    border-color: rgba(232, 166, 66, 0.52) !important;
+    color: #e8a642 !important;
+    background: rgba(232, 166, 66, 0.12) !important;
+}
+
+:global(html[data-theme='dark']) .zoomControls :global(.ant-btn:focus),
+:global(html[data-theme='dark']) .zoomControls :global(.ant-btn:focus-visible) {
+    color: #e8a642 !important;
+    box-shadow:
+        0 0 0 2px rgba(232, 166, 66, 0.18),
+        0 0 0 1px rgba(232, 166, 66, 0.34) inset !important;
+}
+
+:global(html[data-theme='dark']) .zoomControls :global(.ant-btn[disabled]) {
+    color: rgba(245, 248, 239, 0.24) !important;
+    background: rgba(245, 248, 239, 0.035) !important;
+    box-shadow: 0 0 0 1px rgba(222, 234, 215, 0.055) inset;
+}
+
+:global(html[data-theme='dark']) .playerLegendItem {
+    border-color: rgba(222, 234, 215, 0.12);
+    background:
+        radial-gradient(circle at 14% 50%, var(--team-bg-strong), transparent 34%),
+        linear-gradient(90deg, var(--team-bg), rgba(245, 248, 239, 0.045) 56%),
+        rgba(245, 248, 239, 0.055);
+    color: rgba(245, 248, 239, 0.88);
+    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.22);
+}
+
+:global(html[data-theme='dark']) .playerLegendToolbar > span {
+    color: rgba(229, 235, 221, 0.52);
+}
+
+:global(html[data-theme='dark']) .playerLegendActions button {
+    border-color: rgba(222, 234, 215, 0.1);
+    background: rgba(245, 248, 239, 0.06);
+    color: rgba(245, 248, 239, 0.72);
+}
+
+:global(html[data-theme='dark']) .playerLegendActions button:hover:not(:disabled) {
+    border-color: rgba(232, 166, 66, 0.32);
+    background: rgba(232, 166, 66, 0.12);
+    color: #e8a642;
+}
+
+:global(html[data-theme='dark']) .playerLegendItemHidden {
+    background:
+        linear-gradient(90deg, rgba(245, 248, 239, 0.035), rgba(245, 248, 239, 0.025)),
+        rgba(245, 248, 239, 0.035);
+}
+
+:global(html[data-theme='dark']) .mapLegendItem {
+    border-color: rgba(222, 234, 215, 0.12);
+    background: rgba(245, 248, 239, 0.055);
+    color: rgba(245, 248, 239, 0.88);
+}
+
+:global(html[data-theme='dark']) .playerLegendItem:hover,
+:global(html[data-theme='dark']) .playerLegendItemActive {
+    border-color: var(--team-color);
+    background:
+        linear-gradient(90deg, var(--team-bg-strong), rgba(245, 248, 239, 0.065) 58%),
+        rgba(232, 166, 66, 0.1);
+}
+
+:global(html[data-theme='dark']) .playerLegendItemFocused {
+    background:
+        radial-gradient(circle at 16% 50%, var(--team-bg-strong), transparent 44%),
+        linear-gradient(90deg, var(--team-bg-strong), rgba(245, 248, 239, 0.075) 62%),
+        rgba(232, 166, 66, 0.07);
+    box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--team-color) 46%, transparent),
+        0 0 16px var(--team-bg-strong),
+        0 10px 20px rgba(0, 0, 0, 0.2);
+}
+
+:global(html[data-theme='dark']) .playerLegendText strong {
+    color: rgba(245, 248, 239, 0.92);
+}
+
+:global(html[data-theme='dark']) .playerLegendText small {
+    color: rgba(229, 235, 221, 0.56);
+}
+
+:global(html[data-theme='dark']) .playerLegendItemEliminated {
+    opacity: 0.56;
+}
+
+:global(html[data-theme='dark']) .eventItem {
+    border-color: rgba(255, 190, 92, 0.1);
+    background:
+        linear-gradient(135deg, rgba(37, 31, 20, 0.92), rgba(19, 21, 18, 0.88)),
+        rgba(18, 18, 16, 0.86);
+    color: rgba(255, 211, 116, 0.94);
+}
+
+:global(html[data-theme='dark']) .eventItem:hover {
+    border-color: color-mix(in srgb, var(--event-color) 58%, rgba(255, 190, 92, 0.18));
+    background:
+        linear-gradient(135deg, rgba(48, 39, 24, 0.96), rgba(24, 26, 22, 0.92)),
+        rgba(25, 23, 18, 0.92);
+}
+
+:global(html[data-theme='dark']) .eventItem > span {
+    color: inherit;
+}
+
+:global(html[data-theme='dark']) .eventInlineName {
+    color: rgba(245, 248, 239, 0.94);
+}
+
+@media (max-width: 900px) {
+    .pageShell {
+        padding-bottom: 22px;
+    }
+
+    .sideStack {
+        height: auto;
+    }
+
+    .canvasHeader {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 10px;
+        padding: 13px 14px;
+    }
+
+    .replayStats {
+        width: 100%;
+    }
+
+    .controls {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .settingsGrid {
+        grid-template-columns: 1fr;
+    }
+
+    .settingRow {
+        grid-template-columns: minmax(0, 1fr) 128px;
+    }
+
+    .eventSideCard {
+        min-height: 320px;
+    }
+
+    .mapLegendOverlay {
+        right: 12px;
+        bottom: 12px;
+        left: 12px;
+        max-width: none;
+    }
+
+    .canvas {
+        height: 56vh;
+        min-height: 340px;
+    }
+
+    .sidePanel {
+        min-height: min(480px, 58vh);
+    }
+}
+
+@media (max-width: 520px) {
+    .viewerCard,
+    .sideCard {
+        border-radius: 16px;
+    }
+
+    .replayMeta strong {
+        font-size: 15px;
+        white-space: normal;
+    }
+
+    .replayMeta span {
+        white-space: normal;
+    }
+
+    .canvas {
+        height: 52vh;
+        min-height: 300px;
+    }
+
+    .legendGridCompact {
+        grid-template-columns: 1fr;
+    }
+
+    .mapLegendGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .mapLegendOverlay {
+        position: relative;
+        right: auto;
+        bottom: auto;
+        left: auto;
+        margin: 10px 10px 0;
+    }
+}
+
+/* Side panel tabs */
+
+.sidePanel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.replayGrid {
+    align-items: stretch;
+}
+
+.replayMainCol,
+.replaySideCol {
+    min-width: 0;
+}
+
+.replaySideCol {
+    display: flex;
+    min-height: 0;
+}
+
+.replaySideCol > .sidePanel {
+    width: 100%;
+}
+
+.sidePanel_events .sidePanelContent {
+    overflow: hidden;
+}
+
+@media (min-width: 992px) {
+    .replaySideCol {
+        position: relative;
+    }
+
+    .replaySideCol > .sidePanel {
+        position: absolute;
+        inset: 0;
+    }
+}
+
+.sidePanelTabs {
+    padding: 10px 12px 8px;
+    border-bottom: 1px solid rgba(31, 42, 36, 0.07);
+}
+
+.sidePanelTabs :global(.ant-segmented) {
+    width: 100%;
+    border-radius: 12px;
+    background: rgba(31, 42, 36, 0.06);
+}
+
+.sidePanelTabs :global(.ant-segmented-item) {
+    border-radius: 10px;
+    font-weight: 800;
+}
+
+.sidePanelTabs :global(.ant-segmented-item-label) {
+    overflow: hidden;
+    padding-inline: 6px;
+    text-overflow: ellipsis;
+}
+
+.sidePanelTabs :global(.ant-segmented-item-selected) {
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 4px 12px rgba(31, 42, 36, 0.1);
+}
+
+.sidePanelContent {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    padding: 10px 12px 14px;
+}
+
+/* Event timeline */
+
+.eventTimelineWrap {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    gap: 10px;
+}
+
+.eventTimelineHeader {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.eventTimelineHeader :global(.ant-segmented) {
+    flex: 1;
+    min-width: 0;
+    border-radius: 10px;
+    background: rgba(31, 42, 36, 0.06);
+    font-size: 11px;
+}
+
+.eventTimelineHeader :global(.ant-segmented-item) {
+    border-radius: 8px;
+    font-weight: 700;
+    padding: 0 8px;
+    min-height: 26px;
+}
+
+.eventTimelineHeader :global(.ant-segmented-item-selected) {
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 2px 8px rgba(31, 42, 36, 0.1);
+}
+
+.eventNavButtons {
+    flex: 0 0 auto;
+}
+
+.eventNavBtn {
+    display: inline-grid;
+    width: 28px;
+    height: 28px;
+    place-items: center;
+    border: 1px solid rgba(31, 42, 36, 0.1);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.72);
+    color: rgba(31, 42, 36, 0.68);
+    cursor: pointer;
+    transition:
+        background-color var(--motion-duration-fast) var(--motion-ease-standard),
+        border-color var(--motion-duration-fast) var(--motion-ease-standard),
+        color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.eventNavBtn:hover {
+    border-color: rgba(205, 139, 39, 0.3);
+    color: #9d6f31;
+    background: rgba(255, 251, 240, 0.88);
+}
+
+.eventItemKey {
+    border-color: var(--event-color) !important;
+    border-left: 3px solid var(--event-color) !important;
+    background:
+        linear-gradient(
+            135deg,
+            color-mix(in srgb, var(--event-color) 18%, rgba(35, 28, 18, 0.92)),
+            rgba(19, 21, 18, 0.9)
+        ),
+        rgba(20, 19, 16, 0.9);
+}
+
+.eventTime {
+    color: rgba(255, 187, 65, 0.94);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+}
+
+.eventLabel {
+    color: rgba(255, 196, 88, 0.96);
+    font-size: 12.5px;
+    font-weight: 800;
+    line-height: 1.28;
+    overflow-wrap: anywhere;
+}
+
+.eventIconSlot {
+    width: 30px;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    background:
+        linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(0, 0, 0, 0.16)),
+        rgba(242, 244, 231, 0.86);
+    box-shadow:
+        inset 0 -2px 0 rgba(0, 0, 0, 0.2),
+        0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+.eventIconSlot img {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+    image-rendering: pixelated;
+}
+
+.eventIconFallback {
+    color: #243027;
+    font-size: 12px;
+    font-weight: 900;
+}
+
+.eventEmpty {
+    padding: 24px 8px;
+    color: rgba(31, 42, 36, 0.46);
+    font-size: 13px;
+    text-align: center;
+}
+
+/* Settings panel */
+
+.settingsPanelWrap {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.settingsSection {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.settingsSectionTitle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: rgba(31, 42, 36, 0.78);
+    font-size: 12px;
+    font-weight: 900;
+}
+
+.presetGrid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+}
+
+.presetBtn {
+    padding: 8px 10px;
+    border: 1px solid rgba(31, 42, 36, 0.1);
+    border-radius: 10px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.72), rgba(237, 244, 235, 0.62));
+    color: rgba(31, 42, 36, 0.78);
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 800;
+    text-align: center;
+    transition:
+        background-color var(--motion-duration-fast) var(--motion-ease-standard),
+        border-color var(--motion-duration-fast) var(--motion-ease-standard),
+        color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.presetBtn:hover {
+    border-color: rgba(205, 139, 39, 0.3);
+    color: #9d6f31;
+    background: linear-gradient(135deg, rgba(255, 251, 240, 0.88), rgba(246, 239, 216, 0.72));
+}
+
+.layerToggleAll {
+    display: inline-flex;
+    gap: 4px;
+}
+
+.layerToggleAll button {
+    padding: 2px 8px;
+    border: 1px solid rgba(31, 42, 36, 0.08);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.6);
+    color: rgba(31, 42, 36, 0.62);
+    cursor: pointer;
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.layerToggleAll button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.layerToggleAll button:hover:not(:disabled) {
+    border-color: rgba(205, 139, 39, 0.3);
+    color: #9d6f31;
+}
+
+.layerGrid {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.layerItem {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px;
+    border: 1px solid rgba(31, 42, 36, 0.06);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.5);
+    cursor: pointer;
+    transition: background-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.layerItem:hover {
+    background: rgba(255, 255, 255, 0.8);
+}
+
+.layerItem span {
+    color: rgba(31, 42, 36, 0.72);
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.settingsRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px;
+    border: 1px solid rgba(31, 42, 36, 0.06);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.5);
+}
+
+.settingsRow > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: rgba(31, 42, 36, 0.72);
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+/* Playback controls */
+
+.playbackControls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px 14px;
+    border-top: 1px solid rgba(31, 42, 36, 0.07);
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.96)),
+        rgba(255, 255, 255, 0.86);
+}
+
+.playPauseBtn {
+    flex: 0 0 auto;
+}
+
+.timeDisplay {
+    flex: 0 0 auto;
+    min-width: 90px;
+    color: rgba(31, 42, 36, 0.78);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.playbackActions {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    gap: 6px;
+}
+
+.playbackActions :global(.ant-btn) {
+    border-radius: 8px;
+}
+
+.playbackActions .zoomControls {
+    margin-left: 4px;
+}
+
+/* Dark mode overrides */
+
+:global(html[data-theme='dark']) .sidePanelTabs {
+    border-bottom-color: rgba(255, 255, 255, 0.07);
+}
+
+:global(html[data-theme='dark']) .sidePanelTabs :global(.ant-segmented) {
+    background: rgba(255, 255, 255, 0.06);
+}
+
+:global(html[data-theme='dark']) .sidePanelTabs :global(.ant-segmented-item-selected) {
+    background: rgba(40, 44, 40, 0.92);
+}
+
+:global(html[data-theme='dark']) .eventTimelineHeader :global(.ant-segmented) {
+    background: rgba(255, 255, 255, 0.06);
+}
+
+:global(html[data-theme='dark']) .eventTimelineHeader :global(.ant-segmented-item-selected) {
+    background: rgba(40, 44, 40, 0.92);
+}
+
+:global(html[data-theme='dark']) .eventNavBtn {
+    border-color: rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.06);
+    color: rgba(245, 248, 239, 0.68);
+}
+
+:global(html[data-theme='dark']) .eventNavBtn:hover {
+    border-color: rgba(232, 166, 66, 0.3);
+    color: #e8a642;
+}
+
+:global(html[data-theme='dark']) .eventTime {
+    color: #e8a642;
+}
+
+:global(html[data-theme='dark']) .eventEmpty {
+    color: rgba(229, 235, 221, 0.46);
+}
+
+:global(html[data-theme='dark']) .settingsSectionTitle {
+    color: rgba(229, 235, 221, 0.78);
+}
+
+:global(html[data-theme='dark']) .presetBtn {
+    border-color: rgba(222, 234, 215, 0.12);
+    background: linear-gradient(135deg, rgba(245, 248, 239, 0.06), rgba(245, 248, 239, 0.03));
+    color: rgba(229, 235, 221, 0.78);
+}
+
+:global(html[data-theme='dark']) .presetBtn:hover {
+    border-color: rgba(232, 166, 66, 0.3);
+    color: #e8a642;
+}
+
+:global(html[data-theme='dark']) .layerToggleAll button {
+    border-color: rgba(222, 234, 215, 0.1);
+    background: rgba(245, 248, 239, 0.06);
+    color: rgba(229, 235, 221, 0.62);
+}
+
+:global(html[data-theme='dark']) .layerItem {
+    border-color: rgba(222, 234, 215, 0.08);
+    background: rgba(245, 248, 239, 0.04);
+}
+
+:global(html[data-theme='dark']) .layerItem span {
+    color: rgba(229, 235, 221, 0.72);
+}
+
+:global(html[data-theme='dark']) .settingsRow {
+    border-color: rgba(222, 234, 215, 0.08);
+    background: rgba(245, 248, 239, 0.04);
+}
+
+:global(html[data-theme='dark']) .settingsRow > span {
+    color: rgba(229, 235, 221, 0.72);
+}
+
+:global(html[data-theme='dark']) .playbackControls {
+    border-top-color: rgba(255, 255, 255, 0.07);
+    background: linear-gradient(180deg, rgba(24, 27, 25, 0.78), #171918);
+}
+
+:global(html[data-theme='dark']) .timeDisplay {
+    color: rgba(229, 235, 221, 0.78);
+}
+
+/* Mobile */
+
+@media (max-width: 900px) {
+    .playbackControls {
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 10px 12px 12px;
+    }
+
+    .timeline {
+        flex: 1 1 calc(100% - 126px);
+        min-width: 160px;
+    }
+
+    .playbackActions {
+        width: 100%;
+        flex-wrap: wrap;
+        justify-content: flex-start;
+    }
+
+    .playbackActions .zoomControls {
+        margin-left: 0;
+    }
+
+    .sidePanelContent {
+        max-height: min(560px, 54vh);
+    }
+}
+
+@media (max-width: 520px) {
+    .playbackControls {
+        align-items: stretch;
+    }
+
+    .timeDisplay {
+        flex: 1 1 auto;
+        min-width: 0;
+        text-align: right;
+    }
+
+    .timeline {
+        flex: 1 0 100%;
+        min-width: 100%;
+        order: 3;
+    }
+
+    .playbackActions {
+        gap: 5px;
+        order: 4;
+    }
+
+    .speedSelect {
+        width: 82px;
+    }
+
+    .zoomControls {
+        flex: 1 1 auto;
+        justify-content: center;
+        min-width: 176px;
+    }
+
+    .sidePanelTabs {
+        padding: 8px 8px 6px;
+    }
+
+    .sidePanelTabs :global(.ant-segmented-item-label) {
+        min-height: 28px;
+        padding-inline: 4px;
+        font-size: 11px;
+        line-height: 28px;
+    }
+
+    .sidePanelContent {
+        max-height: none;
+        padding: 8px 9px 12px;
+    }
+}
+
+/* Win Prediction */
+
+.winPredictionBarOverlay {
+    padding: 0 12px 4px;
+}
+
+.winPredictionBar {
+    width: 100%;
+}
+
+.winPredictionBarTrack {
+    display: flex;
+    height: 22px;
+    border-radius: 6px;
+    overflow: hidden;
+    background: rgba(15, 23, 42, 0.5);
+    gap: 1px;
+}
+
+.winPredictionBarSegment {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2%;
+    opacity: 0.85;
+}
+
+.winPredictionBarLeading {
+    opacity: 1;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+
+.winPredictionBarEliminated {
+    opacity: 0.35;
+    filter: grayscale(0.6);
+}
+
+.winPredictionBarLabel {
+    font-size: 10px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.92);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.winPredictionBarYou {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 3px rgba(255, 255, 255, 0.6);
+    flex-shrink: 0;
+}
+
+/* Panel */
+.winPredictionPanel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 4px 0;
+}
+
+.winPredictionLeader {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.45);
+    border: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.winPredictionLeaderHead {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    flex-wrap: wrap;
+}
+
+.winPredictionLeaderDot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.winPredictionLeaderLabel {
+    color: rgba(148, 163, 184, 0.72);
+    font-size: 12px;
+}
+
+.winPredictionLeaderTeam {
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.winPredictionLeaderPct {
+    font-size: 13px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.winPredictionLeaderDelta {
+    font-size: 11px;
+    font-weight: 600;
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.winPredictionLeaderDelta small {
+    font-weight: 400;
+    color: rgba(148, 163, 184, 0.5);
+    font-size: 10px;
+}
+
+.winPredictionReasons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.winPredictionReasonTag {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(148, 163, 184, 0.1);
+    color: rgba(148, 163, 184, 0.8);
+    border: 1px solid rgba(148, 163, 184, 0.08);
+}
+
+/* Factor breakdown */
+.winFactorSection {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.winFactorTeam {
+    border-radius: 6px;
+    overflow: hidden;
+    border: 1px solid rgba(148, 163, 184, 0.08);
+}
+
+.winFactorTeamHead {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    font-size: 11px;
+    cursor: pointer;
+    background: rgba(15, 23, 42, 0.3);
+    border: none;
+    color: inherit;
+    width: 100%;
+    text-align: left;
+}
+
+.winFactorTeamHead:hover {
+    background: rgba(148, 163, 184, 0.08);
+}
+
+.winFactorDot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.winFactorPct {
+    font-weight: 700;
+    margin-left: auto;
+    font-size: 12px;
+}
+
+.winFactorArrow {
+    font-size: 8px;
+    color: rgba(148, 163, 184, 0.4);
+    flex-shrink: 0;
+}
+
+.winFactorBars {
+    padding: 4px 8px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    background: rgba(0, 0, 0, 0.15);
+}
+
+.winFactorBarRow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+}
+
+.winFactorBarLabel {
+    width: 52px;
+    flex-shrink: 0;
+    color: rgba(148, 163, 184, 0.65);
+    text-align: right;
+}
+
+.winFactorBarTrack {
+    flex: 1;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(148, 163, 184, 0.1);
+    overflow: hidden;
+}
+
+.winFactorBarFill {
+    height: 100%;
+    border-radius: 2px;
+}
+
+.winFactorBarPositive {
+    background: #27ae60;
+}
+
+.winFactorBarNegative {
+    background: #e74c3c;
+}
+
+.winFactorBarValue {
+    width: 28px;
+    text-align: right;
+    font-family: monospace;
+    font-size: 10px;
+    color: rgba(148, 163, 184, 0.6);
+}
+
+/* Impact events */
+.winPredictionSwings {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.winPredictionSwingsTitle {
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(148, 163, 184, 0.85);
+}
+
+.winPredictionSwingList {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 280px;
+    overflow-y: auto;
+}
+
+.impactCard {
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: rgba(15, 23, 42, 0.3);
+    border: 1px solid rgba(148, 163, 184, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 11px;
+    transition: background-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.impactCard:hover {
+    background: rgba(148, 163, 184, 0.08);
+}
+
+.impactSeverityMinor {
+    border-left: 2px solid rgba(148, 163, 184, 0.2);
+}
+
+.impactSeverityKey {
+    border-left: 2px solid #f39c12;
+}
+
+.impactSeverityMajor {
+    border-left: 2px solid #e67e22;
+    background: rgba(243, 156, 18, 0.04);
+}
+
+.impactSeverityDecisive {
+    border-left: 2px solid #e74c3c;
+    background: rgba(231, 76, 60, 0.04);
+}
+
+.impactCardHead {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.impactSeverity {
+    font-size: 9px;
+    font-weight: 600;
+    padding: 1px 4px;
+    border-radius: 3px;
+    background: rgba(148, 163, 184, 0.1);
+    color: rgba(148, 163, 184, 0.7);
+    flex-shrink: 0;
+}
+
+.impactTime {
+    font-family: monospace;
+    font-size: 10px;
+    color: rgba(148, 163, 184, 0.5);
+    flex-shrink: 0;
+}
+
+.impactDelta {
+    font-weight: 700;
+    font-size: 12px;
+    margin-left: auto;
+    flex-shrink: 0;
+}
+
+.impactTitle {
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.85);
+    line-height: 1.35;
+}
+
+.impactReason {
+    font-size: 10px;
+    color: rgba(148, 163, 184, 0.55);
+}
+
+.impactMeta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    color: rgba(148, 163, 184, 0.6);
+}
+
+.impactActor {
+    font-weight: 600;
+}
+
+.impactActions {
+    display: flex;
+    gap: 4px;
+    margin-top: 2px;
+}
+
+.impactActionBtn {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: rgba(148, 163, 184, 0.08);
+    border: 1px solid rgba(148, 163, 184, 0.1);
+    color: rgba(148, 163, 184, 0.7);
+    cursor: pointer;
+    transition: background-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.impactActionBtn:hover {
+    background: rgba(148, 163, 184, 0.15);
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.winShowMoreBtn {
+    font-size: 11px;
+    padding: 4px 12px;
+    border-radius: 4px;
+    background: transparent;
+    border: 1px solid rgba(148, 163, 184, 0.12);
+    color: rgba(148, 163, 184, 0.6);
+    cursor: pointer;
+    align-self: center;
+    transition:
+        background-color var(--motion-duration-fast) var(--motion-ease-standard),
+        color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.winShowMoreBtn:hover {
+    background: rgba(148, 163, 184, 0.08);
+    color: rgba(255, 255, 255, 0.8);
+}
+
+/* Contributions */
+.winContribSection {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.winContribList {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.winContribItem {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: 5px;
+    font-size: 11px;
+    background: rgba(15, 23, 42, 0.25);
+}
+
+.winContribRank {
+    font-weight: 700;
+    font-size: 10px;
+    color: rgba(148, 163, 184, 0.4);
+    width: 18px;
+    flex-shrink: 0;
+}
+
+.winContribName {
+    font-weight: 600;
+    flex-shrink: 0;
+    max-width: 80px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.winContribTeam {
+    font-size: 10px;
+    color: rgba(148, 163, 184, 0.45);
+    flex-shrink: 0;
+}
+
+.winContribDelta {
+    font-weight: 700;
+    font-size: 11px;
+    color: #27ae60;
+    flex-shrink: 0;
+    margin-left: auto;
+}
+
+.winContribDetail {
+    font-size: 10px;
+    color: rgba(148, 163, 184, 0.5);
+    flex-shrink: 0;
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Chart */
+.winPredictionChartSection {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.winPredictionChartHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.winPredictionChartTitle {
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(148, 163, 184, 0.85);
+}
+
+.winPredictionChartMode {
+    flex-shrink: 0;
+}
+
+.winPredictionChartWrap {
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid rgba(148, 163, 184, 0.1);
+}
+
+.winPredictionChartCanvas {
+    display: block;
+}
+
+/* Misc */
+.winPredictionDisclaimer {
+    font-size: 10px;
+    color: rgba(148, 163, 184, 0.4);
+    text-align: center;
+    padding-top: 4px;
+    border-top: 1px solid rgba(148, 163, 184, 0.06);
+}
+
+.winPredictionSwingUp {
+    color: #27ae60;
+}
+
+.winPredictionSwingDown {
+    color: #e74c3c;
+}
+
+/* Dark mode */
+:global(html[data-theme='dark']) .winPredictionBarTrack {
+    background: rgba(0, 0, 0, 0.4);
+}
+
+:global(html[data-theme='dark']) .winPredictionLeader {
+    background: rgba(0, 0, 0, 0.3);
+    border-color: rgba(255, 255, 255, 0.06);
+}
+
+:global(html[data-theme='dark']) .winPredictionReasonTag {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.05);
+}
+
+:global(html[data-theme='dark']) .impactCard {
+    background: rgba(0, 0, 0, 0.2);
+    border-color: rgba(255, 255, 255, 0.04);
+}
+
+:global(html[data-theme='dark']) .impactCard:hover {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+:global(html[data-theme='dark']) .winFactorTeam {
+    border-color: rgba(255, 255, 255, 0.04);
+}
+
+:global(html[data-theme='dark']) .winFactorTeamHead {
+    background: rgba(0, 0, 0, 0.2);
+}
+
+:global(html[data-theme='dark']) .winFactorBars {
+    background: rgba(0, 0, 0, 0.25);
+}
+
+:global(html[data-theme='dark']) .winPredictionChartWrap {
+    border-color: rgba(255, 255, 255, 0.06);
+}
+
+/* Mobile */
+@media (max-width: 900px) {
+    .winPredictionBarOverlay {
+        padding: 0 8px 4px;
+    }
+
+    .winPredictionChartSection {
+        display: none;
+    }
+
+    .winPredictionSwingList {
+        max-height: 180px;
+    }
+
+    .winContribDetail {
+        display: none;
+    }
+}
+
+/* Tactical Broadcast HUD */
+
+.bcast {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 10;
+}
+
+/* Banner */
+.bcastBanner {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 16px;
+    border-radius: 8px;
+    background: rgba(10, 14, 20, 0.88);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 12px;
+    font-weight: 500;
+    max-width: min(720px, 94%);
+    animation:
+        bcastBannerIn 0.3s ease-out,
+        bcastBannerOut 0.4s ease-in 2.4s forwards;
+    z-index: 20;
+}
+
+.bcastLvl_decisive.bcastBanner {
+    border-color: var(--tc, #e74c3c);
+    box-shadow:
+        0 0 16px rgba(231, 76, 60, 0.2),
+        inset 0 0 0 1px rgba(231, 76, 60, 0.15);
+    animation:
+        bcastBannerIn 0.3s ease-out,
+        bcastFlash 0.5s ease 0.2s 2,
+        bcastBannerOut 0.4s ease-in 2.8s forwards;
+}
+
+.bcastLvl_major.bcastBanner {
+    border-color: var(--tc, #f39c12);
+    box-shadow: 0 0 10px rgba(243, 156, 18, 0.12);
+}
+
+.bcastBannerLevel {
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.55);
+    flex-shrink: 0;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.bcastBannerTitle {
+    font-weight: 600;
+    line-height: 1.22;
+    overflow-wrap: anywhere;
+}
+
+.bcastBannerSub {
+    color: rgba(255, 255, 255, 0.45);
+    font-weight: 400;
+    font-size: 11px;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.bcastBannerDelta {
+    font-weight: 700;
+    font-size: 13px;
+    flex-shrink: 0;
+    margin-left: auto;
+}
+
+.bcastBannerContent {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.bcastBannerHead {
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    flex-shrink: 0;
+    image-rendering: pixelated;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+/* Map bubble */
+.bcastBubble {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    animation:
+        bcastBubbleUp 0.35s ease-out,
+        bcastBubbleOut 0.4s ease-in 1.6s forwards;
+    z-index: 15;
+}
+
+.bcastRing {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px solid;
+    position: absolute;
+    top: -13px;
+    left: 50%;
+    transform: translateX(-50%);
+    opacity: 0.7;
+    animation: bcastRingGrow 0.5s ease-out;
+}
+
+.bcastLvl_decisive .bcastRing {
+    width: 34px;
+    height: 34px;
+    top: -17px;
+    animation:
+        bcastRingGrow 0.5s ease-out,
+        bcastRingPulse 0.7s ease 0.5s 2;
+}
+
+.bcastLvl_major .bcastRing {
+    width: 30px;
+    height: 30px;
+    top: -15px;
+}
+
+.bcastCard {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 6px 10px 6px 0;
+    border-radius: 12px;
+    background: rgba(10, 14, 20, 0.82);
+    backdrop-filter: blur(6px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    margin-bottom: 6px;
+    min-width: 176px;
+    max-width: min(300px, calc(100vw - 28px));
+}
+
+.bcastColorStrip {
+    width: 3px;
+    align-self: stretch;
+    border-radius: 3px 0 0 3px;
+    flex-shrink: 0;
+}
+
+.bcastHeadPlaceholder {
+    width: 18px;
+    height: 18px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.9);
+}
+
+.bcastHead {
+    width: 18px;
+    height: 18px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    image-rendering: pixelated;
+}
+
+.bcastEventIcon {
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    border-radius: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background:
+        linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(0, 0, 0, 0.18)),
+        rgba(236, 240, 226, 0.88);
+    box-shadow:
+        inset 0 -2px 0 rgba(0, 0, 0, 0.22),
+        0 2px 8px rgba(0, 0, 0, 0.16);
+}
+
+.bcastEventIcon img {
+    width: 21px;
+    height: 21px;
+    object-fit: contain;
+    image-rendering: pixelated;
+}
+
+.bcastEventIconFallback {
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 11px;
+    font-weight: 900;
+}
+
+.bcastDuelHeads {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex: 0 0 auto;
+    padding-top: 3px;
+}
+
+.bcastVs {
+    color: rgba(255, 255, 255, 0.44);
+    font-size: 9px;
+    font-weight: 900;
+    line-height: 1;
+}
+
+.bcastInfo {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.bcastActor {
+    font-size: 9px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.5);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.bcastType {
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.9);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.bcastDelta {
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+/* Merged events indicator */
+.bcastMerged {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+    padding: 3px 10px;
+    border-radius: 10px;
+    background: rgba(10, 14, 20, 0.7);
+    backdrop-filter: blur(4px);
+    color: rgba(255, 255, 255, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    animation: bcastBubbleUp 0.3s ease-out;
+}
+
+/* Keyframes */
+@keyframes bcastBannerIn {
+    from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(-16px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+    }
+}
+
+@keyframes bcastBannerOut {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+        transform: translateX(-50%) translateY(-8px);
+    }
+}
+
+@keyframes bcastFlash {
+    0%,
+    100% {
+        background: rgba(10, 14, 20, 0.88);
+    }
+    50% {
+        background: rgba(255, 255, 255, 0.08);
+    }
+}
+
+@keyframes bcastBubbleUp {
+    from {
+        opacity: 0;
+        transform: translate(-50%, -85%);
+    }
+    to {
+        opacity: 1;
+        transform: translate(-50%, -100%);
+    }
+}
+
+@keyframes bcastBubbleOut {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+        transform: translate(-50%, -110%);
+    }
+}
+
+@keyframes bcastRingGrow {
+    from {
+        transform: translateX(-50%) scale(0.2);
+        opacity: 1;
+    }
+    to {
+        transform: translateX(-50%) scale(1);
+        opacity: 0.6;
+    }
+}
+
+@keyframes bcastRingPulse {
+    0%,
+    100% {
+        transform: translateX(-50%) scale(1);
+        opacity: 0.6;
+    }
+    50% {
+        transform: translateX(-50%) scale(1.15);
+        opacity: 0.3;
+    }
+}
+
+@media (max-width: 900px) {
+    .bcastBanner {
+        font-size: 10px;
+        padding: 5px 10px;
+        gap: 5px;
+        max-width: calc(100vw - 20px);
+    }
+
+    .bcastBannerSub {
+        font-size: 10px;
+    }
+
+    .bcastCard {
+        min-width: 184px;
+        max-width: calc(100vw - 24px);
+    }
+
+    .bcastHeadPlaceholder {
+        width: 18px;
+        height: 18px;
+    }
+}
+
+/* Current impact card */
+.currentImpactCard {
+    background: rgba(30, 41, 59, 0.6);
+    border: 1px solid rgba(148, 163, 184, 0.15);
+    border-left: 3px solid #f39c12;
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+}
+
+.currentImpactHead {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.currentImpactSeverity {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-weight: 600;
+}
+
+.currentImpactTime {
+    font-size: 11px;
+    color: rgba(148, 163, 184, 0.6);
+    font-variant-numeric: tabular-nums;
+}
+
+.currentImpactDelta {
+    font-size: 12px;
+    font-weight: 700;
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+}
+
+.currentImpactTitle {
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.9);
+    line-height: 1.4;
+}
+
+.currentImpactReason {
+    font-size: 10px;
+    color: rgba(148, 163, 184, 0.6);
+    margin-top: 2px;
+}
+
+.currentImpactJump {
+    display: inline-block;
+    margin-top: 4px;
+    font-size: 10px;
+    color: #38bdf8;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+}
+
+.currentImpactJump:hover {
+    text-decoration: underline;
+}
+
+/* Current situation card (no nearby event) */
+.currentSituationCard {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(30, 41, 59, 0.4);
+    border-radius: 6px;
+    padding: 6px 10px;
+    margin-bottom: 8px;
+    font-size: 12px;
+    flex-wrap: wrap;
+}
+
+.currentSituationDot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.currentSituationReasons {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    width: 100%;
+    margin-top: 2px;
+}
+
+.currentSituationReasons span {
+    font-size: 10px;
+    color: rgba(148, 163, 184, 0.5);
+    background: rgba(148, 163, 184, 0.08);
+    padding: 1px 5px;
+    border-radius: 3px;
+}
+
+.winPredictionNearbyHint {
+    font-size: 10px;
+    font-weight: 400;
+    color: rgba(148, 163, 184, 0.4);
+    margin-left: 6px;
+}
+
+/* Active impact card highlight */
+.impactCardActive {
+    border-color: rgba(56, 189, 248, 0.5) !important;
+    box-shadow: 0 0 8px rgba(56, 189, 248, 0.15);
+}
+
+/* Chart tooltip */
+.chartTooltip {
+    position: absolute;
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 6px;
+    padding: 6px 10px;
+    pointer-events: none;
+    z-index: 10;
+    max-width: 220px;
+    backdrop-filter: blur(4px);
+}
+
+.chartTooltipTitle {
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.9);
+    line-height: 1.3;
+}
+
+.chartTooltipReason {
+    font-size: 10px;
+    color: rgba(148, 163, 184, 0.6);
+    margin-top: 2px;
+}
+
+.chartTooltipDelta {
+    font-size: 12px;
+    font-weight: 700;
+    margin-top: 3px;
+}
+
+/* Player Rating Tab */
+.ratingTabWrap {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.ratingTabToolbar {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.ratingList {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.ratingTeamGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.ratingTeamHeader {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    background: rgba(30, 41, 59, 0.3);
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.7);
+    text-align: left;
+    width: 100%;
+}
+
+.ratingTeamHeader:hover {
+    background: rgba(30, 41, 59, 0.5);
+}
+
+.ratingTeamDot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.ratingTeamCount {
+    margin-left: auto;
+    font-weight: 400;
+    font-size: 10px;
+    opacity: 0.5;
+}
+
+.ratingCard {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 6px;
+    background: rgba(30, 41, 59, 0.25);
+    border-left: 2px solid var(--team-color, #888);
+    border-radius: 3px;
+    cursor: pointer;
+    transition:
+        background-color var(--motion-duration-fast) var(--motion-ease-standard),
+        opacity var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.ratingCard:hover {
+    background: rgba(30, 41, 59, 0.45);
+}
+
+.ratingCardFocused {
+    background: rgba(56, 189, 248, 0.1);
+    border-left-color: #38bdf8;
+}
+
+.ratingCardEliminated {
+    opacity: 0.5;
+}
+
+.ratingCardHidden {
+    opacity: 0.35;
+}
+
+.ratingCardLeft {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 44px;
+}
+
+.ratingRank {
+    font-size: 10px;
+    font-weight: 700;
+    color: rgba(148, 163, 184, 0.6);
+    min-width: 20px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.ratingAvatar {
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    overflow: hidden;
+    flex-shrink: 0;
+    border: 1px solid var(--team-color, #888);
+}
+
+.ratingAvatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.ratingAvatarFallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    background: rgba(30, 41, 59, 0.6);
+    font-size: 10px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.ratingCardCenter {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.ratingCardName {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    overflow: hidden;
+}
+
+.ratingNickname {
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.9);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ratingTeamTag {
+    font-size: 9px;
+    font-weight: 500;
+    opacity: 0.7;
+    flex-shrink: 0;
+}
+
+.ratingStatusAlive {
+    font-size: 9px;
+    color: #22c55e;
+    flex-shrink: 0;
+}
+
+.ratingStatusDead {
+    font-size: 9px;
+    color: #ef4444;
+    flex-shrink: 0;
+}
+
+.ratingCardStats {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.ratingStat {
+    font-size: 9px;
+    color: rgba(148, 163, 184, 0.5);
+}
+
+.ratingStat strong {
+    color: rgba(255, 255, 255, 0.7);
+    font-weight: 600;
+    margin-left: 1px;
+}
+
+.ratingDeltaTag {
+    font-size: 9px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    margin-left: 2px;
+}
+
+.ratingDeltaTag small {
+    font-size: 8px;
+    font-weight: 400;
+    opacity: 0.6;
+    margin-left: 1px;
+}
+
+.ratingCardRight {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.ratingValue {
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.ratingEyeBtn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 12px;
+    padding: 2px;
+    opacity: 0.6;
+    line-height: 1;
+}
+
+.ratingEyeBtn:hover {
+    opacity: 1;
+}
+
+.ratingEyeOff {
+    opacity: 0.25;
+}
+
+/* Mobile compact */
+@media (max-width: 768px) {
+    .ratingCard {
+        padding: 3px 6px;
+        gap: 5px;
+    }
+    .ratingCardStats .ratingStat:nth-child(n + 4) {
+        display: none;
+    }
+    .ratingDeltaTag {
+        display: none;
+    }
+}
+
+/* Mobile replay command surface */
+@media (max-width: 900px) {
+    .replayGrid {
+        gap: 10px 0;
+    }
+
+    .replayMainCol,
+    .replaySideCol {
+        flex: 0 0 100% !important;
+        max-width: 100% !important;
+    }
+
+    .viewerCard {
+        border-radius: 14px;
+    }
+
+    .canvasHeader {
+        gap: 4px;
+        padding: 10px 12px 8px;
+    }
+
+    .replayMeta {
+        gap: 1px;
+    }
+
+    .replayMeta strong {
+        font-size: 15px;
+        line-height: 1.25;
+        white-space: nowrap;
+    }
+
+    .replayMeta span {
+        font-size: 11px;
+        white-space: nowrap;
+    }
+
+    .replayStats {
+        display: none;
+    }
+
+    .winPredictionBarOverlay {
+        padding: 0 8px 6px;
+    }
+
+    .winPredictionBarTrack {
+        height: 20px;
+        border-radius: 5px;
+    }
+
+    .canvasStage {
+        min-height: 0;
+    }
+
+    .canvas {
+        height: clamp(300px, 44vh, 430px);
+        min-height: 300px;
+    }
+
+    .mapLegendOverlay {
+        right: 10px;
+        bottom: 54px;
+        left: 10px;
+        display: none;
+        max-width: none;
+        padding: 7px;
+        border-radius: 14px;
+    }
+
+    .mapLegendOverlayOpen {
+        display: block;
+    }
+
+    .mapLegendToggle {
+        position: absolute;
+        z-index: 6;
+        bottom: 10px;
+        left: 10px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 34px;
+        padding: 0 11px;
+        border: 1px solid rgba(42, 65, 54, 0.13);
+        border-radius: 999px;
+        background: rgba(250, 253, 248, 0.86);
+        box-shadow: 0 10px 24px rgba(31, 42, 36, 0.14);
+        color: rgba(31, 42, 36, 0.76);
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 900;
+        backdrop-filter: blur(12px) saturate(1.08);
+    }
+
+    .mapLegendToggle :global(.anticon) {
+        color: #2f8b7c;
+        font-size: 14px;
+    }
+
+    .mapLegendGrid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+    }
+
+    .mapLegendItem {
+        min-height: 28px;
+        padding: 4px 7px;
+        font-size: 11px;
+    }
+
+    .playbackControls {
+        position: relative;
+        z-index: 18;
+        padding: 9px 12px 10px;
+    }
+
+    .replaySideCol {
+        position: sticky;
+        z-index: 30;
+        bottom: 8px;
+        margin-top: -2px;
+        padding: 0 8px !important;
+    }
+
+    .replaySideCol .sidePanel {
+        overflow: hidden;
+        max-height: min(40vh, 360px);
+        min-height: 214px;
+        border: 1px solid rgba(42, 65, 54, 0.12);
+        border-radius: 18px;
+        background:
+            linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(243, 248, 241, 0.92)),
+            rgba(250, 250, 246, 0.92);
+        box-shadow: 0 18px 44px rgba(20, 31, 25, 0.18);
+        backdrop-filter: blur(18px) saturate(1.08);
+    }
+
+    .replaySideCol .sidePanel_prediction {
+        max-height: min(68vh, 650px);
+        min-height: min(58vh, 520px);
+    }
+
+    .replaySideCol .sidePanel::before {
+        display: block;
+        width: 42px;
+        height: 4px;
+        margin: 8px auto 0;
+        border-radius: 999px;
+        background: rgba(31, 42, 36, 0.22);
+        content: '';
+        flex: 0 0 auto;
+    }
+
+    .sidePanelTabs {
+        padding: 8px 10px 7px;
+    }
+
+    .sidePanelContent {
+        max-height: none;
+        padding: 8px 10px 12px;
+    }
+
+    .sidePanel_prediction .sidePanelContent {
+        padding-bottom: 14px;
+    }
+
+    .sidePanel_prediction .winPredictionChartSection {
+        display: flex;
+    }
+
+    .sidePanel_prediction .winPredictionSwingList {
+        max-height: 220px;
+    }
+
+    .eventTimelineWrap,
+    .winPredictionPanel,
+    .ratingTabWrap,
+    .settingsPanelWrap {
+        min-height: 0;
+    }
+
+    .bcastBanner {
+        top: 7px !important;
+        max-width: calc(100vw - 22px);
+        min-height: 34px;
+        padding: 5px 8px;
+        gap: 5px;
+        border-radius: 10px;
+        font-size: 10px;
+    }
+
+    .bcastBannerLevel,
+    .bcastBannerSub {
+        display: none;
+    }
+
+    .bcastBannerTitle {
+        display: block;
+        overflow: hidden;
+        max-width: 54vw;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .bcastBannerDelta {
+        font-size: 11px;
+    }
+
+    .bcastBannerHead {
+        width: 18px;
+        height: 18px;
+    }
+
+    .bcastEventIcon {
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+    }
+
+    .bcastEventIcon img {
+        width: 18px;
+        height: 18px;
+    }
+
+    .bcastCard {
+        align-items: center;
+        width: max-content;
+        min-width: 0;
+        max-width: calc(100vw - 30px);
+        gap: 5px;
+        padding: 5px 8px 5px 0;
+        border-radius: 10px;
+    }
+
+    .bcastDuelHeads {
+        display: none;
+    }
+
+    .bcastInfo {
+        min-width: 132px;
+        max-width: 230px;
+    }
+
+    .bcastType {
+        display: -webkit-box;
+        overflow: hidden;
+        font-size: 10.5px;
+        line-height: 1.25;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+    }
+
+    .bcastActor {
+        display: none;
+    }
+}
+
+@media (max-width: 520px) {
+    .pageShell {
+        padding-right: 0;
+        padding-left: 0;
+    }
+
+    .canvasHeader {
+        padding: 9px 11px 7px;
+    }
+
+    .canvas {
+        height: clamp(286px, 42vh, 390px);
+        min-height: 286px;
+    }
+
+    .mapLegendOverlay {
+        position: absolute;
+        right: 10px;
+        bottom: 54px;
+        left: 10px;
+        margin: 0;
+    }
+
+    .mapLegendGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .playbackControls {
+        gap: 7px;
+    }
+
+    .replaySideCol .sidePanel {
+        max-height: min(42vh, 350px);
+        min-height: 226px;
+        border-radius: 17px;
+    }
+
+    .replaySideCol .sidePanel_prediction {
+        max-height: min(72vh, 640px);
+        min-height: min(62vh, 540px);
+    }
+}
+
+/* Light theme support for analysis panels that were originally dark-only. */
+:global(html:not([data-theme='dark'])) .winPredictionLeader,
+:global(html:not([data-theme='dark'])) .currentImpactCard,
+:global(html:not([data-theme='dark'])) .currentSituationCard,
+:global(html:not([data-theme='dark'])) .impactCard,
+:global(html:not([data-theme='dark'])) .ratingCard,
+:global(html:not([data-theme='dark'])) .ratingTeamHeader,
+:global(html:not([data-theme='dark'])) .winContribItem {
+    border-color: rgba(42, 65, 54, 0.13);
+    background:
+        linear-gradient(135deg, rgba(234, 240, 232, 0.84), rgba(218, 229, 219, 0.72)),
+        rgba(232, 238, 229, 0.82);
+    color: rgba(31, 42, 36, 0.88);
+}
+
+:global(html:not([data-theme='dark'])) .eventItem {
+    border-color: color-mix(in srgb, var(--event-color) 26%, rgba(42, 65, 54, 0.16));
+    background:
+        linear-gradient(
+            135deg,
+            color-mix(in srgb, var(--event-color) 13%, rgba(229, 237, 228, 0.92)),
+            rgba(216, 228, 220, 0.86)
+        ),
+        rgba(228, 236, 228, 0.88);
+    color: rgba(31, 42, 36, 0.88);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.42),
+        0 6px 16px rgba(31, 42, 36, 0.05);
+}
+
+:global(html:not([data-theme='dark'])) .eventItem:hover {
+    border-color: color-mix(in srgb, var(--event-color) 48%, rgba(42, 65, 54, 0.18));
+    background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--event-color) 18%, rgba(238, 243, 235, 0.96)),
+        rgba(224, 235, 226, 0.92)
+    );
+}
+
+:global(html:not([data-theme='dark'])) .eventItemKey {
+    background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--event-color) 19%, rgba(232, 238, 229, 0.94)),
+        rgba(220, 230, 222, 0.9)
+    );
+}
+
+:global(html:not([data-theme='dark'])) .winFactorTeam {
+    border-color: rgba(42, 65, 54, 0.12);
+    background: rgba(228, 236, 228, 0.7);
+}
+
+:global(html:not([data-theme='dark'])) .winFactorTeamHead,
+:global(html:not([data-theme='dark'])) .winFactorTeamBody,
+:global(html:not([data-theme='dark'])) .winFactorBars,
+:global(html:not([data-theme='dark'])) .winPredictionChartWrap {
+    border-color: rgba(42, 65, 54, 0.12);
+    background:
+        linear-gradient(180deg, rgba(250, 253, 248, 0.96), rgba(235, 243, 236, 0.92)),
+        rgba(241, 247, 240, 0.94);
+}
+
+:global(html:not([data-theme='dark'])) .winPredictionChartWrap {
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.62),
+        0 10px 24px rgba(31, 42, 36, 0.06);
+}
+
+:global(html:not([data-theme='dark'])) .winPredictionLeaderLabel,
+:global(html:not([data-theme='dark'])) .winPredictionReasonTag,
+:global(html:not([data-theme='dark'])) .impactReason,
+:global(html:not([data-theme='dark'])) .impactMeta,
+:global(html:not([data-theme='dark'])) .impactTime,
+:global(html:not([data-theme='dark'])) .currentImpactReason,
+:global(html:not([data-theme='dark'])) .currentSituationReasons span,
+:global(html:not([data-theme='dark'])) .winPredictionNearbyHint,
+:global(html:not([data-theme='dark'])) .ratingRank,
+:global(html:not([data-theme='dark'])) .ratingStat,
+:global(html:not([data-theme='dark'])) .winPredictionDisclaimer,
+:global(html:not([data-theme='dark'])) .winContribTeam,
+:global(html:not([data-theme='dark'])) .winContribDetail,
+:global(html:not([data-theme='dark'])) .winContribRank {
+    color: rgba(31, 42, 36, 0.56);
+}
+
+:global(html:not([data-theme='dark'])) .winPredictionLeaderPct,
+:global(html:not([data-theme='dark'])) .impactTitle,
+:global(html:not([data-theme='dark'])) .currentImpactTitle,
+:global(html:not([data-theme='dark'])) .ratingNickname,
+:global(html:not([data-theme='dark'])) .ratingStat strong,
+:global(html:not([data-theme='dark'])) .winPredictionChartTitle {
+    color: rgba(31, 42, 36, 0.9);
+}
+
+:global(html:not([data-theme='dark'])) .ratingAvatarFallback {
+    background: rgba(31, 42, 36, 0.1);
+    color: rgba(31, 42, 36, 0.72);
+}
+
+:global(html:not([data-theme='dark'])) .impactActionBtn,
+:global(html:not([data-theme='dark'])) .winShowMoreBtn {
+    border-color: rgba(42, 65, 54, 0.12);
+    background: rgba(229, 237, 228, 0.74);
+    color: rgba(31, 42, 36, 0.66);
+}
+
+:global(html[data-theme='dark']) .replaySideCol .sidePanel {
+    border-color: rgba(255, 255, 255, 0.08);
+    background:
+        linear-gradient(180deg, rgba(24, 27, 25, 0.96), rgba(18, 22, 20, 0.94)),
+        rgba(18, 22, 20, 0.94);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.46);
+}
+
+:global(html[data-theme='dark']) .replaySideCol .sidePanel::before {
+    background: rgba(245, 248, 239, 0.2);
+}
+
+:global(html[data-theme='dark']) .mapLegendToggle {
+    border-color: rgba(255, 255, 255, 0.1);
+    background: rgba(18, 22, 20, 0.82);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
+    color: rgba(245, 248, 239, 0.78);
+}
+
+:global(html[data-theme='dark']) .mapLegendToggle :global(.anticon) {
+    color: #5bc2b3;
+}

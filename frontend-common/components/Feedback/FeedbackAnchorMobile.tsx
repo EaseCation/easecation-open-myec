@@ -9,6 +9,7 @@ import { MenuOutlined } from '@ant-design/icons';
 import useDarkMode from '@common/hooks/useDarkMode';
 
 const { Link: AnchorLink } = Anchor;
+const DRAWER_CLOSE_DURATION_MS = 240;
 
 interface FeedbackAnchorMobileProps {
     officialReplies: Array<{
@@ -31,7 +32,7 @@ const FeedbackAnchorMobile: React.FC<FeedbackAnchorMobileProps> = ({ officialRep
         setTimeout(() => {
             setOpen(false);
             setIsClosing(false);
-        }, 300); // 与动画时长一致
+        }, DRAWER_CLOSE_DURATION_MS);
     };
 
     if (officialReplies.length === 0) {
@@ -43,7 +44,7 @@ const FeedbackAnchorMobile: React.FC<FeedbackAnchorMobileProps> = ({ officialRep
             {/* 浮动按钮 */}
             <Button
                 type="default"
-                icon={<MenuOutlined style={{ fontSize: '16px' }} />}
+                icon={<MenuOutlined style={{ fontSize: 'var(--ec-font-md)' }} />}
                 onClick={() => {
                     if (open) {
                         handleClose();
@@ -56,7 +57,7 @@ const FeedbackAnchorMobile: React.FC<FeedbackAnchorMobileProps> = ({ officialRep
                     right: '16px',
                     top: '50%',
                     transform: 'translateY(-50%)',
-                    zIndex: 100,
+                    zIndex: 'var(--ec-z-sticky)',
                     width: 40,
                     height: 40,
                     borderRadius: '50%',
@@ -78,10 +79,10 @@ const FeedbackAnchorMobile: React.FC<FeedbackAnchorMobileProps> = ({ officialRep
                         background: isDarkMode ? '#141414' : '#ffffff',
                         boxShadow: '-2px 0 8px rgba(0, 0, 0, 0.15)',
                         borderLeft: `1px solid ${isDarkMode ? '#303030' : '#f0f0f0'}`,
-                        zIndex: 99,
+                        zIndex: 'var(--ec-z-front)',
                         animation: isClosing
-                            ? 'slideOutRight 0.3s ease-in-out'
-                            : 'slideInRight 0.3s ease-in-out',
+                            ? 'ec-slide-out-right var(--motion-duration-normal) var(--motion-ease-exit)'
+                            : 'ec-slide-in-right var(--motion-duration-normal) var(--motion-ease-standard)',
                         overflowY: 'auto',
                     }}
                 >
@@ -101,7 +102,7 @@ const FeedbackAnchorMobile: React.FC<FeedbackAnchorMobileProps> = ({ officialRep
                         }}
                         bodyStyle={{ padding: '16px', paddingTop: '24px' }}
                     >
-                        <Anchor onClick={handleClose}>
+                        <Anchor affix={false} targetOffset={16} onClick={handleClose}>
                             {officialReplies.map(reply => (
                                 <AnchorLink
                                     key={reply.id}
@@ -124,54 +125,14 @@ const FeedbackAnchorMobile: React.FC<FeedbackAnchorMobileProps> = ({ officialRep
                         right: 0,
                         bottom: 0,
                         background: 'rgba(0, 0, 0, 0.3)',
-                        zIndex: 98,
+                        zIndex: 'var(--ec-z-raised)',
                         animation: isClosing
-                            ? 'fadeOut 0.4s ease-in-out'
-                            : 'fadeIn 0.4s ease-in-out',
+                            ? 'ec-fade-in var(--motion-duration-normal) var(--motion-ease-exit) reverse forwards'
+                            : 'ec-fade-in var(--motion-duration-normal) var(--motion-ease-standard) forwards',
                     }}
                     onClick={handleClose}
                 />
             )}
-
-            {/* 动画样式 */}
-            <style
-                dangerouslySetInnerHTML={{
-                    __html: `
-                    @keyframes slideInRight {
-                        from {
-                            transform: translateX(100%);
-                        }
-                        to {
-                            transform: translateX(0);
-                        }
-                    }
-                    @keyframes slideOutRight {
-                        from {
-                            transform: translateX(0);
-                        }
-                        to {
-                            transform: translateX(100%);
-                        }
-                    }
-                    @keyframes fadeIn {
-                        from {
-                            opacity: 0;
-                        }
-                        to {
-                            opacity: 1;
-                        }
-                    }
-                    @keyframes fadeOut {
-                        from {
-                            opacity: 1;
-                        }
-                        to {
-                            opacity: 0;
-                        }
-                    }
-                `,
-                }}
-            />
         </>
     );
 };

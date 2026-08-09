@@ -7,22 +7,23 @@
     "type": "commonjs",
     "scripts": {
         "start": "tsx server.ts",
+        "typecheck": "yarn type-check",
         "type-check": "tsc --noEmit -p tsconfig.json",
-        "test": "yarn run type-check"
+        "test": "yarn run type-check && tsx --test public-contract.spec.ts"
     },
     "engines": {
-        "node": ">=18"
+        "node": ">=24.18.0 <25"
     },
     "dependencies": {
-        "cors": "^2.8.5",
-        "dotenv": "^16.4.5",
-        "express": "^4.21.2"
+        "cors": "^2.8.6",
+        "dotenv": "^17.4.2",
+        "express": "^5.2.1"
     },
     "devDependencies": {
-        "@types/cors": "^2.8.17",
-        "@types/express": "^5.0.3",
-        "@types/node": "^22.15.34",
-        "tsx": "^4.20.5",
-        "typescript": "^5.8.3"
+        "@types/cors": "^2.8.19",
+        "@types/express": "^5.0.6",
+        "@types/node": "26.1.2",
+        "tsx": "^4.23.1",
+        "typescript": "7.0.2"
     }
 }

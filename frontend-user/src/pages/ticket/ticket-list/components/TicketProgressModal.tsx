@@ -1,9 +1,10 @@
 // 查看工单进度组件
 
 import React from 'react';
-import { List, Modal, Spin, Typography } from 'antd';
+import { List, Spin, Typography } from 'antd';
 import { gLang } from '@common/language';
 import { TicketCountPublic } from '@ecuc/shared/types/ticket.types';
+import { ResponsiveModal } from '@common/components/Overlay';
 
 interface TicketProgressModalProps {
     isOpen: boolean;
@@ -60,12 +61,12 @@ const TicketProgressModal: React.FC<TicketProgressModalProps> = ({
     ];
 
     return (
-        <Modal
+        <ResponsiveModal
+            size="standard"
             title={gLang('ticketList.progressTitle')}
             open={isOpen}
             onCancel={onClose}
             footer={null}
-            width={700}
         >
             <Spin spinning={isLoading}>
                 <List
@@ -105,7 +106,7 @@ const TicketProgressModal: React.FC<TicketProgressModalProps> = ({
                     <Paragraph>{gLang('ticketProgressModal.thanks')}</Paragraph>
                 </div>
             </Spin>
-        </Modal>
+        </ResponsiveModal>
     );
 };
 

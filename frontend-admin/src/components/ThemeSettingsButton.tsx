@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Button, Card, Modal, Radio, Space, Typography } from 'antd';
+import { Button, Card, Radio, Space, Typography } from 'antd';
 import { BgColorsOutlined } from '@ant-design/icons';
 import { useTheme, type CustomThemeName } from '@common/contexts/ThemeContext';
 import { gLang } from '@common/language';
 import { CUSTOM_THEME_PALETTES } from '@common/themes/customPalettes';
+import { ResponsiveModal } from '@common/components/Overlay';
 
 const { Paragraph, Text } = Typography;
 
@@ -159,19 +160,12 @@ const ThemeSettingsButton: React.FC<ThemeSettingsButtonProps> = ({
                     onClick={() => setOpen(true)}
                 />
             )}
-            <Modal
+            <ResponsiveModal
+                size="compact"
                 open={open}
                 onCancel={() => setOpen(false)}
                 footer={null}
-                centered
-                destroyOnHidden
                 title={gLang('resources.theme.title')}
-                styles={{
-                    header: {
-                        color: modalTitleColor,
-                        borderBottom: `1px solid ${modalBorder}`,
-                    },
-                }}
             >
                 <Space direction="vertical" size={16} style={{ width: '100%' }}>
                     <Paragraph style={{ margin: 0, color: descriptionColor }}>
@@ -200,7 +194,7 @@ const ThemeSettingsButton: React.FC<ThemeSettingsButtonProps> = ({
                                                 : cardBackground,
                                             cursor: 'pointer',
                                             transition:
-                                                'border-color 0.2s ease, background-color 0.2s ease',
+                                                'border-color var(--motion-duration-fast) var(--motion-ease-standard), background-color var(--motion-duration-fast) var(--motion-ease-standard)',
                                         }}
                                         bodyStyle={{ padding: '16px 20px' }}
                                     >
@@ -221,7 +215,7 @@ const ThemeSettingsButton: React.FC<ThemeSettingsButtonProps> = ({
                                                                 ? highlightColor
                                                                 : modalTitleColor,
                                                             fontWeight: 600,
-                                                            fontSize: 16,
+                                                            fontSize: 'var(--ec-font-md)',
                                                         }}
                                                     >
                                                         {option.label}
@@ -233,7 +227,7 @@ const ThemeSettingsButton: React.FC<ThemeSettingsButtonProps> = ({
                                                         <Text
                                                             style={{
                                                                 color: highlightColor,
-                                                                fontSize: 12,
+                                                                fontSize: 'var(--ec-font-xs)',
                                                             }}
                                                         >
                                                             {option.note}
@@ -266,7 +260,7 @@ const ThemeSettingsButton: React.FC<ThemeSettingsButtonProps> = ({
                         </Space>
                     </Radio.Group>
                 </Space>
-            </Modal>
+            </ResponsiveModal>
         </>
     );
 };

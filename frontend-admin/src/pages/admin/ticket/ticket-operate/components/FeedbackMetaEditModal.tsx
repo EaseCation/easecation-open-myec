@@ -4,13 +4,14 @@
  */
 
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { Modal, Card, Space, Input, Button, message, Spin, Segmented, Typography } from 'antd';
+import { App, Card, Space, Input, Button, Spin, Segmented, Typography } from 'antd';
 import { MinusOutlined, PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import { fetchData, submitData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
 import { FeedbackTagSummary, TicketStatus } from '@ecuc/shared/types/ticket.types';
 import FeedbackTagSelect from '@common/components/Feedback/FeedbackTagSelect';
 import FeedbackProgressSelect from '@common/components/Feedback/FeedbackProgressSelect';
+import { ResponsiveDrawer } from '@common/components/Overlay';
 
 const SUBS_DEBOUNCE_MS = 800;
 
@@ -35,7 +36,10 @@ export interface FeedbackMetaEditModalProps {
     currentStatus?: TicketStatus;
     onClose: () => void;
     onSaved?: () => void;
-    onProgressChanged?: (newTag: FeedbackTagSummary | null, oldTag: FeedbackTagSummary | null) => void;
+    onProgressChanged?: (
+        newTag: FeedbackTagSummary | null,
+        oldTag: FeedbackTagSummary | null
+    ) => void;
 }
 
 export const FeedbackMetaEditModal: React.FC<FeedbackMetaEditModalProps> = ({
@@ -57,8 +61,7 @@ export const FeedbackMetaEditModal: React.FC<FeedbackMetaEditModalProps> = ({
     const [subsSaving, setSubsSaving] = useState(false);
     const subsDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const lastSavedSubsRef = useRef<string>('');
-    const [modal, modalContextHolder] = Modal.useModal();
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi, modal } = App.useApp();
     const [publicTagIds, setPublicTagIds] = useState<number[]>([]);
     const [internalTagIds, setInternalTagIds] = useState<number[]>([]);
     const [developerTagIds, setDeveloperTagIds] = useState<number[]>([]);
@@ -250,14 +253,12 @@ export const FeedbackMetaEditModal: React.FC<FeedbackMetaEditModalProps> = ({
 
     return (
         <>
-            {contextHolder}
-            <Modal
+            <ResponsiveDrawer
+                size="standard"
                 title={gLang('ticketOperate.feedbackFormat.ManagePanel')}
                 open={open}
-                onCancel={onClose}
+                onClose={onClose}
                 footer={null}
-                width={520}
-                destroyOnHidden
             >
                 <Spin spinning={loading}>
                     <Space direction="vertical" style={{ width: '100%' }} size="small">
@@ -444,7 +445,7 @@ export const FeedbackMetaEditModal: React.FC<FeedbackMetaEditModalProps> = ({
                                 ))}
 
                                 {subsSaving && (
-                                    <span style={{ fontSize: 12, color: '#888' }}>
+                                    <span style={{ fontSize: 'var(--ec-font-xs)', color: '#888' }}>
                                         {gLang('admin.feedbackMetaSaving')}
                                     </span>
                                 )}
@@ -460,8 +461,7 @@ export const FeedbackMetaEditModal: React.FC<FeedbackMetaEditModalProps> = ({
                         </Button>
                     </Space>
                 </Spin>
-            </Modal>
-            {modalContextHolder}
+            </ResponsiveDrawer>
         </>
     );
 };

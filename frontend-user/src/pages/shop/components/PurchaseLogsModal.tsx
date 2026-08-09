@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
-import { Modal, Table, Alert, Grid, Card, Typography, Space, Tag } from 'antd';
+import { Table, Alert, Grid, Card, Typography, Space, Tag } from 'antd';
 import { gLang } from '@common/language';
 import { fetchData } from '@common/axiosConfig';
 import {
@@ -9,6 +9,7 @@ import {
     DollarOutlined,
 } from '@ant-design/icons';
 import { TimeConverter } from '@common/components/TimeConverter';
+import { ResponsiveDrawer } from '@common/components/Overlay';
 
 const { useBreakpoint } = Grid;
 const { Text, Title } = Typography;
@@ -126,7 +127,11 @@ export default function PurchaseLogsModal({ open, onClose, getTitleById, message
                 </Tag>
             );
         }
-        return tags.length > 0 ? <Space size={4} wrap>{tags}</Space> : null;
+        return tags.length > 0 ? (
+            <Space size={4} wrap>
+                {tags}
+            </Space>
+        ) : null;
     };
 
     // 移动端卡片渲染
@@ -182,13 +187,13 @@ export default function PurchaseLogsModal({ open, onClose, getTitleById, message
                 >
                     <Space>
                         <CalendarOutlined style={{ color: 'var(--ant-color-text-secondary)' }} />
-                        <Text type="secondary" style={{ fontSize: 12 }}>
+                        <Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                             <TimeConverter utcTime={record.created_at} />
                         </Text>
                     </Space>
                     <Space>
                         <UserOutlined style={{ color: 'var(--ant-color-text-secondary)' }} />
-                        <Text type="secondary" style={{ fontSize: 12 }}>
+                        <Text type="secondary" style={{ fontSize: 'var(--ec-font-xs)' }}>
                             {record.ecid}
                         </Text>
                     </Space>
@@ -254,7 +259,8 @@ export default function PurchaseLogsModal({ open, onClose, getTitleById, message
     ];
 
     return (
-        <Modal
+        <ResponsiveDrawer
+            size="large"
             title={
                 <div style={{ textAlign: 'center' }}>
                     <Title level={4} style={{ margin: 0 }}>
@@ -263,11 +269,8 @@ export default function PurchaseLogsModal({ open, onClose, getTitleById, message
                 </div>
             }
             open={open}
-            onCancel={onClose}
+            onClose={onClose}
             footer={null}
-            width={screens.md ? 900 : '95%'}
-            destroyOnHidden
-            style={{ top: screens.md ? 50 : 20 }}
         >
             <Alert
                 type="info"
@@ -399,6 +402,6 @@ export default function PurchaseLogsModal({ open, onClose, getTitleById, message
                     </div>
                 </div>
             )}
-        </Modal>
+        </ResponsiveDrawer>
     );
 }

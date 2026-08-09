@@ -1,20 +1,10 @@
 // ...existing code...
 import React, { useState, useEffect } from 'react';
-import {
-    Card,
-    Space,
-    Spin,
-    Typography,
-    Tag,
-    Alert,
-    Modal,
-    InputNumber,
-    message,
-    Button,
-} from 'antd';
+import { App, Card, Space, Spin, Typography, Tag, Alert, InputNumber, Button } from 'antd';
 import { gLang } from '@common/language';
 import { fetchData, submitData } from '@common/axiosConfig';
 import { TimeConverter, convertUTCToFormat } from '@common/components/TimeConverter';
+import { ResponsiveModal } from '@common/components/Overlay';
 interface GiftVipItem {
     id: string;
     vipType: string;
@@ -30,7 +20,7 @@ interface GiftVipTabProps {
     activeTab?: string;
 }
 export const GiftVipTab: React.FC<GiftVipTabProps> = ({ vipList, spinning, ecid, activeTab }) => {
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
     const [giftVipAll, setGiftVipAll] = useState<GiftVipItem[] | undefined>(undefined);
     const [spinningGiftVipAll, setSpinningGiftVipAll] = useState(false);
     useEffect(() => {
@@ -137,7 +127,6 @@ export const GiftVipTab: React.FC<GiftVipTabProps> = ({ vipList, spinning, ecid,
 
     return (
         <>
-            {contextHolder}
             <Spin spinning={spinning || loading || spinningGiftVipAll}>
                 <Space direction="vertical" style={{ width: '100%' }}>
                     {vipGiftCountState && (
@@ -194,7 +183,12 @@ export const GiftVipTab: React.FC<GiftVipTabProps> = ({ vipList, spinning, ecid,
                                             key={item.create_time + '-' + idx}
                                             style={{ marginBottom: 8 }}
                                         >
-                                            <div style={{ fontSize: 13, color: '#888' }}>
+                                            <div
+                                                style={{
+                                                    fontSize: 'var(--ec-font-sm)',
+                                                    color: '#888',
+                                                }}
+                                            >
                                                 <span>
                                                     {gLang('superPanel.vipGift.senderLabel')}{' '}
                                                     <b>{item.from_ecid}</b>{' '}
@@ -259,7 +253,12 @@ export const GiftVipTab: React.FC<GiftVipTabProps> = ({ vipList, spinning, ecid,
                                                     </Tag>
                                                 </div>
                                             )}
-                                            <div style={{ marginTop: 4, fontSize: 13 }}>
+                                            <div
+                                                style={{
+                                                    marginTop: 4,
+                                                    fontSize: 'var(--ec-font-sm)',
+                                                }}
+                                            >
                                                 {gLang('superPanel.vipGift.leftToSend')}:{' '}
                                                 {Object.entries(sendLeftObj).map(([k, v]) => (
                                                     <Tag
@@ -277,7 +276,8 @@ export const GiftVipTab: React.FC<GiftVipTabProps> = ({ vipList, spinning, ecid,
                         </>
                     )}
 
-                    <Modal
+                    <ResponsiveModal
+                        size="compact"
                         title={gLang('superPanel.vipGift.editTitle')}
                         open={editModalOpen}
                         onCancel={() => setEditModalOpen(false)}
@@ -331,7 +331,7 @@ export const GiftVipTab: React.FC<GiftVipTabProps> = ({ vipList, spinning, ecid,
                                 />
                             </label>
                         </div>
-                    </Modal>
+                    </ResponsiveModal>
                 </Space>
             </Spin>
         </>

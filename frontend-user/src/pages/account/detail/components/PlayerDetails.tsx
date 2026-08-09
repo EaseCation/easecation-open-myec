@@ -1,7 +1,8 @@
 // 玩家详细信息组件
 
 import React from 'react';
-import { ConfigProvider, Descriptions, DescriptionsProps } from 'antd';
+import { ConfigProvider, Descriptions } from 'antd';
+import type { DescriptionsProps } from 'antd';
 import { BindPlayerDetailBasic } from '@ecuc/shared/types/player.types';
 import { gLang } from '@common/language';
 import { ltransAdmin, ltransMedia, ltransVip } from '@common/languageTrans';

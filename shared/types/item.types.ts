@@ -40,6 +40,8 @@ export type ProductMode = 'normal' | 'lottery' | 'spin_lottery';
 
 export type PricingMode = 'fixed' | 'market' | 'discriminatory';
 
+export type ProductShopScope = 'creator' | 'feedback_draw';
+
 export type LotteryWinner = {
     openid: string;
     quantity: number;
@@ -111,6 +113,7 @@ export type ProductPricingConfig = MarketPricingConfig | DiscriminatoryPricingCo
 
 export type ProductExtraConfig = {
     product_mode?: ProductMode;
+    shop_scope?: ProductShopScope;
     homepage_featured?: boolean;
     lottery?: LotteryConfig | null;
     spin_lottery?: SpinLotteryConfig | null;
@@ -232,4 +235,19 @@ export interface WeeklyStatsResponse {
         title?: string;
         imgLink?: string;
     } | null;
+}
+
+export interface AllSalesStatsResponse {
+    totalPurchases: number;
+    totalEBalanceSpent: number;
+    productSalesTotal: number;
+    items: Array<{
+        itemId: number;
+        title?: string;
+        quantity: number;
+        totalSpent: number;
+        productSales: number;
+        salesMonthly: number;
+        imgLink?: string;
+    }>;
 }

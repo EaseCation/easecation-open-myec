@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Card, Typography, theme, Tag } from 'antd';
+import { Card, Checkbox, Typography, theme, Tag } from 'antd';
 import { FireOutlined } from '@ant-design/icons';
 import SafeImage from './SafeImage';
 import type { Product } from '@ecuc/shared/types/item.types';
@@ -18,6 +18,11 @@ interface ProductCardProps {
     messageApi: any;
     actions?: React.ReactNode;
     itemIdText?: string;
+    priceText?: string;
+    /** 批量管理模式：展示勾选框，点击卡片切换选中 */
+    selectable?: boolean;
+    selected?: boolean;
+    onSelectChange?: (selected: boolean) => void;
 }
 
 const { Text } = Typography;
@@ -32,6 +37,10 @@ const ProductCard: React.FC<ProductCardProps> = ({
     messageApi,
     actions,
     itemIdText,
+    priceText,
+    selectable = false,
+    selected = false,
+    onSelectChange,
 }) => {
     const { token } = theme.useToken();
     const { getThemeColor, customTheme, isCustomThemeActive } = useTheme();
@@ -95,6 +104,10 @@ const ProductCard: React.FC<ProductCardProps> = ({
             onMouseEnter={() => setIsHover(true)}
             onMouseLeave={() => setIsHover(false)}
             onClick={() => {
+                if (selectable) {
+                    onSelectChange?.(!selected);
+                    return;
+                }
                 if (product.is_vip === 1 && userInfo?.status !== MediaStatus.ExcellentCreator) {
                     messageApi.warning(gLang('shop.VIPWarning'));
                     return;
@@ -116,27 +129,50 @@ const ProductCard: React.FC<ProductCardProps> = ({
                 },
             }}
             style={{
-                transition: 'all 0.2s ease',
+                transition:
+                    'transform var(--motion-duration-fast) var(--motion-ease-standard), border-color var(--motion-duration-fast) var(--motion-ease-standard), box-shadow var(--motion-duration-fast) var(--motion-ease-standard)',
                 position: 'relative',
-                border: `1px solid ${cardBorder}`,
-                borderColor: isHover ? cardHoverBorder : cardBorder,
+                border: `1px solid ${selectable && selected ? token.colorPrimary : cardBorder}`,
+                borderColor:
+                    selectable && selected
+                        ? token.colorPrimary
+                        : isHover
+                          ? cardHoverBorder
+                          : cardBorder,
                 borderRadius: 8,
                 minWidth: screens.xs ? '260px' : 'auto',
                 width: screens.xs ? '100%' : 'auto',
                 boxShadow: isHover ? cardShadow : undefined,
                 transform: isHover ? 'translateY(-1px)' : undefined,
-                willChange: 'transform, box-shadow, border-color',
-                zIndex: isHover ? 1 : 0,
+                zIndex: isHover ? 'var(--ec-z-raised)' : 'var(--ec-z-base)',
                 background: cardBackground,
             }}
         >
+            {selectable ? (
+                <div
+                    style={{
+                        position: 'absolute',
+                        top: 8,
+                        left: 8,
+                        zIndex: 'var(--ec-z-front)',
+                    }}
+                    onClick={e => {
+                        e.stopPropagation();
+                    }}
+                >
+                    <Checkbox
+                        checked={selected}
+                        onChange={e => onSelectChange?.(e.target.checked)}
+                    />
+                </div>
+            ) : null}
             {/* VIP标签和价格 - 悬浮在右上角 */}
             <div
                 style={{
                     position: 'absolute',
                     top: screens.xs ? 6 : 6,
                     right: screens.xs ? 6 : 6,
-                    zIndex: 10,
+                    zIndex: 'var(--ec-z-raised)',
                     pointerEvents: 'none',
                     display: 'flex',
                     alignItems: 'center',
@@ -199,7 +235,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
                         flexShrink: 0,
                     }}
                 >
-                    {Number(product.price || 0)}
+                    {priceText ?? Number(product.price || 0)}
                 </Text>
             </div>
             {/* 自定义操作区域（可选） */}
@@ -209,7 +245,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
                         position: 'absolute',
                         top: 6,
                         right: 6,
-                        zIndex: 11,
+                        zIndex: 'var(--ec-z-front)',
                         display: 'flex',
                         gap: 6,
                     }}
@@ -265,7 +301,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
                             <Text
                                 style={{
                                     marginTop: 4,
-                                    fontSize: 12,
+                                    fontSize: 'var(--ec-font-xs)',
                                     color: descriptionColor,
                                     display: '-webkit-box',
                                     WebkitBoxOrient: 'vertical',
@@ -280,7 +316,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
                                 <Text
                                     style={{
                                         marginTop: 4,
-                                        fontSize: 11,
+                                        fontSize: 'var(--ec-font-xs)',
                                         color: metaColor,
                                         whiteSpace: 'nowrap',
                                         overflow: 'hidden',
@@ -303,11 +339,13 @@ const ProductCard: React.FC<ProductCardProps> = ({
                             alignItems: 'center',
                             gap: 4,
                             color: salesColor,
-                            fontSize: 12,
+                            fontSize: 'var(--ec-font-xs)',
                             userSelect: 'none',
                         }}
                     >
-                        <FireOutlined style={{ fontSize: 12, color: salesIconColor }} />
+                        <FireOutlined
+                            style={{ fontSize: 'var(--ec-font-xs)', color: salesIconColor }}
+                        />
                         <span>{gLang('shop.soldCountLabel', { count: product.sales })}</span>
                     </div>
                 </>
@@ -340,7 +378,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
                         <h4
                             style={{
                                 margin: 0,
-                                fontSize: 15,
+                                fontSize: 'var(--ec-font-md)',
                                 whiteSpace: 'nowrap',
                                 overflow: 'hidden',
                                 textOverflow: 'ellipsis',
@@ -354,7 +392,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
                         <div
                             style={{
                                 margin: '8px 0 0 0',
-                                fontSize: 12,
+                                fontSize: 'var(--ec-font-xs)',
                                 display: 'flex',
                                 flexDirection: 'column',
                                 alignItems: 'flex-start',
@@ -379,7 +417,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
                                     style={{
                                         whiteSpace: 'nowrap',
                                         color: metaColor,
-                                        fontSize: 11,
+                                        fontSize: 'var(--ec-font-xs)',
                                         flexShrink: 0,
                                     }}
                                 >
@@ -395,7 +433,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
                             bottom: 6,
                             background: 'transparent',
                             color: salesColor,
-                            fontSize: 12,
+                            fontSize: 'var(--ec-font-xs)',
                             fontWeight: 400,
                             pointerEvents: 'none',
                             userSelect: 'none',
@@ -406,7 +444,11 @@ const ProductCard: React.FC<ProductCardProps> = ({
                         }}
                     >
                         <FireOutlined
-                            style={{ fontSize: 12, color: salesIconColor, marginRight: 4 }}
+                            style={{
+                                fontSize: 'var(--ec-font-xs)',
+                                color: salesIconColor,
+                                marginRight: 4,
+                            }}
                         />
                         <span>{gLang('shop.soldCountLabel', { count: product.sales })}</span>
                     </div>

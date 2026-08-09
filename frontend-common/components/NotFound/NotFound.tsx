@@ -1,12 +1,11 @@
 import React from 'react';
 import { gLang } from '../../language';
 import { Button, Space, Typography } from 'antd';
-import Wrapper from '../Wrapper/Wrapper';
-import PageTitle from '../PageTitle/PageTitle';
+import { PageShell } from '../PageLayout';
 
 const NotFound = () => {
     return (
-        <Wrapper>
+        <PageShell variant="standard">
             <Space
                 direction="vertical"
                 align="center"
@@ -25,11 +24,13 @@ const NotFound = () => {
                         userSelect: 'none',
                     }}
                 />
-                <PageTitle title={gLang('notFound.title')} />
+                <Typography.Title level={1} style={{ margin: 0, textAlign: 'center' }}>
+                    {gLang('notFound.title')}
+                </Typography.Title>
                 <Typography.Text
                     style={{
                         color: '#7a869a',
-                        fontSize: 20,
+                        fontSize: 'var(--ec-font-lg)',
                         textAlign: 'center',
                         wordBreak: 'break-all',
                     }}
@@ -42,18 +43,18 @@ const NotFound = () => {
                     href="/"
                     style={{
                         marginTop: 24,
-                        borderRadius: 24,
+                        borderRadius: 'var(--ec-radius-lg)',
                         minWidth: 140,
-                        fontSize: 18,
+                        fontSize: 'var(--ec-font-lg)',
                         height: 48,
                         fontWeight: 500,
-                        letterSpacing: 1,
+                        letterSpacing: 0,
                     }}
                 >
                     {gLang('notFound.goHome')}
                 </Button>
             </Space>
-        </Wrapper>
+        </PageShell>
     );
 };
 

@@ -1,15 +1,15 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Col, Modal, Row, Typography } from 'antd';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { App, Alert, Col, ConfigProvider, Row, theme, Typography } from 'antd';
 import {
-    ArrowLeftOutlined,
     CloudOutlined,
     EditOutlined,
     NotificationOutlined,
     UploadOutlined,
 } from '@ant-design/icons';
-import { useLocation, useNavigate } from 'react-router-dom';
-import Wrapper from '@common/components/Wrapper/Wrapper';
+import { useLocation, useNavigate } from 'react-router';
+import { PageHeader, PageShell } from '@common/components/PageLayout';
 import { gLang } from '@common/language';
+import { fetchData } from '@common/axiosConfig';
 import { useTheme } from '@common/contexts/ThemeContext';
 import usePageTitle from '@common/hooks/usePageTitle';
 import TicketForm, {
@@ -19,9 +19,26 @@ import TicketForm, {
 import TicketTypeSelector, {
     getTicketTypeGroups,
     getTicketTypesOnNewTicketPage,
+    SelectableTicketType,
 } from '../ticket-list/components/TicketTypeSelector';
-import styles from '../ticket-list/components/TicketForm.module.css';
+import SpecialTicketForm from '../ticket-list/components/SpecialTicketForm';
+import ticketFormStyles from '../ticket-list/components/TicketForm.module.css';
 import { TicketType } from '@ecuc/shared/types/ticket.types';
+import {
+    getSpecialTicketChannel,
+    SPECIAL_TICKET_UI_COPY,
+} from '@ecuc/shared/constants/special-ticket-channel.constants';
+import { ResponsiveModal } from '@common/components/Overlay';
+
+type SpecialTicketChannelStatus = {
+    activeCount: number;
+    maxActive: number;
+    canSubmit: boolean;
+    blockReason?: 'creator-active-ticket' | 'channel-active-limit';
+    activeTicketTid?: number;
+    reservationEnabled: boolean;
+    reservationExpiresAt?: number;
+};
 
 /** 将误用第二个 ? 连接参数的情况转为标准查询串（如 ?type=ME?event=wechat → ?type=ME&event=wechat） */
 const normalizeSearchForParams = (search: string): string => {
@@ -41,25 +58,26 @@ const TicketTypeSelect: React.FC = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const locationState =
-        (location.state as { preselectedType?: TicketType; fromFeedbackCenter?: boolean } | null) ??
-        null;
+        (location.state as {
+            preselectedType?: SelectableTicketType;
+            fromFeedbackCenter?: boolean;
+        } | null) ?? null;
     const searchParams = new URLSearchParams(normalizeSearchForParams(location.search));
     const { isDark } = useTheme();
     const ticketTypeGroups = useMemo(() => getTicketTypeGroups((key: string) => gLang(key)), []);
-    const selectableTypesOnNewPage = useMemo(
-        () => new Set(getTicketTypesOnNewTicketPage()),
-        []
-    );
-    const [selectedType, setSelectedType] = useState<TicketType | undefined>();
+    const selectableTypesOnNewPage = useMemo(() => new Set(getTicketTypesOnNewTicketPage()), []);
+    const [selectedType, setSelectedType] = useState<SelectableTicketType | undefined>();
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const { modal: channelLimitModal } = App.useApp();
     const [isMediaActivityModalOpen, setIsMediaActivityModalOpen] = useState(false);
-    const [selectedMediaActivityKey, setSelectedMediaActivityKey] =
-        useState<TicketFormInitialMediaActivityKey | undefined>(undefined);
+    const [selectedMediaActivityKey, setSelectedMediaActivityKey] = useState<
+        TicketFormInitialMediaActivityKey | undefined
+    >(undefined);
 
     const rawQueryType = searchParams.get('type');
     const queryType =
-        rawQueryType && selectableTypesOnNewPage.has(rawQueryType as TicketType)
-            ? (rawQueryType as TicketType)
+        rawQueryType && selectableTypesOnNewPage.has(rawQueryType as SelectableTicketType)
+            ? (rawQueryType as SelectableTicketType)
             : null;
     const statePreselect = locationState?.preselectedType;
     const stateType =
@@ -68,48 +86,135 @@ const TicketTypeSelect: React.FC = () => {
 
     const rawEvent = searchParams.get('event')?.trim().toLowerCase();
     const queryMediaEvent: TicketFormInitialMediaEvent | undefined =
-        rawEvent === 'wechat' || rawEvent === 'rednote' || rawEvent === 'other'
+        rawEvent === 'wechat' ||
+        rawEvent === 'rednote' ||
+        rawEvent === 'visual' ||
+        rawEvent === 'other'
             ? rawEvent
             : undefined;
     const queryMediaActivityFromEvent: TicketFormInitialMediaActivityKey | undefined =
         queryMediaEvent === 'wechat'
             ? 'ECNET_LIKE'
-            : queryMediaEvent === 'rednote'
+            : queryMediaEvent === 'rednote' || queryMediaEvent === 'visual'
               ? 'ECXHS_POST'
               : queryMediaEvent === 'other'
                 ? 'OTHER'
                 : undefined;
     const initialMediaEventForForm =
         selectedType === TicketType.MediaEvents && queryMediaEvent ? queryMediaEvent : undefined;
+    const selectedSpecialChannel = getSpecialTicketChannel(selectedType);
     const fromFeedbackCenter =
         locationState?.fromFeedbackCenter === true || searchParams.get('from') === 'feedback';
     const isFeedbackSuggestionEntry =
         fromFeedbackCenter && preselectedType === TicketType.Suggestion;
 
-    useEffect(() => {
-        if (isFeedbackSuggestionEntry) {
-            return;
-        }
-        if (!preselectedType) {
-            return;
-        }
+    const ensureSpecialChannelAvailable = useCallback(
+        async (type: SelectableTicketType): Promise<boolean> => {
+            const channel = getSpecialTicketChannel(type);
+            if (!channel) return true;
 
-        setSelectedType(preselectedType);
-        if (preselectedType === TicketType.MediaEvents) {
-            if (queryMediaActivityFromEvent) {
-                setSelectedMediaActivityKey(queryMediaActivityFromEvent);
-                setIsModalOpen(true);
-                setIsMediaActivityModalOpen(false);
+            try {
+                const status = await fetchData<SpecialTicketChannelStatus>({
+                    url: '/ticket/special-channel-reservation',
+                    method: 'POST',
+                    data: { type: channel.code },
+                });
+                if (!status.canSubmit) {
+                    if (status.blockReason === 'creator-active-ticket') {
+                        channelLimitModal.error({
+                            title: channel.name,
+                            content: SPECIAL_TICKET_UI_COPY.creatorActiveTicketExists,
+                            okText: status.activeTicketTid
+                                ? SPECIAL_TICKET_UI_COPY.continueInActiveTicket
+                                : undefined,
+                            onOk: status.activeTicketTid
+                                ? () => navigate(`/ticket/${status.activeTicketTid}`)
+                                : undefined,
+                        });
+                        return false;
+                    }
+                    const activeTicketText =
+                        status.maxActive === -1
+                            ? SPECIAL_TICKET_UI_COPY.activeTicketCount.replace(
+                                  '{count}',
+                                  String(status.activeCount)
+                              )
+                            : SPECIAL_TICKET_UI_COPY.activeTicketCountWithLimit
+                                  .replace('{count}', String(status.activeCount))
+                                  .replace('{max}', String(status.maxActive));
+                    channelLimitModal.error({
+                        title: channel.name,
+                        content: (
+                            <>
+                                <div>{SPECIAL_TICKET_UI_COPY.activeTicketLimitReached}</div>
+                                <div style={{ marginTop: 8, fontWeight: 600 }}>
+                                    {activeTicketText}
+                                </div>
+                            </>
+                        ),
+                    });
+                    return false;
+                }
+            } catch {
+                // 状态查询失败时不阻止用户尝试；创建接口仍会在服务端原子校验上限。
+            }
+            return true;
+        },
+        [channelLimitModal, navigate]
+    );
+
+    const channelLimitModalHolder = (
+        <ConfigProvider
+            theme={{ algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm }}
+        ></ConfigProvider>
+    );
+
+    useEffect(() => {
+        let disposed = false;
+        const openPreselectedTicket = async () => {
+            if (isFeedbackSuggestionEntry) {
                 return;
             }
-            setIsMediaActivityModalOpen(true);
+            if (!preselectedType) {
+                return;
+            }
+
+            if (!(await ensureSpecialChannelAvailable(preselectedType)) || disposed) {
+                if (!disposed) setSelectedType(undefined);
+                return;
+            }
+
+            setSelectedType(preselectedType);
+            if (preselectedType === TicketType.MediaEvents) {
+                if (queryMediaActivityFromEvent) {
+                    setSelectedMediaActivityKey(queryMediaActivityFromEvent);
+                    setIsModalOpen(true);
+                    setIsMediaActivityModalOpen(false);
+                    return;
+                }
+                setIsMediaActivityModalOpen(true);
+                setIsModalOpen(false);
+                return;
+            }
+            setIsModalOpen(true);
+        };
+        void openPreselectedTicket();
+        return () => {
+            disposed = true;
+        };
+    }, [
+        ensureSpecialChannelAvailable,
+        isFeedbackSuggestionEntry,
+        preselectedType,
+        queryMediaActivityFromEvent,
+    ]);
+
+    const handleTypeSelect = async (type: SelectableTicketType) => {
+        if (!(await ensureSpecialChannelAvailable(type))) {
+            setSelectedType(undefined);
             setIsModalOpen(false);
             return;
         }
-        setIsModalOpen(true);
-    }, [isFeedbackSuggestionEntry, preselectedType, queryMediaActivityFromEvent]);
-
-    const handleTypeSelect = (type: TicketType) => {
         setSelectedType(type);
         if (type === TicketType.MediaEvents) {
             setIsMediaActivityModalOpen(true);
@@ -172,8 +277,8 @@ const TicketTypeSelect: React.FC = () => {
             title: gLang('ticketList.quickInsertListTitle.ECXHS_POST'),
             summary: gLang('ticketList.mediaEventSummary.ECXHS_POST'),
             icon: <EditOutlined />,
-            color: '#F759AB',
-            shadow: 'rgba(247, 89, 171, 0.28)',
+            color: '#FA8C16',
+            shadow: 'rgba(250, 140, 22, 0.28)',
         },
         {
             key: 'CLOUD_MATERIAL',
@@ -195,23 +300,14 @@ const TicketTypeSelect: React.FC = () => {
 
     if (isFeedbackSuggestionEntry) {
         return (
-            <Wrapper>
-                <div
-                    style={{
-                        marginBottom: 16,
-                        opacity: 0,
-                        transform: 'translateY(-10px)',
-                        animation: 'fadeInUp 0.5s ease-in-out forwards',
-                    }}
-                >
-                    <Button
-                        type="link"
-                        icon={<ArrowLeftOutlined />}
-                        onClick={() => navigate('/feedback')}
-                    >
-                        {gLang('ticketList.backToList')}
-                    </Button>
-                </div>
+            <PageShell variant="standard">
+                {channelLimitModalHolder}
+                <PageHeader
+                    variant="section"
+                    title={gLang('ticketList.feedbackSuggestionEntryTitle')}
+                    description={gLang('ticketList.feedbackSuggestionEntryDesc')}
+                    back={{ to: '/feedback', label: gLang('feedback.title') }}
+                />
 
                 <Typography>
                     <Alert
@@ -228,30 +324,23 @@ const TicketTypeSelect: React.FC = () => {
                         hideTypeSelector
                     />
                 </Typography>
-            </Wrapper>
+            </PageShell>
         );
     }
 
     return (
-        <Wrapper>
-            <div
-                style={{
-                    marginBottom: 16,
-                    opacity: 0,
-                    transform: 'translateY(-10px)',
-                    animation: 'fadeInUp 0.5s ease-in-out forwards',
+        <PageShell variant="standard">
+            {channelLimitModalHolder}
+            <PageHeader
+                variant="section"
+                title={gLang('ticketList.heroTitle')}
+                description={gLang('ticketList.heroSubtitle')}
+                back={{
+                    to: fromFeedbackCenter ? '/feedback' : '/ticket',
+                    label: fromFeedbackCenter ? gLang('feedback.title') : gLang('ticketList.title'),
                 }}
-            >
-                <Button
-                    type="link"
-                    icon={<ArrowLeftOutlined />}
-                    onClick={() => navigate(fromFeedbackCenter ? '/feedback' : '/ticket')}
-                >
-                    {gLang('ticketList.backToList')}
-                </Button>
-            </div>
+            />
             <Typography>
-                <div className={styles.ticketLayout}></div>
                 {fromFeedbackCenter && (
                     <Alert
                         type="info"
@@ -263,13 +352,13 @@ const TicketTypeSelect: React.FC = () => {
                 )}
                 <TicketTypeSelector
                     groups={ticketTypeGroups}
-                    isDark={isDark}
                     value={selectedType}
                     onChange={setSelectedType}
                     onTypeSelect={handleTypeSelect}
                 />
             </Typography>
-            <Modal
+            <ResponsiveModal
+                size="standard"
                 title={
                     fromFeedbackCenter && selectedType === TicketType.Suggestion
                         ? gLang('ticketList.feedbackSuggestionEntryAction')
@@ -278,93 +367,74 @@ const TicketTypeSelect: React.FC = () => {
                 open={isModalOpen}
                 onCancel={() => handleModalToggle(false)}
                 footer={null}
-                destroyOnHidden
             >
-                {selectedType && (
-                    <TicketForm
+                {selectedSpecialChannel ? (
+                    <SpecialTicketForm
                         setIsModalOpen={handleModalToggle}
-                        initialType={selectedType}
-                        hideTypeSelector
-                        initialMediaEvent={initialMediaEventForForm}
-                        initialMediaActivityKey={
-                            selectedType === TicketType.MediaEvents
-                                ? selectedMediaActivityKey
-                                : undefined
-                        }
+                        channel={selectedSpecialChannel}
                     />
+                ) : (
+                    selectedType && (
+                        <TicketForm
+                            setIsModalOpen={handleModalToggle}
+                            initialType={selectedType as TicketType}
+                            hideTypeSelector
+                            initialMediaEvent={initialMediaEventForForm}
+                            initialMediaActivityKey={
+                                selectedType === TicketType.MediaEvents
+                                    ? selectedMediaActivityKey
+                                    : undefined
+                            }
+                        />
+                    )
                 )}
-            </Modal>
-            <Modal
+            </ResponsiveModal>
+            <ResponsiveModal
+                size="standard"
                 title={gLang('ticketList.activity')}
                 open={isMediaActivityModalOpen}
                 onCancel={() => handleMediaActivityModalToggle(false)}
                 footer={null}
-                destroyOnHidden
+
+                className={isDark ? 'dark-modal' : ''}
             >
                 <Row gutter={[12, 12]}>
                     {mediaActivityCards.map(item => (
                         <Col key={item.key} xs={24} sm={12}>
-                            <Button
-                                type="text"
-                                block
+                            <button
+                                type="button"
                                 onClick={() => handleMediaActivitySelect(item.key)}
-                                style={{
-                                    height: 'auto',
-                                    borderRadius: 14,
-                                    border: '1px solid rgba(0,0,0,0.08)',
-                                    boxShadow: `0 2px 8px ${item.shadow}`,
-                                    padding: '14px 16px',
-                                    textAlign: 'left',
-                                }}
+                                className={`${ticketFormStyles.mediaCard} ${isDark ? ticketFormStyles.mediaCardDark : ''}`}
+                                style={
+                                    {
+                                        ['--media-accent' as any]: item.color,
+                                        ['--media-shadow' as any]: item.shadow,
+                                    } as React.CSSProperties
+                                }
                             >
                                 <div
+                                    className={ticketFormStyles.mediaCardIcon}
                                     style={{
-                                        display: 'flex',
-                                        gap: 10,
-                                        alignItems: 'flex-start',
+                                        background: item.color,
+                                        boxShadow: `0 4px 12px ${item.shadow}`,
                                     }}
                                 >
-                                    <span
-                                        style={{
-                                            width: 36,
-                                            height: 36,
-                                            borderRadius: 10,
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            color: '#fff',
-                                            background: item.color,
-                                        }}
-                                    >
-                                        {item.icon}
-                                    </span>
-                                    <span>
-                                        <div
-                                            style={{
-                                                fontWeight: 600,
-                                                color: 'rgba(0,0,0,0.88)',
-                                            }}
-                                        >
-                                            {item.title}
-                                        </div>
-                                        <div
-                                            style={{
-                                                marginTop: 6,
-                                                fontSize: 12,
-                                                color: 'rgba(0,0,0,0.55)',
-                                                lineHeight: 1.5,
-                                            }}
-                                        >
-                                            {item.summary}
-                                        </div>
-                                    </span>
+                                    {item.icon}
                                 </div>
-                            </Button>
+                                <div className={ticketFormStyles.mediaCardContent}>
+                                    <div className={ticketFormStyles.mediaCardTitle}>
+                                        {item.title}
+                                    </div>
+                                    <div className={ticketFormStyles.mediaCardDesc}>
+                                        {item.summary}
+                                    </div>
+                                </div>
+                            </button>
                         </Col>
                     ))}
                 </Row>
-            </Modal>
-        </Wrapper>
+            </ResponsiveModal>
+        </PageShell>
     );
 };
 

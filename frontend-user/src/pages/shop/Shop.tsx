@@ -1,21 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-    Alert,
-    Button,
-    Empty,
-    Grid,
-    message,
-    Result,
-    Space,
-    Tag,
-    Typography,
-    theme,
-} from 'antd';
+import { App, Alert, Button, Empty, Grid, Result, Space, Tag, Typography, theme } from 'antd';
 import { ArrowRightOutlined, RightOutlined } from '@ant-design/icons';
 import ProductModal from './components/ProductModal';
 import PurchaseLogsModal from './components/PurchaseLogsModal';
 import { CATEGORY_NAME_MAP } from '@ecuc/shared/constants/shop.constants';
 import type { Product } from '@ecuc/shared/types/item.types';
+import { MEDIA_STATUS_MAP } from '@ecuc/shared/constants/media.constants';
 import { fetchData } from '@common/axiosConfig';
 // search handled inside ProductToolbar
 import { MediaUser, MediaStatus } from '@ecuc/shared/types/media.types';
@@ -24,8 +14,7 @@ import { parseProductJSON, getUniqueCategories } from './shopUtils';
 import ProductCard from './components/ProductCard';
 import ProductToolbar from './components/ProductToolbar';
 import SafeImage from './components/SafeImage';
-import PageTitle from '@common/components/PageTitle/PageTitle';
-import BalanceInfoCard from './components/BalanceInfoCard';
+import { PageHeader, PageShell } from '@common/components/PageLayout';
 import defaultImage from './default-product.png';
 import usePageTitle from '@common/hooks/usePageTitle';
 import { useTheme } from '@common/contexts/ThemeContext';
@@ -34,6 +23,7 @@ import { CUSTOM_THEME_PALETTES } from '@common/themes/customPalettes';
 // removed icon imports; toolbar handles icons internally
 import { MEDIA_SHOP_MAINTENANCE } from '@ecuc/shared/constants/shop.constants';
 import { useAuth } from '@common/contexts/AuthContext';
+import { buildEnterMotionStyle } from '@common/utils/motion';
 
 const { useBreakpoint } = Grid;
 const { Paragraph, Title } = Typography;
@@ -48,7 +38,6 @@ type ShopSection = {
 
 const SPIN_TAB_KEY = '__spin_lottery__';
 
-// 预设颜色数组用于分类标签
 const CATEGORY_COLORS = [
     'magenta',
     'red',
@@ -66,11 +55,11 @@ const CATEGORY_COLORS = [
 export default function Shop() {
     usePageTitle(); // 使用页面标题管理Hook
 
-    const [messageApi, contextHolder] = message.useMessage();
+    const { message: messageApi } = App.useApp();
     const { token } = theme.useToken();
     const screens = useBreakpoint();
-    const isMobile = !!screens.xs;
-    const isTablet = !screens.xs && !!screens.md && !screens.xl;
+    const isMobile = !screens.sm;
+    const isTablet = !!screens.sm && !screens.lg;
     const isDesktopWide = !!screens.xl;
     const [userInfo, setUserInfo] = useState<MediaUser | null>(null);
     const [purchaseVisible, setPurchaseVisible] = useState(false);
@@ -83,7 +72,9 @@ export default function Shop() {
     const [activeCategory, setActiveCategory] = useState<string>('all');
     const [productsLoading, setProductsLoading] = useState(true);
     const [visibleCounts, setVisibleCounts] = useState<Record<string, number>>({});
-    const [mobileExpandedSections, setMobileExpandedSections] = useState<Record<string, boolean>>({});
+    const [mobileExpandedSections, setMobileExpandedSections] = useState<Record<string, boolean>>(
+        {}
+    );
     const catalogRef = useRef<HTMLDivElement | null>(null);
 
     // 购买记录里显示商品名所需映射（兼容后端返回 id/ID、字符串数字等差异）
@@ -102,25 +93,10 @@ export default function Shop() {
     const { getThemeColor, customTheme, isCustomThemeActive } = useTheme();
     const palette = CUSTOM_THEME_PALETTES.blackOrange;
     const isBlackOrangeActive = isCustomThemeActive && customTheme === 'blackOrange';
-    const productSurface = getThemeColor({
-        light: '#ffffff',
-        dark: '#1f1f1f',
-        custom: { blackOrange: palette.surfaceAlt },
-    });
-    const productBorder = getThemeColor({
-        light: '#f0f0f0',
-        dark: '#303030',
-        custom: { blackOrange: palette.border },
-    });
     const emptyColor = getThemeColor({
         light: 'rgba(0, 0, 0, 0.45)',
         dark: 'rgba(255, 255, 255, 0.55)',
         custom: { blackOrange: palette.textSecondary },
-    });
-    const pageBackground = getThemeColor({
-        light: 'linear-gradient(180deg, #f6f7fb 0%, #ffffff 24%, #f8fafc 100%)',
-        dark: 'linear-gradient(180deg, #111111 0%, #151515 100%)',
-        custom: { blackOrange: 'linear-gradient(180deg, #120b05 0%, #1b120a 100%)' },
     });
     const pageTitleColor = getThemeColor({
         light: '#1d1d1f',
@@ -132,19 +108,20 @@ export default function Shop() {
         dark: 'rgba(255, 255, 255, 0.7)',
         custom: { blackOrange: palette.textSecondary },
     });
+    // 分区卡片跟随 surface 标准：实色底 + 细边框，不再使用毛玻璃
     const sectionSurface = getThemeColor({
-        light: 'rgba(255, 255, 255, 0.82)',
-        dark: 'rgba(24, 24, 24, 0.92)',
+        light: '#ffffff',
+        dark: '#1f1f1f',
         custom: { blackOrange: 'rgba(35, 24, 14, 0.92)' },
     });
     const sectionBorder = getThemeColor({
-        light: 'rgba(15, 23, 42, 0.06)',
-        dark: 'rgba(255, 255, 255, 0.08)',
+        light: '#f0f0f0',
+        dark: '#303030',
         custom: { blackOrange: 'rgba(255, 140, 26, 0.16)' },
     });
     const sectionShadow = isBlackOrangeActive
-        ? '0 22px 48px rgba(255, 140, 26, 0.16)'
-        : '0 20px 48px rgba(15, 23, 42, 0.08)';
+        ? '0 8px 24px rgba(255, 140, 26, 0.1)'
+        : '0 2px 8px rgba(15, 23, 42, 0.04)';
     const heroGradient = getThemeColor({
         light: 'linear-gradient(135deg, #0f172a 0%, #1d4ed8 52%, #60a5fa 100%)',
         dark: 'linear-gradient(135deg, #15171d 0%, #1b3d7a 55%, #3c78f0 100%)',
@@ -175,11 +152,8 @@ export default function Shop() {
         p => p === 'authorize.super' || p === 'authorize.normal'
     );
 
-    const [shouldAnimate, setShouldAnimate] = useState(false);
-
     useEffect(() => {
         setProductsLoading(true);
-        setShouldAnimate(false);
         Promise.all([
             fetchData({
                 url: `/media/info`,
@@ -203,8 +177,6 @@ export default function Shop() {
             })
             .finally(() => {
                 setProductsLoading(false);
-                // Trigger animation after loading completes
-                setTimeout(() => setShouldAnimate(true), 50);
             });
     }, [messageApi]);
 
@@ -284,7 +256,7 @@ export default function Shop() {
         }
     }, [filteredProducts, sortKey]);
 
-    // 获取所有商品分类（带颜色）
+    // 保留分类色彩，便于快速区分商品类型。
     const productCategories = useMemo(() => {
         const categories = getUniqueCategories(allProducts);
 
@@ -349,7 +321,9 @@ export default function Shop() {
     );
 
     const heroProducts = useMemo(() => {
-        const featuredCards = productCards.filter(item => item.product.extra_config?.homepage_featured);
+        const featuredCards = productCards.filter(
+            item => item.product.extra_config?.homepage_featured
+        );
         const scoreCard = (item: (typeof productCards)[number]) =>
             Number(item.product.sales ?? 0) +
             (item.product.extra_config?.product_mode === 'lottery' ? 60 : 0) +
@@ -357,9 +331,11 @@ export default function Shop() {
             (item.product.pricing_preview?.mode === 'market' ? 40 : 0) +
             (item.product.pricing_preview?.mode === 'discriminatory' ? 25 : 0) +
             (item.product.is_vip === 1 ? 15 : 0);
-        const sortByScore = (left: (typeof productCards)[number], right: (typeof productCards)[number]) => {
-            const leftScore =
-                scoreCard(left);
+        const sortByScore = (
+            left: (typeof productCards)[number],
+            right: (typeof productCards)[number]
+        ) => {
+            const leftScore = scoreCard(left);
             const rightScore = scoreCard(right);
             return rightScore - leftScore;
         };
@@ -511,7 +487,7 @@ export default function Shop() {
         return gLang('shop.noProductInCategory');
     };
 
-    const renderProduct = (product: Product) => {
+    const renderProduct = (product: Product, fixedHeight?: number) => {
         const productCard = productCards.find(item => item.product === product);
         if (!productCard) return null;
 
@@ -530,6 +506,7 @@ export default function Shop() {
                 gLang={gLang}
                 userInfo={userInfo}
                 messageApi={messageApi}
+                fixedHeight={fixedHeight}
             />
         );
     };
@@ -547,37 +524,32 @@ export default function Shop() {
         return (
             <div
                 key={section.key}
-                style={{
-                    opacity: 0,
-                    transform: 'translateY(12px)',
-                    animation: shouldAnimate
-                        ? `fadeInUp 0.55s ease ${0.18 + sectionIndex * 0.08}s forwards`
-                        : undefined,
-                }}
+                style={buildEnterMotionStyle(sectionIndex + 2, {
+                    staggerVar: 'var(--motion-stagger-relaxed)',
+                })}
             >
                 <div
                     style={{
                         background: sectionSurface,
                         border: `1px solid ${sectionBorder}`,
-                        borderRadius: isMobile ? 24 : 28,
+                        borderRadius: 16,
                         boxShadow: sectionShadow,
-                        backdropFilter: 'blur(20px)',
-                        padding: isMobile ? 18 : 28,
+                        padding: isMobile ? 14 : isTablet ? 18 : 20,
                     }}
                 >
                     <div
                         style={{
                             display: 'flex',
-                            gap: 16,
+                            gap: 12,
                             justifyContent: 'space-between',
                             alignItems: isMobile ? 'flex-start' : 'center',
                             flexDirection: isMobile ? 'column' : 'row',
-                            marginBottom: isMobile ? 16 : 22,
+                            marginBottom: isMobile ? 12 : 14,
                         }}
                     >
                         <div>
                             <Title
-                                level={isMobile ? 4 : 3}
+                                level={4}
                                 style={{
                                     margin: 0,
                                     color: pageTitleColor,
@@ -588,9 +560,10 @@ export default function Shop() {
                             </Title>
                             <Paragraph
                                 style={{
-                                    margin: '8px 0 0',
+                                    margin: '4px 0 0',
                                     color: pageSubtitleColor,
                                     maxWidth: 560,
+                                    fontSize: 'var(--ec-font-sm)',
                                 }}
                             >
                                 {section.subtitle}
@@ -605,13 +578,13 @@ export default function Shop() {
                                         : handleToggleSection(section)
                                 }
                                 icon={
-                                    isMobile
-                                        ? mobileExpanded
-                                            ? undefined
-                                            : <ArrowRightOutlined />
-                                        : desktopExpanded
-                                          ? undefined
-                                          : <ArrowRightOutlined />
+                                    isMobile ? (
+                                        mobileExpanded ? undefined : (
+                                            <ArrowRightOutlined />
+                                        )
+                                    ) : desktopExpanded ? undefined : (
+                                        <ArrowRightOutlined />
+                                    )
                                 }
                                 style={{
                                     color: token.colorPrimary,
@@ -637,7 +610,7 @@ export default function Shop() {
                                       display: 'grid',
                                       gridAutoFlow: 'column',
                                       gridAutoColumns: 'minmax(78vw, 82vw)',
-                                      gap: 14,
+                                      gap: 12,
                                       overflowX: 'auto',
                                       paddingBottom: 8,
                                       scrollSnapType: 'x mandatory',
@@ -648,13 +621,13 @@ export default function Shop() {
                                   ? {
                                         display: 'grid',
                                         gridTemplateColumns: '1fr',
-                                        gap: 14,
+                                        gap: 12,
                                     }
-                                : {
-                                      display: 'grid',
-                                      gridTemplateColumns: `repeat(${desktopColumns}, minmax(0, 1fr))`,
-                                      gap: isTablet ? 16 : 18,
-                                  }
+                                  : {
+                                        display: 'grid',
+                                        gridTemplateColumns: `repeat(${desktopColumns}, minmax(0, 1fr))`,
+                                        gap: isTablet ? 12 : 14,
+                                    }
                         }
                         className={useMobileCarousel ? 'shop-horizontal-scroll' : undefined}
                     >
@@ -663,19 +636,18 @@ export default function Shop() {
                                 key={(product as any).id}
                                 style={useMobileCarousel ? { scrollSnapAlign: 'start' } : undefined}
                             >
-                                {renderProduct(product)}
+                                {renderProduct(product, useMobileCarousel ? 132 : undefined)}
                             </div>
                         ))}
                     </div>
 
                     {showToggle && !desktopExpanded && (
-                        <div style={{ marginTop: 20, display: 'flex', justifyContent: 'center' }}>
+                        <div style={{ marginTop: 14, display: 'flex', justifyContent: 'center' }}>
                             <Button
-                                size="large"
                                 onClick={() => handleToggleSection(section)}
                                 style={{
                                     borderRadius: 999,
-                                    paddingInline: 24,
+                                    paddingInline: 18,
                                     borderColor: sectionBorder,
                                 }}
                             >
@@ -691,8 +663,7 @@ export default function Shop() {
     if (MEDIA_SHOP_MAINTENANCE && !isAdminUser) {
         return (
             <Space direction="vertical" style={{ width: '100%' }}>
-                {contextHolder}
-                <PageTitle title={gLang('shop.title')} />
+                <PageHeader variant="center" title={gLang('shop.title')} />
                 <Result
                     status="warning"
                     title={gLang('shop.maintenance.title')}
@@ -705,379 +676,492 @@ export default function Shop() {
     if (productsLoading) {
         return (
             <Space direction="vertical" style={{ width: '100%' }}>
-                {contextHolder}
                 <div style={{ opacity: 0 }}>
-                    <PageTitle title={gLang('shop.title')} />
+                    <PageHeader variant="center" title={gLang('shop.title')} />
                 </div>
             </Space>
         );
     }
 
     return (
-        <Space
-            direction="vertical"
-            style={{
-                width: '100%',
-                background: pageBackground,
-                borderRadius: 32,
-                padding: isMobile ? 12 : 20,
-            }}
-        >
-            {contextHolder}
+        <PageShell variant="wide">
+            <PageHeader variant="center" title={gLang('shop.title')} />
             <style>
                 {`
-                    @keyframes shopFloat {
-                        0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-                        50% { transform: translate3d(0, -12px, 0) scale(1.02); }
-                    }
-                    @keyframes shopGlow {
-                        0%, 100% { opacity: 0.38; transform: scale(1); }
-                        50% { opacity: 0.62; transform: scale(1.08); }
-                    }
-                    @keyframes shopPulseLine {
-                        0% { transform: translateX(-110%); opacity: 0; }
-                        20% { opacity: 0.32; }
-                        100% { transform: translateX(210%); opacity: 0; }
-                    }
                     .shop-horizontal-scroll::-webkit-scrollbar {
                         display: none;
                     }
                 `}
             </style>
-            <div
-                style={{
-                    opacity: 0,
-                    transform: 'translateY(-10px)',
-                    animation: shouldAnimate ? 'fadeInUp 0.5s ease-in-out forwards' : undefined,
-                }}
-            >
-                <PageTitle title={gLang('shop.title')} />
-            </div>
-
             <Space
                 direction="vertical"
-                size="large"
+                size="middle"
                 style={{ width: '100%', maxWidth: '100%', overflow: 'hidden' }}
             >
-                {userInfo && (
-                    <div
-                        style={{
-                            opacity: 0,
-                            transform: 'translateY(10px)',
-                            animation: shouldAnimate
-                                ? 'fadeInUp 0.5s ease-in-out 0.1s forwards'
-                                : undefined,
-                        }}
-                    >
-                        <BalanceInfoCard
-                            userInfo={userInfo}
-                            screens={screens}
-                            onViewPurchases={() => setPurchaseVisible(true)}
-                        />
-                    </div>
-                )}
-                <div
-                    style={{
-                        opacity: 0,
-                        transform: 'translateY(10px)',
-                        animation: shouldAnimate
-                            ? 'fadeInUp 0.5s ease-in-out 0.12s forwards'
-                            : undefined,
-                    }}
-                >
+                <div style={buildEnterMotionStyle(0)}>
                     <div
                         style={{
                             background: heroGradient,
                             color: '#ffffff',
-                            borderRadius: isMobile ? 28 : 36,
+                            borderRadius: 16,
                             overflow: 'hidden',
                             position: 'relative',
                             boxShadow: isBlackOrangeActive
-                                ? '0 32px 60px rgba(255, 140, 26, 0.2)'
-                                : '0 28px 60px rgba(37, 99, 235, 0.18)',
-                            padding: isMobile ? 20 : 30,
+                                ? '0 16px 40px rgba(255, 140, 26, 0.16)'
+                                : '0 16px 40px rgba(37, 99, 235, 0.14)',
+                            padding: isMobile ? 16 : isTablet ? 18 : 20,
                         }}
                     >
                         <div
                             style={{
-                                position: 'absolute',
-                                inset: 0,
-                                pointerEvents: 'none',
-                                overflow: 'hidden',
-                            }}
-                        >
-                            <div
-                                style={{
-                                    position: 'absolute',
-                                    width: isMobile ? 180 : 280,
-                                    height: isMobile ? 180 : 280,
-                                    borderRadius: '50%',
-                                    background: 'radial-gradient(circle, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 72%)',
-                                    top: isMobile ? -40 : -70,
-                                    right: isMobile ? -30 : -20,
-                                    animation: 'shopGlow 9s ease-in-out infinite',
-                                }}
-                            />
-                            <div
-                                style={{
-                                    position: 'absolute',
-                                    width: isMobile ? 220 : 360,
-                                    height: isMobile ? 220 : 360,
-                                    borderRadius: '50%',
-                                    background: isBlackOrangeActive
-                                        ? 'radial-gradient(circle, rgba(255, 196, 112, 0.18) 0%, rgba(255,255,255,0) 74%)'
-                                        : 'radial-gradient(circle, rgba(125, 211, 252, 0.18) 0%, rgba(255,255,255,0) 74%)',
-                                    bottom: isMobile ? -120 : -180,
-                                    left: isMobile ? -80 : -100,
-                                    animation: 'shopGlow 11s ease-in-out infinite 1.5s',
-                                }}
-                            />
-                            <div
-                                style={{
-                                    position: 'absolute',
-                                    top: 0,
-                                    bottom: 0,
-                                    width: '24%',
-                                    background:
-                                        'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.26) 52%, rgba(255,255,255,0) 100%)',
-                                    transform: 'skewX(-18deg)',
-                                    animation: 'shopPulseLine 6.8s ease-in-out infinite',
-                                    filter: 'blur(8px)',
-                                }}
-                            />
-                        </div>
-                        <div
-                            style={{
-                                display: 'grid',
-                                gridTemplateColumns: isMobile
-                                    ? '1fr'
-                                    : isTablet
-                                      ? '1fr'
-                                      : 'minmax(0, 1.2fr) minmax(320px, 0.8fr)',
-                                gap: isMobile ? 20 : isTablet ? 22 : 28,
-                                alignItems: 'stretch',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: isMobile ? 14 : 16,
                                 position: 'relative',
-                                zIndex: 1,
+                                zIndex: 'var(--ec-z-raised)',
                             }}
                         >
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                                <Tag
-                                    bordered={false}
+                            {userInfo && (
+                                <div
                                     style={{
-                                        alignSelf: 'flex-start',
-                                        borderRadius: 999,
-                                        padding: '6px 12px',
-                                        background: heroPillBackground,
-                                        color: '#ffffff',
-                                        fontSize: 12,
-                                        letterSpacing: '0.08em',
+                                        display: 'flex',
+                                        flexDirection: isMobile ? 'column' : 'row',
+                                        justifyContent: 'space-between',
+                                        alignItems: isMobile ? 'flex-start' : 'flex-end',
+                                        borderBottom: '1px solid rgba(255, 255, 255, 0.12)',
+                                        paddingBottom: isMobile ? 12 : 14,
+                                        marginBottom: 0,
+                                        gap: 12,
                                     }}
                                 >
-                                    {gLang('shop.heroEyebrow')}
-                                </Tag>
-                                <Title
-                                    level={isMobile ? 2 : isTablet ? 2 : 1}
-                                    style={{
-                                        color: '#ffffff',
-                                        margin: 0,
-                                        lineHeight: 1.05,
-                                        letterSpacing: '-0.04em',
-                                        maxWidth: 560,
-                                    }}
-                                >
-                                    {gLang('shop.heroTitle')}
-                                </Title>
-                                <Paragraph
-                                    style={{
-                                        margin: 0,
-                                        color: heroSecondaryText,
-                                        fontSize: isMobile ? 15 : isTablet ? 16 : 17,
-                                        maxWidth: 560,
-                                    }}
-                                >
-                                    {gLang('shop.heroSubtitle')}
-                                </Paragraph>
-                                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                                    <Button
-                                        size="large"
-                                        onClick={() =>
-                                            catalogRef.current?.scrollIntoView({
-                                                behavior: 'smooth',
-                                                block: 'start',
-                                            })
-                                        }
+                                    <div
                                         style={{
-                                            borderRadius: 999,
-                                            paddingInline: 22,
-                                            background: heroButtonBackground,
-                                            color: heroButtonColor,
-                                            border: 'none',
-                                            fontWeight: 600,
+                                            display: 'flex',
+                                            flexDirection: isMobile ? 'column' : 'row',
+                                            alignItems: isMobile ? 'flex-start' : 'center',
+                                            gap: isMobile ? 12 : 20,
                                         }}
                                     >
-                                        {gLang('shop.heroAction')}
-                                    </Button>
+                                        <div>
+                                            <div
+                                                style={{
+                                                    color: heroSecondaryText,
+                                                    fontSize: 'var(--ec-font-sm)',
+                                                    marginBottom: 4,
+                                                    fontWeight: 500,
+                                                }}
+                                            >
+                                                {gLang('shop.EBalanceLabel')}
+                                            </div>
+                                            <div
+                                                style={{
+                                                    fontSize: isMobile ? 32 : 38,
+                                                    fontWeight: 700,
+                                                    lineHeight: 1,
+                                                    letterSpacing: '-0.02em',
+                                                    color: '#ffffff',
+                                                }}
+                                            >
+                                                {userInfo.EBalance ?? 0}
+                                            </div>
+                                        </div>
+                                        {!isMobile && (
+                                            <div
+                                                style={{
+                                                    width: 1,
+                                                    height: 48,
+                                                    background: 'rgba(255, 255, 255, 0.15)',
+                                                }}
+                                            />
+                                        )}
+                                        <div style={{ display: 'flex', gap: 20 }}>
+                                            <div>
+                                                <div
+                                                    style={{
+                                                        color: heroSecondaryText,
+                                                        fontSize: 'var(--ec-font-sm)',
+                                                        marginBottom: 4,
+                                                    }}
+                                                >
+                                                    ECID
+                                                </div>
+                                                <div
+                                                    style={{
+                                                        fontSize: 'var(--ec-font-sm)',
+                                                        fontWeight: 600,
+                                                        color: '#ffffff',
+                                                    }}
+                                                >
+                                                    {userInfo.ECID ?? '---'}
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <div
+                                                    style={{
+                                                        color: heroSecondaryText,
+                                                        fontSize: 'var(--ec-font-sm)',
+                                                        marginBottom: 4,
+                                                    }}
+                                                >
+                                                    {gLang('shop.statusLabel')}
+                                                </div>
+                                                <div
+                                                    style={{
+                                                        fontSize: 'var(--ec-font-sm)',
+                                                        fontWeight: 600,
+                                                        color: '#ffffff',
+                                                    }}
+                                                >
+                                                    {userInfo.status
+                                                        ? MEDIA_STATUS_MAP[userInfo.status]
+                                                        : '---'}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div
+                                        style={{
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            alignItems: isMobile ? 'flex-start' : 'flex-end',
+                                            gap: 8,
+                                        }}
+                                    >
+                                        <Button
+                                            ghost
+                                            shape="round"
+                                            onClick={() => setPurchaseVisible(true)}
+                                            style={{
+                                                borderColor: 'rgba(255, 255, 255, 0.4)',
+                                                color: '#ffffff',
+                                                background: 'rgba(255, 255, 255, 0.08)',
+                                                fontWeight: 600,
+                                            }}
+                                        >
+                                            {gLang('shop.purchaseLogs.title')}
+                                        </Button>
+                                        <div
+                                            style={{
+                                                color: heroSecondaryText,
+                                                fontSize: 'var(--ec-font-xs)',
+                                            }}
+                                        >
+                                            {gLang('shop.subtitle')}
+                                        </div>
+                                    </div>
                                 </div>
-                            </div>
+                            )}
 
                             <div
                                 style={{
                                     display: 'grid',
-                                    gridTemplateColumns:
-                                        heroProducts.length > 1 && !isMobile && !isTablet
-                                            ? 'repeat(2, minmax(0, 1fr))'
-                                            : '1fr',
-                                    gap: 16,
+                                    gridTemplateColumns: isMobile
+                                        ? '1fr'
+                                        : isTablet
+                                          ? '1fr'
+                                          : 'minmax(0, 1.05fr) minmax(340px, 0.95fr)',
+                                    gap: isMobile ? 14 : isTablet ? 16 : 18,
+                                    alignItems: 'stretch',
                                 }}
                             >
-                                {heroProducts.map(hero => (
+                                <div
+                                    style={{
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        justifyContent: 'space-between',
+                                        gap: 12,
+                                    }}
+                                >
                                     <div
-                                        key={(hero.product as any).id}
                                         style={{
-                                            minHeight: isMobile ? 220 : isTablet ? 224 : 260,
-                                            borderRadius: 26,
-                                            padding: 18,
-                                            background: 'rgba(255,255,255,0.14)',
-                                            border: '1px solid rgba(255,255,255,0.16)',
-                                            backdropFilter: 'blur(12px)',
                                             display: 'flex',
                                             flexDirection: 'column',
-                                            justifyContent: 'space-between',
-                                            gap: 16,
-                                            transformOrigin: 'center',
-                                            animation: `shopFloat ${isMobile ? 7.2 : 8.4}s ease-in-out infinite`,
-                                            overflow: 'hidden',
-                                            position: 'relative',
+                                            gap: 10,
                                         }}
                                     >
+                                        <Tag
+                                            bordered={false}
+                                            style={{
+                                                alignSelf: 'flex-start',
+                                                margin: 0,
+                                                borderRadius: 999,
+                                                padding: '4px 10px',
+                                                background: heroPillBackground,
+                                                color: '#ffffff',
+                                                fontSize: 'var(--ec-font-xs)',
+                                                letterSpacing: '0.08em',
+                                            }}
+                                        >
+                                            {gLang('shop.heroEyebrow')}
+                                        </Tag>
+                                        <Title
+                                            level={isMobile ? 3 : 2}
+                                            style={{
+                                                color: '#ffffff',
+                                                margin: 0,
+                                                lineHeight: 1.1,
+                                                letterSpacing: '-0.04em',
+                                                maxWidth: 520,
+                                            }}
+                                        >
+                                            {gLang('shop.heroTitle')}
+                                        </Title>
+                                        <Paragraph
+                                            style={{
+                                                margin: 0,
+                                                color: heroSecondaryText,
+                                                fontSize: isMobile ? 14 : 15,
+                                                maxWidth: 500,
+                                            }}
+                                        >
+                                            {gLang('shop.heroSubtitle')}
+                                        </Paragraph>
+                                    </div>
+                                    <div
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'space-between',
+                                            gap: 12,
+                                            flexWrap: 'wrap',
+                                        }}
+                                    >
+                                        <Button
+                                            size="large"
+                                            onClick={() =>
+                                                catalogRef.current?.scrollIntoView({
+                                                    behavior: 'smooth',
+                                                    block: 'start',
+                                                })
+                                            }
+                                            style={{
+                                                borderRadius: 999,
+                                                paddingInline: 22,
+                                                background: heroButtonBackground,
+                                                color: heroButtonColor,
+                                                border: 'none',
+                                                fontWeight: 600,
+                                            }}
+                                        >
+                                            {gLang('shop.heroAction')}
+                                        </Button>
                                         <div
                                             style={{
-                                                position: 'absolute',
-                                                top: -20,
-                                                right: -10,
-                                                width: isMobile ? 120 : 150,
-                                                height: isMobile ? 120 : 150,
-                                                borderRadius: '50%',
-                                                background:
-                                                    'radial-gradient(circle, rgba(255,255,255,0.26) 0%, rgba(255,255,255,0) 72%)',
-                                                pointerEvents: 'none',
+                                                display: 'flex',
+                                                gap: 10,
+                                                flexWrap: 'wrap',
+                                                color: heroSecondaryText,
+                                                fontSize: 'var(--ec-font-xs)',
                                             }}
-                                        />
-                                        <div>
-                                            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                                                {hero.product.extra_config?.product_mode === 'lottery' && (
-                                                    <Tag color="processing" style={{ margin: 0 }}>
-                                                        {gLang('shop.lotteryTag')}
-                                                    </Tag>
-                                                )}
-                                                {hero.product.extra_config?.product_mode === 'spin_lottery' && (
-                                                    <Tag color="purple" style={{ margin: 0 }}>
-                                                        {gLang('shop.spinLotteryTag')}
-                                                    </Tag>
-                                                )}
-                                                {hero.product.pricing_preview?.mode === 'market' && (
-                                                    <Tag color="volcano" style={{ margin: 0 }}>
-                                                        {gLang('shop.surprisePriceTag')}
-                                                    </Tag>
-                                                )}
-                                                {hero.product.pricing_preview?.mode === 'discriminatory' && (
-                                                    <Tag color="gold" style={{ margin: 0 }}>
-                                                        {gLang('shop.exclusivePriceTag')}
-                                                    </Tag>
-                                                )}
-                                            </div>
+                                        >
+                                            <span>{gLang('shop.heroTagFeatured')}</span>
+                                            <span>·</span>
+                                            <span>{gLang('shop.heroTagDeals')}</span>
+                                            <span>·</span>
+                                            <span>{gLang('shop.heroTagExclusive')}</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div
+                                    style={{
+                                        display: 'grid',
+                                        gridTemplateColumns:
+                                            heroProducts.length > 1 && !isMobile && !isTablet
+                                                ? 'repeat(2, minmax(0, 1fr))'
+                                                : '1fr',
+                                        gap: 12,
+                                    }}
+                                >
+                                    {heroProducts.map(hero => (
+                                        <div
+                                            key={(hero.product as any).id}
+                                            style={{
+                                                minHeight: 0,
+                                                borderRadius: 16,
+                                                padding: 12,
+                                                background: 'rgba(255,255,255,0.14)',
+                                                border: '1px solid rgba(255,255,255,0.16)',
+                                                display: 'flex',
+                                                flexDirection: 'column',
+                                                justifyContent: 'space-between',
+                                                gap: 10,
+                                                overflow: 'hidden',
+                                                position: 'relative',
+                                            }}
+                                        >
                                             <div
                                                 style={{
-                                                    display: 'grid',
-                                                    gridTemplateColumns:
-                                                        isMobile || isTablet
-                                                            ? '1fr'
-                                                            : 'minmax(0, 1fr) 108px',
-                                                    gap: 14,
-                                                    alignItems: 'center',
-                                                    marginTop: 16,
+                                                    position: 'absolute',
+                                                    top: -20,
+                                                    right: -10,
+                                                    width: isMobile ? 120 : 150,
+                                                    height: isMobile ? 120 : 150,
+                                                    borderRadius: '50%',
+                                                    background:
+                                                        'radial-gradient(circle, rgba(255,255,255,0.26) 0%, rgba(255,255,255,0) 72%)',
+                                                    pointerEvents: 'none',
                                                 }}
-                                            >
-                                                <div>
-                                                    <Title
-                                                        level={isMobile ? 4 : isTablet ? 4 : 3}
-                                                        style={{ color: '#ffffff', margin: '0 0 8px' }}
-                                                    >
-                                                        {hero.product.title}
-                                                    </Title>
-                                                    <Paragraph
-                                                        ellipsis={{ rows: isMobile || isTablet ? 2 : 3 }}
-                                                        style={{
-                                                            color: heroSecondaryText,
-                                                            margin: 0,
-                                                            minHeight: isMobile || isTablet ? undefined : 66,
-                                                        }}
-                                                    >
-                                                        {hero.product.detail || gLang('shop.welcomeMessage')}
-                                                    </Paragraph>
+                                            />
+                                            <div>
+                                                <div
+                                                    style={{
+                                                        display: 'flex',
+                                                        gap: 8,
+                                                        flexWrap: 'wrap',
+                                                    }}
+                                                >
+                                                    {hero.product.extra_config?.product_mode ===
+                                                        'lottery' && (
+                                                        <Tag
+                                                            color="processing"
+                                                            style={{ margin: 0 }}
+                                                        >
+                                                            {gLang('shop.lotteryTag')}
+                                                        </Tag>
+                                                    )}
+                                                    {hero.product.extra_config?.product_mode ===
+                                                        'spin_lottery' && (
+                                                        <Tag color="purple" style={{ margin: 0 }}>
+                                                            {gLang('shop.spinLotteryTag')}
+                                                        </Tag>
+                                                    )}
+                                                    {hero.product.pricing_preview?.mode ===
+                                                        'market' && (
+                                                        <Tag color="volcano" style={{ margin: 0 }}>
+                                                            {gLang('shop.surprisePriceTag')}
+                                                        </Tag>
+                                                    )}
+                                                    {hero.product.pricing_preview?.mode ===
+                                                        'discriminatory' && (
+                                                        <Tag color="gold" style={{ margin: 0 }}>
+                                                            {gLang('shop.exclusivePriceTag')}
+                                                        </Tag>
+                                                    )}
                                                 </div>
                                                 <div
                                                     style={{
                                                         display: 'flex',
-                                                        justifyContent:
-                                                            isMobile || isTablet ? 'flex-start' : 'center',
+                                                        flexWrap: 'wrap',
+                                                        justifyContent: 'space-between',
+                                                        gap: 10,
+                                                        alignItems: 'center',
+                                                        marginTop: 8,
                                                     }}
                                                 >
-                                                    <SafeImage
-                                                        src={hero.itemImage}
-                                                        alt={hero.product.title}
+                                                    <div
+                                                        style={{ flex: '1 1 120px', minWidth: 120 }}
+                                                    >
+                                                        <Title
+                                                            level={isMobile ? 4 : isTablet ? 4 : 3}
+                                                            style={{
+                                                                color: '#ffffff',
+                                                                margin: '0 0 4px',
+                                                                wordBreak: 'break-word',
+                                                            }}
+                                                        >
+                                                            {hero.product.title}
+                                                        </Title>
+                                                        <Paragraph
+                                                            ellipsis={{
+                                                                rows: isMobile || isTablet ? 2 : 3,
+                                                            }}
+                                                            style={{
+                                                                color: heroSecondaryText,
+                                                                margin: 0,
+                                                            }}
+                                                        >
+                                                            {hero.product.detail ||
+                                                                gLang('shop.welcomeMessage')}
+                                                        </Paragraph>
+                                                    </div>
+                                                    <div
                                                         style={{
-                                                            width: isMobile ? 88 : isTablet ? 96 : 108,
-                                                            height: isMobile ? 88 : isTablet ? 96 : 108,
-                                                            objectFit: 'contain',
-                                                            borderRadius: 24,
-                                                            background: 'rgba(255,255,255,0.14)',
-                                                            padding: 10,
-                                                            boxShadow: '0 14px 30px rgba(9, 20, 54, 0.18)',
-                                                            backdropFilter: 'blur(8px)',
+                                                            flex: '0 0 auto',
+                                                            display: 'flex',
+                                                            justifyContent:
+                                                                isMobile || isTablet
+                                                                    ? 'flex-start'
+                                                                    : 'center',
                                                         }}
-                                                    />
+                                                    >
+                                                        <SafeImage
+                                                            src={hero.itemImage}
+                                                            alt={hero.product.title}
+                                                            style={{
+                                                                width: isMobile
+                                                                    ? 64
+                                                                    : isTablet
+                                                                      ? 72
+                                                                      : 76,
+                                                                height: isMobile
+                                                                    ? 64
+                                                                    : isTablet
+                                                                      ? 72
+                                                                      : 76,
+                                                                objectFit: 'contain',
+                                                                borderRadius: 16,
+                                                                background:
+                                                                    'rgba(255,255,255,0.14)',
+                                                                padding: 6,
+                                                                boxShadow:
+                                                                    '0 14px 30px rgba(9, 20, 54, 0.18)',
+                                                            }}
+                                                        />
+                                                    </div>
                                                 </div>
                                             </div>
-                                        </div>
 
-                                        <div
-                                            style={{
-                                                display: 'flex',
-                                                justifyContent: 'space-between',
-                                                alignItems: 'center',
-                                                gap: 12,
-                                            }}
-                                        >
-                                            <div>
-                                                <div style={{ color: heroSecondaryText, fontSize: 12 }}>
-                                                    {gLang('shop.currentSurprisePrice')}
-                                                </div>
-                                                <div
-                                                    style={{
-                                                        fontSize: isMobile ? 22 : isTablet ? 24 : 28,
-                                                        fontWeight: 700,
-                                                    }}
-                                                >
-                                                    {Number(hero.product.price ?? 0)}
-                                                </div>
-                                            </div>
-                                            <Button
-                                                type="primary"
-                                                shape="round"
-                                                icon={<RightOutlined />}
-                                                onClick={() =>
-                                                    setSelectedProduct({
-                                                        ...hero.product,
-                                                        imageUrl: hero.itemImage,
-                                                    } as any)
-                                                }
+                                            <div
+                                                style={{
+                                                    display: 'flex',
+                                                    justifyContent: 'space-between',
+                                                    alignItems: 'center',
+                                                    gap: 12,
+                                                }}
                                             >
-                                                {gLang('shop.immediatelyPurchase')}
-                                            </Button>
+                                                <div>
+                                                    <div
+                                                        style={{
+                                                            color: heroSecondaryText,
+                                                            fontSize: 'var(--ec-font-xs)',
+                                                        }}
+                                                    >
+                                                        {hero.product.pricing_preview?.mode ===
+                                                        'market'
+                                                            ? gLang('shop.currentSurprisePrice')
+                                                            : gLang('shop.heroPriceLabel')}
+                                                    </div>
+                                                    <div
+                                                        style={{
+                                                            fontSize: isMobile
+                                                                ? 20
+                                                                : isTablet
+                                                                  ? 22
+                                                                  : 24,
+                                                            fontWeight: 700,
+                                                        }}
+                                                    >
+                                                        {Number(hero.product.price ?? 0)}
+                                                    </div>
+                                                </div>
+                                                <Button
+                                                    type="primary"
+                                                    shape="round"
+                                                    icon={<RightOutlined />}
+                                                    onClick={() =>
+                                                        setSelectedProduct({
+                                                            ...hero.product,
+                                                            imageUrl: hero.itemImage,
+                                                        } as any)
+                                                    }
+                                                >
+                                                    {gLang('shop.immediatelyPurchase')}
+                                                </Button>
+                                            </div>
                                         </div>
-                                    </div>
-                                ))}
+                                    ))}
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1087,41 +1171,28 @@ export default function Shop() {
                     ref={catalogRef}
                     style={{
                         width: '100%',
-                        background: isBlackOrangeActive ? productSurface : sectionSurface,
-                        borderRadius: 28,
-                        border: `1px solid ${isBlackOrangeActive ? productBorder : sectionBorder}`,
-                        padding: isMobile ? 16 : 24,
-                        boxShadow: isBlackOrangeActive
-                            ? '0 18px 44px rgba(255, 140, 26, 0.18)'
-                            : sectionShadow,
-                        transition: 'all 0.3s ease',
                     }}
                 >
                     {userInfo &&
                         userInfo.status !== MediaStatus.ActiveCreator &&
                         userInfo.status !== MediaStatus.ExcellentCreator &&
                         !(
-                            userInfo.status === MediaStatus.PendingReview &&
-                            userInfo.EBalance !== 0
+                            userInfo.status === MediaStatus.PendingReview && userInfo.EBalance !== 0
                         ) && (
                             <Alert
                                 message={gLang('shop.insufficientPermission')}
                                 type="warning"
                                 showIcon
-                                style={{ marginBottom: 16, position: 'relative', zIndex: 1 }}
+                                style={{
+                                    marginBottom: 16,
+                                    position: 'relative',
+                                    zIndex: 'var(--ec-z-raised)',
+                                }}
                             />
                         )}
 
                     <Space direction="vertical" style={{ width: '100%' }} size="large">
-                        <div
-                            style={{
-                                opacity: 0,
-                                transform: 'translateY(10px)',
-                                animation: shouldAnimate
-                                    ? 'fadeInUp 0.5s ease-in-out 0.15s forwards'
-                                    : undefined,
-                            }}
-                        >
+                        <div style={buildEnterMotionStyle(1)}>
                             <ProductToolbar
                                 screens={screens}
                                 gLang={gLang}
@@ -1140,7 +1211,7 @@ export default function Shop() {
                         {displaySections.length > 0 ? (
                             <Space
                                 direction="vertical"
-                                size={isMobile ? 'middle' : 'large'}
+                                size={isMobile ? 'small' : 'middle'}
                                 style={{ width: '100%' }}
                             >
                                 {displaySections.map((section, index) =>
@@ -1150,12 +1221,8 @@ export default function Shop() {
                         ) : (
                             <div
                                 style={{
-                                    padding: '48px 0',
-                                    opacity: 0,
-                                    transform: 'translateY(10px)',
-                                    animation: shouldAnimate
-                                        ? 'fadeInUp 0.5s ease-in-out 0.2s forwards'
-                                        : undefined,
+                                    padding: '32px 0',
+                                    ...buildEnterMotionStyle(2),
                                 }}
                             >
                                 <Empty
@@ -1187,6 +1254,6 @@ export default function Shop() {
                 getTitleById={getTitleById}
                 messageApi={messageApi}
             />
-        </Space>
+        </PageShell>
     );
 }

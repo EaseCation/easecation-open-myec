@@ -7,8 +7,8 @@ import {
     ClockCircleOutlined,
     SwapOutlined,
 } from '@ant-design/icons';
-import { useNavigate } from 'react-router-dom';
-import axiosInstance from '@common/axiosConfig';
+import { useNavigate } from 'react-router';
+import { fetchData } from '@common/axiosConfig';
 import { useTheme } from '@common/contexts/ThemeContext';
 import { FeedbackRecommendationCardDto } from '@ecuc/shared/types/ticket.types';
 import { ltransFeedbackStatusBarColor } from '@common/languageTrans';
@@ -37,11 +37,16 @@ const FeedbackRecommendationCard: React.FC<FeedbackRecommendationCardProps> = ({
         let cancelled = false;
         const fetchRecommendation = async () => {
             try {
-                const res = await axiosInstance.get('/ticket/recommendation', {
-                    params: { sourceTid },
+                const res = await fetchData<{
+                    EPF_code?: number;
+                    card?: FeedbackRecommendationCardDto | null;
+                }>({
+                    url: '/ticket/recommendation',
+                    method: 'GET',
+                    data: { sourceTid },
                 });
-                if (!cancelled && res.data?.EPF_code === 200) {
-                    setCard(res.data.card ?? null);
+                if (!cancelled && res.EPF_code === 200) {
+                    setCard(res.card ?? null);
                 }
             } catch {
                 // 查询失败静默处理
@@ -117,22 +122,24 @@ const FeedbackRecommendationCard: React.FC<FeedbackRecommendationCardProps> = ({
                     }}
                 />
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                    <SwapOutlined style={{ fontSize: 16, color: migratedAccent }} />
-                    <Text strong style={{ fontSize: 15 }}>
+                    <SwapOutlined
+                        style={{ fontSize: 'var(--ec-font-md)', color: migratedAccent }}
+                    />
+                    <Text strong style={{ fontSize: 'var(--ec-font-md)' }}>
                         {gLang('feedback.recommendation.migratedTitle')}
                     </Text>
                 </div>
                 <Paragraph
                     style={{
                         color: getThemeColor({ light: '#666', dark: '#9ca3af' }),
-                        fontSize: 13,
+                        fontSize: 'var(--ec-font-sm)',
                         margin: '0 0 16px 24px',
                     }}
                 >
                     {gLang('feedback.recommendation.migratedDesc')}
                 </Paragraph>
                 <div style={{ marginLeft: 24, marginBottom: 16 }}>
-                    <Text strong style={{ fontSize: 14 }}>
+                    <Text strong style={{ fontSize: 'var(--ec-font-sm)' }}>
                         {feedbackTitle}
                     </Text>
                 </div>
@@ -186,13 +193,19 @@ const FeedbackRecommendationCard: React.FC<FeedbackRecommendationCardProps> = ({
 
             {/* 标题区 */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                <BulbOutlined style={{ fontSize: 16, color: accentColor }} />
-                <Text strong style={{ fontSize: 15 }}>
+                <BulbOutlined style={{ fontSize: 'var(--ec-font-md)', color: accentColor }} />
+                <Text strong style={{ fontSize: 'var(--ec-font-md)' }}>
                     {gLang('feedback.recommendation.cardTitle')}
                 </Text>
             </div>
 
-            <Paragraph style={{ color: subtitleColor, fontSize: 13, margin: '0 0 16px 24px' }}>
+            <Paragraph
+                style={{
+                    color: subtitleColor,
+                    fontSize: 'var(--ec-font-sm)',
+                    margin: '0 0 16px 24px',
+                }}
+            >
                 {gLang('feedback.recommendation.cardSubtitle')}
             </Paragraph>
 
@@ -205,7 +218,8 @@ const FeedbackRecommendationCard: React.FC<FeedbackRecommendationCardProps> = ({
                     marginBottom: 16,
                     border: `1px solid ${getThemeColor({ light: '#e5e7eb', dark: '#374151' })}`,
                     cursor: 'pointer',
-                    transition: 'box-shadow 0.2s ease, transform 0.2s ease',
+                    transition:
+                        'box-shadow var(--motion-duration-fast) var(--motion-ease-standard), transform var(--motion-duration-fast) var(--motion-ease-standard)',
                     overflow: 'hidden',
                 }}
                 onClick={handleView}
@@ -241,7 +255,7 @@ const FeedbackRecommendationCard: React.FC<FeedbackRecommendationCardProps> = ({
                                 flexWrap: 'wrap',
                             }}
                         >
-                            <Text strong style={{ fontSize: 15, lineHeight: 1.5 }}>
+                            <Text strong style={{ fontSize: 'var(--ec-font-md)', lineHeight: 1.5 }}>
                                 {feedbackTitle}
                             </Text>
                             <FeedbackTagGroup
@@ -264,7 +278,7 @@ const FeedbackRecommendationCard: React.FC<FeedbackRecommendationCardProps> = ({
                                 flexWrap: 'wrap',
                             }}
                         >
-                            <Space size="small" style={{ fontSize: 12 }}>
+                            <Space size="small" style={{ fontSize: 'var(--ec-font-xs)' }}>
                                 <Text type="secondary">
                                     <MessageOutlined style={{ marginRight: 4 }} />
                                     {gLang('feedback.recommendation.repliesCount').replace(
@@ -287,7 +301,7 @@ const FeedbackRecommendationCard: React.FC<FeedbackRecommendationCardProps> = ({
                                     marginLeft: 'auto',
                                     padding: '1px 8px',
                                     borderRadius: 10,
-                                    fontSize: 11,
+                                    fontSize: 'var(--ec-font-xs)',
                                     background: getThemeColor({
                                         light: '#f0f5ff',
                                         dark: '#1e3a5f',
@@ -319,7 +333,7 @@ const FeedbackRecommendationCard: React.FC<FeedbackRecommendationCardProps> = ({
                         <div style={{ marginBottom: 12 }}>
                             <Text
                                 style={{
-                                    fontSize: 12,
+                                    fontSize: 'var(--ec-font-xs)',
                                     color: getThemeColor({ light: '#d48806', dark: '#d97706' }),
                                 }}
                             >
@@ -353,7 +367,7 @@ const FeedbackRecommendationCard: React.FC<FeedbackRecommendationCardProps> = ({
                 </Button>
             </div>
             <div style={{ marginTop: 8 }}>
-                <Text style={{ fontSize: 12, color: metaColor }}>
+                <Text style={{ fontSize: 'var(--ec-font-xs)', color: metaColor }}>
                     {gLang('feedback.recommendation.openOnlyHint')}
                 </Text>
             </div>

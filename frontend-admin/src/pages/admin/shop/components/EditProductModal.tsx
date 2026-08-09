@@ -41,6 +41,9 @@ interface EditProductModalProps {
     readonly onDelete?: () => void;
     readonly onDrawLottery?: () => void;
     readonly spinRewardProductOptions?: SpinRewardProductOption[];
+    readonly priceLabelKey?: string;
+    readonly spinLotteryHintKey?: string;
+    readonly feedbackSeedMode?: boolean;
 }
 
 export default function EditProductModal({
@@ -53,6 +56,9 @@ export default function EditProductModal({
     onDelete: _onDelete,
     onDrawLottery,
     spinRewardProductOptions = [],
+    priceLabelKey,
+    spinLotteryHintKey,
+    feedbackSeedMode = false,
 }: EditProductModalProps) {
     return (
         <ProductFormModal
@@ -69,6 +75,9 @@ export default function EditProductModal({
             onDelete={_onDelete}
             onDrawLottery={onDrawLottery}
             spinRewardProductOptions={spinRewardProductOptions}
+            priceLabelKey={priceLabelKey}
+            spinLotteryHintKey={spinLotteryHintKey}
+            feedbackSeedMode={feedbackSeedMode}
             previewCategory={(() => {
                 try {
                     const parsed = product?.json ? JSON.parse(product.json) : null;

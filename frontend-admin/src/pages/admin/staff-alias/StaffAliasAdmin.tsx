@@ -1,10 +1,15 @@
 import StaffAliasAdminPublic from './StaffAliasAdmin.public';
+import { AdminPage } from '@common/components/PageLayout';
+import { gLang } from '@common/language';
 
-const privateModules = import.meta.glob('./StaffAliasAdmin.private.tsx', { eager: true }) as Record<
-    string,
-    { default?: typeof StaffAliasAdminPublic }
->;
-
-const StaffAliasAdmin = Object.values(privateModules)[0]?.default ?? StaffAliasAdminPublic;
+const StaffAliasAdmin = () => (
+    <AdminPage
+        variant="wide"
+        title={gLang('staffAlias.title')}
+        description={gLang('staffAlias.intro')}
+    >
+        <StaffAliasAdminPublic />
+    </AdminPage>
+);
 
 export default StaffAliasAdmin;

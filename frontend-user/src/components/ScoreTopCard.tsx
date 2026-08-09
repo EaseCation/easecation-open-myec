@@ -12,6 +12,7 @@ import {
 import { gLang } from '@common/language';
 import { useTheme } from '@common/contexts/ThemeContext';
 import { CUSTOM_THEME_PALETTES } from '@common/themes/customPalettes';
+import { getScoreTopGameLabel, getScoreTopTypeLabel } from '../utils/scoreTopLabels';
 
 type ScoreTopCardProps = {
     game: string;
@@ -20,45 +21,6 @@ type ScoreTopCardProps = {
     pc: boolean;
     data: PublicScoreTopEntry[];
 };
-
-function getScoreTypeString(game: string, scoreType: string): string {
-    switch (scoreType) {
-        case 'BED':
-            return gLang('scoreTop.scoreTypeBed');
-        case 'DESTROY':
-            return gLang('scoreTop.scoreTypeDestroy');
-        case 'CRYSTAL':
-            return gLang('scoreTop.scoreTypeCrystal');
-        case 'KILL':
-            return game === 'fb'
-                ? gLang('scoreTop.scoreTypeScore')
-                : gLang('scoreTop.scoreTypeKill');
-        case 'DEATH':
-            return gLang('scoreTop.scoreTypeDeath');
-        case 'SCORE':
-            return gLang('scoreTop.scoreTypePoints');
-        case 'TIME':
-            return gLang('scoreTop.scoreTypeTime');
-        case 'WIN':
-            return gLang('scoreTop.scoreTypeWin');
-        case 'HERO_KILL':
-            return gLang('scoreTop.scoreTypeHeroKill');
-        case 'KILLER_KILL':
-            return gLang('scoreTop.scoreTypeKillerKill');
-        case 'FINAL_KILL':
-            return gLang('scoreTop.scoreTypeFinalKill');
-        case 'HOME_KILL':
-            return gLang('scoreTop.scoreTypeHomeKill');
-        case 'WITHER':
-            return gLang('scoreTop.scoreTypeWither');
-        case 'BAIGE':
-            return gLang('scoreTop.scoreTypeBaige');
-        case 'YANCONG':
-            return gLang('scoreTop.scoreTypeYancong');
-        default:
-            return scoreType;
-    }
-}
 
 const ScoreTopCard: React.FC<ScoreTopCardProps> = ({ game, type, deadlineType, pc, data }) => {
     const { getThemeColor, customTheme, isCustomThemeActive } = useTheme();
@@ -144,9 +106,7 @@ const ScoreTopCard: React.FC<ScoreTopCardProps> = ({ game, type, deadlineType, p
 
     return (
         <Card
-            title={`${
-                gLang(`game.${game}`) === `game.${game}` ? game : gLang(`game.${game}`)
-            } · ${getScoreTypeString(game, type)}`}
+            title={`${getScoreTopGameLabel(game)} · ${getScoreTopTypeLabel(game, type)}`}
             variant="outlined"
             extra={
                 <Space size="small">

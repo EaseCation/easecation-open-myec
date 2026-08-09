@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { App, ConfigProvider, message, theme } from 'antd';
+import { App, ConfigProvider, theme } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import type { ReactNode } from 'react';
 import { setGlobalMessageApi } from '../utils/messageApiHolder';
@@ -11,14 +11,19 @@ interface Props {
     children: ReactNode;
 }
 
-// 提供全局 messageApi，并渲染 contextHolder 以启用动态主题能力
-const MessageProvider: React.FC<Props> = ({ children }) => {
-    const { isDark, customTheme, isCustomThemeActive } = useTheme();
-    const [messageApi, contextHolder] = message.useMessage();
+const MessageBridge: React.FC<Props> = ({ children }) => {
+    const { message: messageApi } = App.useApp();
 
     useEffect(() => {
         setGlobalMessageApi(messageApi);
     }, [messageApi]);
+
+    return children;
+};
+
+// ConfigProvider 和 App 是所有命令式反馈的唯一上下文来源。
+const MessageProvider: React.FC<Props> = ({ children }) => {
+    const { isDark, customTheme, isCustomThemeActive } = useTheme();
 
     const themeConfig = useMemo(() => {
         const palette = getCustomThemePalette(isCustomThemeActive ? customTheme : null);
@@ -29,10 +34,22 @@ const MessageProvider: React.FC<Props> = ({ children }) => {
 
         const baseConfig = {
             algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
+            token: {
+                borderRadius: 8,
+                borderRadiusLG: 12,
+                borderRadiusSM: 4,
+                // 与 --ec-font-sans 对齐，避免中文回落到宋体
+                fontFamily:
+                    "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', 'Source Han Sans SC', 'HarmonyOS Sans SC', 'MiSans', 'Helvetica Neue', Arial, sans-serif",
+            },
             components: {
                 Layout: {
                     headerPadding: '0 17px',
                     headerBg: isDark ? greyDark[0] : '#ffffff',
+                },
+                Modal: {
+                    titleFontSize: 16,
+                    titleLineHeight: 1.5,
                 },
             },
         } as const;
@@ -44,6 +61,7 @@ const MessageProvider: React.FC<Props> = ({ children }) => {
         return {
             ...baseConfig,
             token: {
+                ...baseConfig.token,
                 colorPrimary: accent,
                 colorPrimaryBg: accent,
                 colorPrimaryHover: accentHover,
@@ -72,8 +90,7 @@ const MessageProvider: React.FC<Props> = ({ children }) => {
     return (
         <ConfigProvider theme={themeConfig} locale={zhCN}>
             <App>
-                {contextHolder}
-                {children}
+                <MessageBridge>{children}</MessageBridge>
             </App>
         </ConfigProvider>
     );

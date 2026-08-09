@@ -1,7 +1,8 @@
 // 页面标题管理Hook
 import { useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 import { gLang } from '../language';
+import { resolvePageTitle } from '../utils/pageTitle.utils';
 
 /**
  * 页面标题管理Hook
@@ -12,18 +13,7 @@ export const usePageTitle = (customTitle?: string) => {
     const location = useLocation();
 
     useEffect(() => {
-        let title = gLang('pageTitle.userCenter');
-
-        if (customTitle) {
-            title = customTitle;
-        } else {
-            const pageTitle = gLang(`pageTitle.${location.pathname}`);
-            if (pageTitle && pageTitle !== `pageTitle.${location.pathname}`) {
-                title = gLang('pageTitle.userCenterSuffix', { pageTitle });
-            }
-        }
-
-        document.title = title;
+        document.title = resolvePageTitle(location.pathname, customTitle);
 
         return () => {
             document.title = gLang('pageTitle.userCenter');

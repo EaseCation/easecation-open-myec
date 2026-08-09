@@ -1,0 +1,136 @@
+.typeSelector {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ec-space-6);
+    margin-top: var(--ec-space-2);
+}
+
+.typeGroup {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ec-space-3);
+}
+
+.typeGroupHeader {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ec-space-1);
+}
+
+.typeGroupTitle {
+    margin: 0;
+    color: var(--ec-text-primary);
+    font-size: var(--ec-font-lg);
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.typeGroupDesc {
+    margin: 0;
+    color: var(--ec-text-muted);
+    font-size: var(--ec-font-sm);
+    line-height: 1.6;
+}
+
+.typeGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: var(--ec-space-4);
+}
+
+.typeCard {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    min-height: 160px;
+    padding: 18px 18px 20px;
+    border: 1px solid var(--ec-entry-card-border);
+    border-radius: var(--ec-radius-lg);
+    background: var(--ec-entry-card-surface);
+    box-shadow: var(--ec-shadow-card);
+    color: var(--ec-entry-card-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+        background-color var(--motion-duration-normal) var(--motion-ease-standard),
+        border-color var(--motion-duration-normal) var(--motion-ease-standard),
+        box-shadow var(--motion-duration-normal) var(--motion-ease-standard),
+        transform var(--motion-duration-normal) var(--motion-ease-standard);
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.typeCard:hover {
+    border-color: color-mix(in srgb, var(--ticket-accent) 45%, var(--ec-entry-card-border));
+    background: var(--ec-entry-card-hover);
+    box-shadow: var(--ec-shadow-card-hover);
+    transform: translateY(-2px);
+}
+
+.typeCard:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--ticket-accent) 32%, transparent);
+    outline-offset: 3px;
+}
+
+.typeCardSelected {
+    border-color: var(--ticket-accent);
+    box-shadow: 0 8px 20px var(--ticket-shadow);
+    transform: translateY(-2px);
+}
+
+.typeIcon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 46px;
+    height: 46px;
+    margin-bottom: 14px;
+    border-radius: var(--ec-radius-lg);
+    background: color-mix(in srgb, var(--ticket-accent) 16%, transparent);
+    color: var(--ticket-accent);
+    font-size: var(--ec-font-lg);
+}
+
+.typeName {
+    overflow-wrap: anywhere;
+    color: var(--ec-entry-card-text);
+    font-size: var(--ec-font-md);
+    font-weight: 600;
+}
+
+.typeDesc {
+    display: -webkit-box;
+    margin-top: var(--ec-space-2);
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow-wrap: anywhere;
+    color: var(--ec-entry-card-description);
+    font-size: var(--ec-font-xs);
+    line-height: 1.6;
+}
+
+@media (max-width: 767px) {
+    .typeGrid {
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    }
+
+    .typeCard {
+        min-height: 150px;
+        padding: 16px 16px 18px;
+    }
+}
+
+@media (max-width: 575px) {
+    .typeSelector {
+        gap: var(--ec-space-5);
+    }
+
+    .typeGroupDesc {
+        font-size: var(--ec-font-xs);
+    }
+}

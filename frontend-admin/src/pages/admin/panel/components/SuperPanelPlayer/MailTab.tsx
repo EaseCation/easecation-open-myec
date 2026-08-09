@@ -11,33 +11,48 @@ interface MailTabProps {
     onDeleteMail?: (idmail: number) => Promise<void>;
 }
 
-export const MailTab: React.FC<MailTabProps> = ({ playerMailHistory, spinningMail, onDeleteMail }) => (
+export const MailTab: React.FC<MailTabProps> = ({
+    playerMailHistory,
+    spinningMail,
+    onDeleteMail,
+}) => (
     <Spin spinning={spinningMail}>
         <Space orientation="vertical" style={{ width: '100%' }}>
             <Title level={5}>{gLang('superPanel.title.mail')}</Title>
             {playerMailHistory?.map(mail => (
-                <Card
-                    key={mail.idmail}
-                    extra={
-                        !mail.readtime && onDeleteMail ? (
+                <Card key={mail.idmail}>
+                    <div
+                        style={{
+                            display: 'flex',
+                            alignItems: 'flex-start',
+                            justifyContent: 'space-between',
+                            gap: 'var(--ec-space-2)',
+                        }}
+                    >
+                        <Text disabled style={{ minWidth: 0 }}>
+                            #{mail.idmail} @{' '}
+                            {mail.readtime
+                                ? convertUTCToFormat(mail.readtime)
+                                : gLang('admin.mailUnread')}
+                        </Text>
+                        {!mail.readtime && onDeleteMail && (
                             <Popconfirm
                                 title={gLang('admin.deleteMailConfirm')}
                                 onConfirm={() => onDeleteMail(mail.idmail)}
                                 okText={gLang('admin.banYes')}
                                 cancelText={gLang('admin.banNo')}
                             >
-                                <Button size="small" danger>{gLang('admin.deleteMail')}</Button>
+                                <Button size="small" danger>
+                                    {gLang('admin.deleteMail')}
+                                </Button>
                             </Popconfirm>
-                        ) : null
-                    }
-                >
-                    <Text disabled>
-                        #{mail.idmail} @{' '}
-                        {mail.readtime
-                            ? convertUTCToFormat(mail.readtime)
-                            : gLang('admin.mailUnread')}
-                    </Text>
-                    <Descriptions size="small" column={{ xs: 1, sm: 2 }} style={{ marginTop: 8 }}>
+                        )}
+                    </div>
+                    <Descriptions
+                        size="small"
+                        column={{ xs: 1, sm: 2 }}
+                        style={{ marginTop: 'var(--ec-space-2)' }}
+                    >
                         <Descriptions.Item label={gLang('superPanel.item.sender')}>
                             {mail.addresser}
                         </Descriptions.Item>

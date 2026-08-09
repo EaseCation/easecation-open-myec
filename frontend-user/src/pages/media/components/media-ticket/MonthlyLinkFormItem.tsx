@@ -1,3 +1,4 @@
+// E点申请：作品链接（支持 B 站 / 抖音短链与分享文案解析预览）
 import { fetchData } from '../../../../axiosConfig';
 import React, { useContext } from 'react';
 import { Form, Input } from 'antd';
@@ -6,6 +7,12 @@ import MonthlyLinkVideoModal from './MonthlyLinkVideoModal';
 import { FormContext } from 'antd/lib/form/context';
 import { Rule } from 'antd/es/form';
 import { MediaPlatform } from '@ecuc/shared/types/media.types';
+import {
+    extractDouyinAwemeId,
+    extractDouyinUrlFromText,
+    isBilibiliVideoUrl,
+    isDouyinVideoUrl,
+} from '@common/utils/mediaVideoLink';
 
 interface MonthlyLinkFormItemProps {
     name?: string;
@@ -19,8 +26,15 @@ const defaultRules: Rule[] = [
         message: gLang('required'),
     },
     {
-        pattern: /^(http|https):\/\//,
-        message: gLang('mediaList.linkReq'),
+        validator: async (_, value) => {
+            const text = String(value || '').trim();
+            if (!text) return;
+            // 允许抖音分享文案（短链夹在乱码中）
+            if (extractDouyinUrlFromText(text) || /^(http|https):\/\//.test(text)) {
+                return;
+            }
+            throw new Error(gLang('mediaList.linkReq'));
+        },
     },
 ];
 
@@ -33,32 +47,53 @@ const MonthlyLinkFormItem: React.FC<MonthlyLinkFormItemProps> = ({
     const form = formContext?.form;
 
     const [bv, setBv] = React.useState<string | null>(null);
+    const [awemeId, setAwemeId] = React.useState<string | null>(null);
     const [modalOpen, setModalOpen] = React.useState(false);
     const [inputValue, setInputValue] = React.useState<string>('');
 
     const handleBlur = async (e: React.FocusEvent<HTMLInputElement>) => {
-        if (
-            !defaultRules.every(rule => {
-                if (typeof rule === 'object') {
-                    if ('required' in rule && rule.required && !e.target.value) return false;
-                    if ('pattern' in rule && rule.pattern && !rule.pattern.test(e.target.value))
-                        return false;
-                }
-                return true;
-            })
-        ) {
+        const value = e.target.value;
+        if (!value?.trim()) {
             return;
         }
-        const value = e.target.value;
-        if (value.includes('b23.tv') || value.includes('www.bilibili.com/video')) {
+        // 自定义校验：允许分享文案
+        const hasHttp = /^(http|https):\/\//.test(value.trim());
+        const douyinFromText = extractDouyinUrlFromText(value);
+        if (!hasHttp && !douyinFromText) {
+            return;
+        }
+
+        if (isBilibiliVideoUrl(value)) {
             const { longUrl, bv: bvValue } = await convertB23LinkWithBV(value);
             if (longUrl) {
                 setInputValue(longUrl);
                 form?.setFieldsValue({ [name]: longUrl });
             }
             setBv(bvValue || null);
+            setAwemeId(null);
+        } else if (isDouyinVideoUrl(value) || douyinFromText) {
+            // 支持分享文案：先抽出短链再解析
+            const cleaned = douyinFromText || value.trim();
+            if (cleaned !== value.trim()) {
+                setInputValue(cleaned);
+                form?.setFieldsValue({ [name]: cleaned });
+            }
+            const directId = extractDouyinAwemeId(cleaned);
+            if (directId) {
+                setAwemeId(directId);
+                setBv(null);
+                return;
+            }
+            const { longUrl, awemeId: resolvedId } = await convertDouyinLink(cleaned);
+            if (longUrl) {
+                setInputValue(longUrl);
+                form?.setFieldsValue({ [name]: longUrl });
+            }
+            setAwemeId(resolvedId || null);
+            setBv(null);
         } else {
             setBv(null);
+            setAwemeId(null);
         }
     };
 
@@ -68,16 +103,12 @@ const MonthlyLinkFormItem: React.FC<MonthlyLinkFormItemProps> = ({
         form?.setFieldsValue({ [name]: value });
     };
 
-    React.useEffect(() => {
-        if (form && bv) {
-            form.setFieldsValue({ [name]: bv });
-        }
-    }, [bv, form, name]);
-
     const isWeixinVideo = platform === MediaPlatform.Wechat;
 
     const computedRules: Rule[] =
         rules || (isWeixinVideo ? [{ required: true, message: gLang('required') }] : defaultRules);
+
+    const canPreview = Boolean(bv || awemeId);
 
     return (
         <>
@@ -93,7 +124,7 @@ const MonthlyLinkFormItem: React.FC<MonthlyLinkFormItemProps> = ({
             >
                 <div style={{ display: 'flex', alignItems: 'center' }}>
                     <Input value={inputValue} onChange={handleChange} onBlur={handleBlur} />
-                    {bv && (
+                    {canPreview && (
                         <span
                             style={{ marginLeft: 8, cursor: 'pointer' }}
                             onClick={() => setModalOpen(true)}
@@ -105,9 +136,10 @@ const MonthlyLinkFormItem: React.FC<MonthlyLinkFormItemProps> = ({
                     )}
                 </div>
             </Form.Item>
-            {bv && (
+            {canPreview && (
                 <MonthlyLinkVideoModal
                     bv={bv}
+                    awemeId={awemeId}
                     open={modalOpen}
                     onCancel={() => setModalOpen(false)}
                 />
@@ -138,6 +170,34 @@ const convertB23LinkWithBV = async (
         return { longUrl: resultUrl, bv: bv };
     } catch {
         return { longUrl: shortUrl, bv: null };
+    }
+};
+
+const convertDouyinLink = async (
+    rawUrl: string
+): Promise<{ longUrl: string; awemeId: string | null }> => {
+    try {
+        let resultUrl = rawUrl;
+        let awemeId: string | null = null;
+        await fetchData({
+            url: '/proxy/douyin/convert-link',
+            method: 'GET',
+            data: {
+                url: rawUrl,
+                ua: navigator.userAgent,
+            },
+            setData: (data: any) => {
+                if (data && data.url) {
+                    resultUrl = data.url;
+                }
+                if (data && data.awemeId) {
+                    awemeId = data.awemeId;
+                }
+            },
+        });
+        return { longUrl: resultUrl, awemeId };
+    } catch {
+        return { longUrl: rawUrl, awemeId: extractDouyinAwemeId(rawUrl) };
     }
 };
 

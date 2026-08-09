@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Badge, Grid, Modal, Segmented, Space, message } from 'antd';
+import { App, Badge, Grid, Segmented, Space } from 'antd';
 import { fetchData, submitData } from '@common/axiosConfig';
 import { gLang } from '@common/language';
 import { FeedbackTagSummary, sortByProgressOrder } from '@ecuc/shared/types/ticket.types';
@@ -36,8 +36,8 @@ const FeedbackProgressSelect: React.FC<FeedbackProgressSelectProps> = ({
     const isCompact = !screens.md;
     const [options, setOptions] = useState<FeedbackTagSummary[]>([]);
     const [loading, setLoading] = useState(false);
-    const [messageApi, contextHolder] = message.useMessage();
-    const [modal, modalContextHolder] = Modal.useModal();
+    const { message: messageApi } = App.useApp();
+    const { modal } = App.useApp();
 
     useEffect(() => {
         fetchData({
@@ -80,7 +80,7 @@ const FeedbackProgressSelect: React.FC<FeedbackProgressSelectProps> = ({
 
     const resolveTag = useCallback(
         (newTagId: number | null): FeedbackTagSummary | null =>
-            newTagId ? options.find(o => o.id === newTagId) ?? null : null,
+            newTagId ? (options.find(o => o.id === newTagId) ?? null) : null,
         [options]
     );
 
@@ -135,8 +135,6 @@ const FeedbackProgressSelect: React.FC<FeedbackProgressSelectProps> = ({
 
     return (
         <>
-            {contextHolder}
-            {modalContextHolder}
             <div style={{ maxWidth: '100%', overflowX: 'auto' }}>
                 <Segmented
                     options={segmentedOptions}
