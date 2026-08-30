@@ -1,4 +1,4 @@
-# EaseCation Open User Center
+# MyEC
 
 [![License](https://img.shields.io/badge/License-AGPL--3.0-A42E2B?style=for-the-badge)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D18-43853D?style=for-the-badge&logo=node.js&logoColor=white)](#环境要求)
@@ -6,17 +6,17 @@
 [![Ant Design](https://img.shields.io/badge/Ant%20Design-6-1677FF?style=for-the-badge&logo=antdesign&logoColor=white)](#项目概览)
 [![Yarn](https://img.shields.io/badge/Yarn-4.5.1-2C8EBB?style=for-the-badge&logo=yarn&logoColor=white)](#环境要求)
 
-![EaseCation Open User Center](docs/open-myec.png)
+![MyEC](docs/open-myec.png)
 
-欢迎来到 `EaseCation Open User Center`。这是 EaseCation 用户中心的开源仓库，也是我们第一个正式公开的 Web 平台项目。
+欢迎来到 `MyEC`。这是 MyEC 的开源仓库，也是 EaseCation 第一个正式公开的 Web 平台项目。
 
 过去我们陆续开源过一些服务器内部项目，而这一次，我们想把更贴近社区日常使用体验的一部分真正交到大家手里。
 
-我们希望能为 MC 社区提供一个稳定、易用的现代化工单平台，也给热心玩家和开发者一个可以一起参与共建的入口。这个仓库聚焦的，就是登录、账号绑定、工单处理、后台运营和本地联调支持这些用户中心核心能力。
+我们希望能为 MC 社区提供一个稳定、易用的现代化工单平台，也给热心玩家和开发者一个可以一起参与共建的入口。这个仓库聚焦的，就是登录、账号绑定、工单处理、后台运营和本地联调支持这些 MyEC 核心能力。
 
 ## 项目概览
 
-EaseCation 用户中心目前由以下几个部分组成：
+MyEC 目前由以下几个部分组成：
 
 | 模块 | 说明 |
 | --- | --- |
@@ -157,7 +157,7 @@ yarn mock
 
 ## Contributors
 
-`easecation-open-user-center` 的公开版本承接自 `easecation-user-center` 的长期建设成果。下面这些贡献者曾在原仓库阶段参与功能开发、维护、测试、协作与自动化工作：
+`easecation-open-myec` 的公开版本承接了项目长期建设的成果。下面这些贡献者曾参与功能开发、维护、测试、协作与自动化工作：
 
 <p>
   <a href="https://github.com/pengyue-polaron" title="Peng Yue"><img src="https://github.com/pengyue-polaron.png?size=72" width="72" height="72" alt="Peng Yue" /></a>

@@ -1,6 +1,6 @@
-# easecation-user-center mock backend
+# MyEC mock backend
 
-用于给 `easecation-user-center` 前端 Demo 提供最小可用接口。
+用于给 MyEC 前端 Demo 提供最小可用接口。
 
 目标：
 

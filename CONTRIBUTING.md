@@ -1,6 +1,6 @@
-# Contributing to EaseCation Open User Center
+# Contributing to MyEC
 
-感谢你愿意为 `EaseCation Open User Center` 贡献代码、文档或反馈。
+感谢你愿意为 `MyEC` 贡献代码、文档或反馈。
 
 开始贡献前，建议先阅读 [README.md](README.md) 了解项目背景、启动方式和仓库结构；这份文档主要说明协作方式和提交要求。
 
