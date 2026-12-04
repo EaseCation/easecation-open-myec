@@ -17,7 +17,7 @@
 
 ## 提交前检查
 
-仓库 CI 会执行质量检查、类型检查、测试、构建和基础安全检查。提交 Pull Request 前，建议至少本地运行以下命令：
+仓库 CI 会执行类型检查、测试、构建和基础安全检查。提交 Pull Request 前，建议至少本地运行以下命令：
 
 ```bash
 yarn quality:frontend

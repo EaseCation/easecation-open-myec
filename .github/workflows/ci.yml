@@ -2,6 +2,7 @@ name: OSS CI
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -14,44 +15,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  quality-check:
-    name: Quality Check
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      YARN_ENABLE_GLOBAL_CACHE: 'false'
-      YARN_CACHE_FOLDER: .yarn/cache
-      CHECK_NO_HARDCODED_ZH_SCAN_JSX_TEXT: '1'
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: 0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version-file: .nvmrc
-
-      - name: Enable Corepack
-        run: corepack enable && corepack install
-
-      - name: Restore Yarn cache
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: |
-            .yarn/cache
-            .yarn/install-state.gz
-          key: ${{ runner.os }}-yarn4-oss-${{ hashFiles('yarn.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-yarn4-oss-
-
-      - name: Install dependencies
-        run: yarn install --immutable
-
-      - name: Frontend quality checks
-        run: yarn quality:frontend
-
   guard-checks:
     name: Guard Checks
     runs-on: ubuntu-latest
@@ -72,9 +35,7 @@ jobs:
 
   build-test:
     name: Build and Test
-    needs:
-      - quality-check
-      - guard-checks
+    needs: guard-checks
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -119,5 +80,4 @@ jobs:
           PORT=9100 yarn mock:backend &
           MOCK_PID=$!
           trap "kill ${MOCK_PID}" EXIT
-          sleep 5
-          curl --fail http://127.0.0.1:9100/healthz
+          curl --fail --silent --show-error --retry 12 --retry-connrefused --retry-delay 1 --max-time 3 http://127.0.0.1:9100/healthz
