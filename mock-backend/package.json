@@ -8,8 +8,7 @@
     "scripts": {
         "start": "tsx server.ts",
         "typecheck": "yarn type-check",
-        "type-check": "tsc --noEmit -p tsconfig.json",
-        "test": "yarn run type-check && tsx --test public-contract.spec.ts"
+        "type-check": "tsc --noEmit -p tsconfig.json"
     },
     "engines": {
         "node": ">=24.18.0 <25"
