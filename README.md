@@ -122,7 +122,6 @@ yarn mock
 | 命令 | 说明 |
 | --- | --- |
 | `yarn type-check` | 对 `shared`、前台、后台和 Mock 后端执行 TypeScript 类型检查。 |
-| `yarn test` | 运行各工作区测试。 |
 | `yarn build` | 构建共享包、用户前台和管理后台，用于验证生产构建是否通过。 |
 
 ## 协作约定

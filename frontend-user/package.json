@@ -13,8 +13,7 @@
         "type-check": "tsc --noEmit",
         "type-check:watch": "tsc --noEmit --watch",
         "lint": "cd .. && yarn oxlint frontend-user",
-        "lint:fix": "cd .. && yarn oxlint frontend-user --fix",
-        "test": "jest"
+        "lint:fix": "cd .. && yarn oxlint frontend-user --fix"
     },
     "dependencies": {
         "@ant-design/colors": "^8.0.1",
@@ -42,15 +41,12 @@
     },
     "devDependencies": {
         "@easecation/ecapi-sdk": "3.4.2",
-        "@jest/globals": "^30.4.1",
         "@types/crypto-js": "^4.2.2",
-        "@types/jest": "^30.0.0",
         "@types/node": "26.1.2",
         "@types/qrcode": "^1.5.6",
         "@types/react": "19.2.18",
         "@types/react-dom": "19.2.4",
         "@vitejs/plugin-react": "^6.0.5",
-        "jest": "^30.4.2",
         "js-confuser": "2.1.3",
         "typescript": "7.0.2",
         "vite": "^8.2.0"
